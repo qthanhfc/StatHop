@@ -21,10 +21,10 @@ func TestReceivedHistoryReloadsAbsolutePathsAcrossReceivingFolders(t *testing.T)
 	after := before.Add(time.Minute)
 	for _, entry := range []receivedFile{
 		{Path: photo, When: before},
-		{Path: doc, When: after},
-		{Path: doc, When: after},
+		{Path: doc, When: after, From: "Điện thoại", FromEN: "Phone", Size: 32},
+		{Path: doc, When: after, From: "Điện thoại", FromEN: "Phone", Size: 32},
 	} {
-		if err := first.record(entry.Path, entry.When); err != nil {
+		if err := first.record(entry); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -40,7 +40,8 @@ func TestReceivedHistoryReloadsAbsolutePathsAcrossReceivingFolders(t *testing.T)
 	}
 	files := restarted.snapshot()
 	if len(files) != 2 || files[0].Path != doc || !files[0].When.Equal(after) ||
-		files[1].Path != photo || !files[1].When.Equal(before) {
+		files[0].From != "Điện thoại" || files[0].FromEN != "Phone" || files[0].Size != 32 ||
+		files[1].Path != photo || !files[1].When.Equal(before) || files[1].From != "" {
 		t.Fatalf("reopened history = %+v", files)
 	}
 	if _, err := os.Stat(unrelated); err != nil {

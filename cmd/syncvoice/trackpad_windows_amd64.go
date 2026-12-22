@@ -10,15 +10,21 @@ import (
 )
 
 const (
-	mouseMove            = 0x0001
-	mouseLeftDown        = 0x0002
-	mouseLeftUp          = 0x0004
-	mouseRightDown       = 0x0008
-	mouseRightUp         = 0x0010
-	mouseWheel           = 0x0800
-	mouseHWheel          = 0x1000
-	leftOwned      uint8 = 1
-	rightOwned     uint8 = 2
+	mouseMove              = 0x0001
+	mouseLeftDown          = 0x0002
+	mouseLeftUp            = 0x0004
+	mouseRightDown         = 0x0008
+	mouseRightUp           = 0x0010
+	mouseWheel             = 0x0800
+	mouseHWheel            = 0x1000
+	leftOwned        uint8 = 1
+	rightOwned       uint8 = 2
+	ctrlOwned        uint8 = 4
+	altOwned         uint8 = 8
+	shiftOwned       uint8 = 16
+	winOwned         uint8 = 32
+	tabOwned         uint8 = 64
+	keyEventExtended       = 0x0001
 )
 
 type mouseInput struct {
@@ -45,7 +51,7 @@ type windowsTrackpad struct {
 }
 
 func (p *windowsTrackpad) options() receiver.TrackpadOptions {
-	return receiver.TrackpadOptions{Apply: p.apply, Release: p.release}
+	return receiver.TrackpadOptions{Apply: p.apply, Release: p.release, Modifiers: true}
 }
 
 func sendMouseInputs(inputs []mouseInputPacket) int {
@@ -59,6 +65,29 @@ func (p *windowsTrackpad) inject(inputs []mouseInputPacket) int {
 		return p.send(inputs)
 	}
 	return sendMouseInputs(inputs)
+}
+
+func trackpadModifier(key string) (bit uint8, vk uint16, flags uint32) {
+	switch key {
+	case "ctrl":
+		return ctrlOwned, 0xA2, 0
+	case "alt":
+		return altOwned, 0xA4, 0
+	case "shift":
+		return shiftOwned, 0xA0, 0
+	case "win":
+		return winOwned, 0x5B, keyEventExtended
+	case "tab":
+		return tabOwned, 0x09, 0
+	default:
+		return 0, 0, 0
+	}
+}
+
+// Both types have the same Win32 INPUT header and 32-byte union on x64.
+func trackpadKeyboardPacket(vk uint16, flags uint32) mouseInputPacket {
+	p := input{kind: inputKeyboard, keyboard: keyboardInput{virtualKey: vk, flags: flags}}
+	return *(*mouseInputPacket)(unsafe.Pointer(&p))
 }
 
 func buildMouseInputs(events []receiver.TrackpadEvent, owned uint8) ([]mouseInputPacket, []uint8, bool) {
@@ -118,7 +147,58 @@ func buildMouseInputs(events []receiver.TrackpadEvent, owned uint8) ([]mouseInpu
 					push(mouseInput{flags: up})
 				}
 			}
+		case "keyDown", "keyUp":
+			bit, vk, flags := trackpadModifier(event.Key)
+			if bit == 0 {
+				return nil, nil, false
+			}
+			if event.Kind == "keyDown" {
+				if owned&bit != 0 {
+					continue
+				}
+				owned |= bit
+			} else {
+				if owned&bit == 0 {
+					continue
+				}
+				owned &^= bit
+				flags |= keyEventUp
+			}
+			inputs = append(inputs, trackpadKeyboardPacket(vk, flags))
+			states = append(states, owned)
 		case "keepalive":
+		case "gesture":
+			if owned&(ctrlOwned|altOwned|shiftOwned|winOwned) != 0 {
+				return nil, nil, false
+			}
+			keys := []string{"alt"}
+			if event.Key == "previous-window" {
+				keys = append(keys, "shift")
+			}
+			if event.Key == "task-view" {
+				keys = []string{"win"}
+			}
+			if event.Key != "next-window" && event.Key != "previous-window" && event.Key != "task-view" {
+				return nil, nil, false
+			}
+			for _, key := range keys {
+				bit, vk, flags := trackpadModifier(key)
+				owned |= bit
+				inputs = append(inputs, trackpadKeyboardPacket(vk, flags))
+				states = append(states, owned)
+			}
+			owned |= tabOwned
+			inputs = append(inputs, trackpadKeyboardPacket(0x09, 0))
+			states = append(states, owned)
+			owned &^= tabOwned
+			inputs = append(inputs, trackpadKeyboardPacket(0x09, keyEventUp))
+			states = append(states, owned)
+			for i := len(keys) - 1; i >= 0; i-- {
+				bit, vk, flags := trackpadModifier(keys[i])
+				owned &^= bit
+				inputs = append(inputs, trackpadKeyboardPacket(vk, flags|keyEventUp))
+				states = append(states, owned)
+			}
 		default:
 			return nil, nil, false
 		}
@@ -167,7 +247,7 @@ func (p *windowsTrackpad) releaseLocked() {
 		p.retry.Stop()
 		p.retry = nil
 	}
-	inputs, states, _ := buildMouseInputs([]receiver.TrackpadEvent{{Kind: "up", Button: "left"}, {Kind: "up", Button: "right"}}, p.owned)
+	inputs, states, _ := buildMouseInputs([]receiver.TrackpadEvent{{Kind: "up", Button: "left"}, {Kind: "up", Button: "right"}, {Kind: "keyUp", Key: "tab"}, {Kind: "keyUp", Key: "win"}, {Kind: "keyUp", Key: "shift"}, {Kind: "keyUp", Key: "alt"}, {Kind: "keyUp", Key: "ctrl"}}, p.owned)
 	if len(inputs) > 0 {
 		count := p.inject(inputs)
 		if count > 0 && count <= len(states) {

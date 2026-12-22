@@ -25,6 +25,7 @@ import (
 	"syncvoice/internal/locale"
 	"syncvoice/internal/localnet"
 	"syncvoice/internal/receiver"
+	"syncvoice/internal/receiver/web"
 	"syncvoice/internal/translation"
 	"syncvoice/internal/updates"
 )
@@ -94,7 +95,7 @@ func Run(ctx context.Context, name string, keyboard Keyboard, openBrowser func(s
 	go func() { done <- server.Serve(listener) }()
 
 	address := "http://" + desk.address + "/#" + desk.token
-	fmt.Println("SyncVoice · Bảng điều khiển / Control panel")
+	fmt.Println("StatHop · Bảng điều khiển / Control panel")
 	fmt.Println(address)
 	if err := openBrowser(address); err != nil {
 		fmt.Println("Mở địa chỉ trên trong trình duyệt. / Open the address above in your browser.")
@@ -127,7 +128,16 @@ func (c *controller) checkForUpdates(ctx context.Context) {
 func (c *controller) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", asset("index.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("GET /stathop-icon-64.png", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(uiassets.AppIconPNG())
+	})
 	mux.HandleFunc("GET /desktop.js", asset("desktop.js", "text/javascript; charset=utf-8"))
+	styles := uiassets.DesktopStyles()
+	mux.HandleFunc("GET /studio.css", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		io.WriteString(w, styles)
+	})
 	mux.HandleFunc("GET /desktop.css", asset("desktop.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /language.js", locale.ServeScript)
 	mux.HandleFunc("GET /api/state", c.authorize(c.state))
@@ -146,7 +156,7 @@ func (c *controller) routes() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		if r.Host != c.address {
 			http.Error(w, "Unexpected host", http.StatusMisdirectedRequest)
 			return
@@ -176,12 +186,15 @@ type networkOption struct {
 }
 
 type desktopState struct {
+	Online             map[uint64]bool              `json:"online,omitempty"`
 	Access             map[uint64]receiver.Access   `json:"access,omitempty"`
 	Networks           []networkOption              `json:"networks"`
 	Selected           string                       `json:"selected"`
 	Devices            []receiver.Device            `json:"devices"`
 	Generation         uint64                       `json:"generation"`
 	QR                 string                       `json:"qr"`
+	QRSeconds          int                          `json:"qrSeconds,omitempty"`
+	QRExpired          bool                         `json:"qrExpired,omitempty"`
 	Keyboard           KeyboardStatus               `json:"keyboard"`
 	CanEnable          bool                         `json:"canEnable"`
 	OutputLanguage     translation.Language         `json:"outputLanguage"`
@@ -211,17 +224,25 @@ func (c *controller) state(w http.ResponseWriter, _ *http.Request) {
 	if c.phone != nil {
 		result.Devices = c.phone.Devices()
 		result.Access = make(map[uint64]receiver.Access, len(result.Devices))
+		result.Online = make(map[uint64]bool, len(result.Devices))
 		for _, d := range result.Devices {
-			v, _, ok := c.phone.DeviceAccess(d.ID)
+			v, ok := c.phone.DeviceConnection(d.ID)
 			if ok {
-				result.Access[d.ID] = v
+				result.Access[d.ID] = v.Access
+				result.Online[d.ID] = v.Online
 			}
 		}
 		result.Generation = c.generation
 		result.Selected = c.selected.String()
 	}
-	if time.Now().Before(c.expires) {
-		result.QR = c.qr
+	if c.qr != "" {
+		remaining := time.Until(c.expires)
+		if remaining > 0 {
+			result.QR = c.qr
+			result.QRSeconds = int((remaining + time.Second - 1) / time.Second)
+		} else {
+			result.QRExpired = true
+		}
 	}
 	c.mu.Unlock()
 	reply(w, http.StatusOK, result)
@@ -311,8 +332,11 @@ func (c *controller) newPairing(requested string) error {
 	return c.issueQR()
 }
 
+// This control panel exposes only typing and sending files to the receiving folder.
+const localPhoneAccess = receiver.UseInput | receiver.SendFiles
+
 func (c *controller) issueQR() error {
-	address, expires := c.phone.NewPairing()
+	address, expires := c.phone.NewPairingFor(localPhoneAccess, receiver.SessionLifetime)
 	image, err := qrcode.Encode(address, qrcode.Medium, 240)
 	if address == "" || err != nil {
 		c.phone.CancelPairing()
@@ -334,16 +358,18 @@ func (c *controller) paired(phone *receiver.Server, expires time.Time) {
 
 func (c *controller) disconnect(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		ID uint64 `json:"id"`
+		ID, Generation uint64
 	}
 	if !decode(w, r, &input) {
 		return
 	}
 	c.mu.Lock()
-	if c.phone != nil {
-		c.phone.Disconnect(input.ID)
+	defer c.mu.Unlock()
+	if c.phone == nil || c.generation != input.Generation {
+		reply(w, http.StatusConflict, map[string]string{"error": "deviceMissing"})
+		return
 	}
-	c.mu.Unlock()
+	c.phone.Disconnect(input.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -355,7 +381,7 @@ func (c *controller) changeAccess(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &input) {
 		return
 	}
-	if input.Access&^(receiver.UseInput|receiver.SendFiles) != 0 {
+	if input.Access&^localPhoneAccess != 0 {
 		reply(w, 400, map[string]string{"error": "invalidAccess"})
 		return
 	}

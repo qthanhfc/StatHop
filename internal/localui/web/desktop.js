@@ -5,6 +5,10 @@ const controls = document.querySelector("#controls");
 const network = document.querySelector("#network");
 const pair = document.querySelector("#pair");
 const qr = document.querySelector("#qr");
+const qrPlaceholder = document.querySelector("#qr-placeholder");
+const qrTimer = document.querySelector("#qr-timer");
+const qrTime = document.querySelector("#qr-time");
+const qrProgress = document.querySelector("#qr-progress");
 const help = document.querySelector("#pairing-help");
 const devices = document.querySelector("#devices");
 const empty = document.querySelector("#empty");
@@ -29,21 +33,85 @@ const updateMessage = document.querySelector("#update-message");
 const updateChanges = document.querySelector("#update-changes");
 const updateDownload = document.querySelector("#update-download");
 const language = pageLanguage({
+  fromTime: ["Từ", "From"],
+  toTime: ["đến", "to"],
+  night: ["Chế độ đêm", "Night mode"],
+  nightHint: ["Giảm sáng, đổi sang tông đỏ nhạt, ẩn giây của đồng hồ", "Dim the display, apply a red tint and hide seconds"],
+  shift: ["Chống lưu ảnh màn hình", "Burn-in protection"],
+  shiftHint: ["Dịch toàn bộ bố cục vài pixel mỗi 10 phút, hợp với màn OLED", "Shift the layout a few pixels every 10 minutes for OLED displays"],
+  work: ["Làm việc", "Work"],
+  evening: ["Buổi tối", "Evening"],
+  weekend: ["Cuối tuần", "Weekend"],
+  addSlot: ["+ Thêm khung giờ", "+ Add time slot"],
+  profiles: ["Tự đổi profile theo lịch", "Switch profiles on a schedule"],
+  profilesHint: ["Mỗi profile là một bộ bố cục riêng", "Each profile has its own layouts"],
+  connection: ["Kết nối", "Connection"],
+  receiveMode: ["Cách điện thoại nhận dữ liệu", "How the phone receives data"],
+  lan: ["Mạng nội bộ (LAN)", "Local network (LAN)"],
+  lanHint: ["Nhanh nhất, chỉ khi cùng Wi-Fi", "Fastest, requires the same Wi-Fi"],
+  relay: ["Qua Internet (relay)", "Over the internet (relay)"],
+  relayHint: ["Chưa hỗ trợ", "Not supported"],
+  remotePhone: ["Điều khiển từ điện thoại", "Control from phone"],
+  remotePhoneHint: ["Bấm Pomodoro, làm mới, đổi trang", "Tap Pomodoro, refresh or switch pages"],
+  cache: ["Lưu bản sao ngoại tuyến", "Save offline copy"],
+  cacheHint: ["Hiện số liệu cuối khi mất kết nối", "Show last readings when offline"],
+  sleep: ["Tắt để màn hình tự tắt theo hệ thống", "Turn off to use the system timer"],
+  landscapeHint: ["Khoá ngang để dashboard không xoay khi cầm lên", "Keep the dashboard in landscape when you pick up the phone"],
+  lightHint: ["Ghi đè độ sáng hệ thống khi mở dashboard", "Override system brightness on the dashboard"],
+
+  design: ["Thiết kế", "Design"],
+  layout: ["Bố cục màn hình", "Screen layout"],
+  data: ["Dữ liệu", "Data"],
+  sources: ["Nguồn dữ liệu", "Data sources"],
+  alerts: ["Cảnh báo & tự động", "Alerts & automation"],
+  control: ["Điều khiển & chia sẻ", "Control & sharing"],
+  remote: ["Điều khiển từ xa", "Remote control"],
+  inbox: ["Hộp nhận & chia sẻ", "Inbox & sharing"],
+  system: ["Hệ thống", "System"],
+  devices: ["Thiết bị", "Devices"],
+  settings: ["Cài đặt", "Settings"],
+  studio: ["Cấu hình dashboard", "Dashboard settings"],
+  mainPhone: ["Điện thoại chính", "Primary phone"],
+  online: ["Trực tuyến", "Online"],
+  offline: ["Ngoại tuyến", "Offline"],
+  noConnection: ["Chưa kết nối", "Not connected"],
+  security: ["Bảo mật", "Security"],
+  settingsHint: ["Quyền nhập liệu, ngôn ngữ đầu ra và thư mục nhận tệp trên máy tính này.", "Typing permissions, output language and receiving folder on this computer."],
+  devicesHint: ["Điện thoại đã ghép đôi và quyền truy cập trên máy tính này.", "Paired phones and access permissions on this computer."],
+  keyboardAccess: ["Quyền nhập liệu trên máy tính", "Typing permissions on this computer"],
+  unsupported: ["Chưa hỗ trợ", "Not supported"],
+  orientation: ["Hướng màn hình", "Orientation"],
+  landscape: ["Ngang", "Landscape"],
+  opposite: ["Ngang ngược", "Reverse landscape"],
+  auto: ["Tự xoay", "Auto-rotate"],
+  display: ["Hiển thị", "Display"],
+  brightness: ["Độ sáng ban ngày", "Daytime brightness"],
+  charging: ["Luôn sáng khi đang sạc", "Keep awake while charging"],
+
   quit: ["Thoát", "Quit"],
   updateTitle: ["Có phiên bản mới", "Update available"],
   updateChanges: ["Xem thay đổi", "View changes"],
   updateDownload: ["Tải cập nhật", "Download update"],
-  updateManual: ["Tải bản mới, thoát SyncVoice rồi thay bản cũ và mở lại.", "Download the update, quit SyncVoice, replace the old version and reopen it."],
-  updateAvailable: ["Đã có SyncVoice {version}.", "SyncVoice {version} is available."],
-  updateRunning: ["Đang dùng SyncVoice {version}.", "Running SyncVoice {version}."],
-  updateChecking: ["SyncVoice {version} · Đang kiểm tra phiên bản…", "SyncVoice {version} · Checking for updates…"],
-  updateCurrent: ["SyncVoice {version} · Chưa có bản cập nhật mới.", "SyncVoice {version} · No newer update available."],
-  updateUnavailable: ["SyncVoice {version} · Chưa kiểm tra được bản mới. Sẽ thử lại khi mở ứng dụng.", "SyncVoice {version} · Could not check for updates. Will retry next launch."],
-  updateDevelopment: ["SyncVoice · Bản phát triển", "SyncVoice · Development build"],
-  connecting: ["Đang kết nối với SyncVoice…", "Connecting to SyncVoice…"],
+  updateManual: ["Tải bản mới, thoát StatHop rồi thay bản cũ và mở lại.", "Download the update, quit StatHop, replace the old version and reopen it."],
+  updateAvailable: ["Đã có StatHop {version}.", "StatHop {version} is available."],
+  updateRunning: ["Đang dùng StatHop {version}.", "Running StatHop {version}."],
+  updateChecking: ["StatHop {version} · Đang kiểm tra phiên bản…", "StatHop {version} · Checking for updates…"],
+  updateCurrent: ["StatHop {version} · Chưa có bản cập nhật mới.", "StatHop {version} · No newer update available."],
+  updateUnavailable: ["StatHop {version} · Chưa kiểm tra được bản mới. Sẽ thử lại khi mở ứng dụng.", "StatHop {version} · Could not check for updates. Will retry next launch."],
+  updateDevelopment: ["StatHop · Bản phát triển", "StatHop · Development build"],
+  connecting: ["Đang kết nối với StatHop…", "Connecting to StatHop…"],
   pairing: ["Ghép đôi điện thoại", "Pair a phone"],
   network: ["Mạng máy tính", "Computer network"],
   createQR: ["Tạo mã QR", "Create QR code"],
+  newQR: ["Tạo mã mới", "Create new code"],
+  noNetwork: ["Chưa có mạng nội bộ", "No local network"],
+  checkNetwork: ["Kiểm tra lại", "Check again"],
+  qrExpired: ["Mã QR đã hết hạn", "The QR code expired"],
+  qrUsed: ["Đã ghép đôi", "Paired"],
+  qrValid: ["Mã còn hiệu lực", "Code expires in"],
+  openCamera: ["Mở Camera trên điện thoại.", "Open the camera on your phone."],
+  aimCamera: ["Hướng camera vào mã QR.", "Point the camera at the QR code."],
+  openLink: ["Chạm liên kết để mở StatHop trong trình duyệt.", "Tap the link to open StatHop in your browser."],
   qrAlt: ["Mã QR ghép đôi", "Pairing QR code"],
   scanQR: [
     "Dùng camera điện thoại quét mã. Mỗi mã dùng một lần trong hai phút.",
@@ -84,8 +152,8 @@ const language = pageLanguage({
   invalidImageFolder: ["Chọn đường dẫn tuyệt đối tới một thư mục đang có.", "Enter an absolute path to an existing folder."],
   imageFolderSaved: ["Đã lưu thư mục nhận tệp.", "Receiving folder saved."],
   openPanel: [
-    "Mở lại SyncVoice để vào bảng điều khiển. Nếu chạy từ Terminal, dùng địa chỉ SyncVoice in ra.",
-    "Open SyncVoice again to access the control panel. If you launched it from Terminal, use the address it printed.",
+    "Mở lại StatHop để vào bảng điều khiển. Nếu chạy từ Terminal, dùng địa chỉ StatHop in ra.",
+    "Open StatHop again to access the control panel. If you launched it from Terminal, use the address it printed.",
   ],
   requestFailed: ["Yêu cầu chưa hoàn tất. Hãy thử lại.", "The request could not be completed. Try again."],
   networkInUse: [
@@ -105,8 +173,21 @@ const language = pageLanguage({
   qrFailed: ["Không tạo được mã QR. Hãy thử lại.", "Could not create the QR code. Try again."],
   invalidName: ["Nhập tên trên một dòng, tối đa 40 ký tự.", "Enter a name on one line, up to 40 characters."],
   deviceMissing: ["Điện thoại này đã ngắt kết nối.", "This phone has disconnected."],
-  stopped: ["SyncVoice đã thoát.", "SyncVoice has quit."],
+  stopped: ["StatHop đã thoát.", "StatHop has quit."],
 });
+
+function showPage(settings) {
+  for (const page of ["devices", "settings"]) {
+    const current = (page === "settings") === settings;
+    const tab = document.querySelector("#" + page + "-tab");
+    if (current) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+    document.querySelector("#" + page + "-header").hidden = !current;
+    document.querySelector("#" + page + "-page").hidden = !current;
+  }
+}
+document.querySelector("#settings-tab").addEventListener("click", () => showPage(true));
+document.querySelector("#devices-tab").addEventListener("click", () => showPage(false));
 
 const storageKey = "syncvoice-desktop";
 const fragment = location.hash.slice(1);
@@ -180,17 +261,38 @@ function render(state) {
   }
   qr.hidden = !state.qr;
   qr.alt = language.text("qrAlt");
+  qrPlaceholder.hidden = Boolean(state.qr);
+  qrPlaceholder.dataset.state = !options.length || state.qrExpired ? "warning" : connected.length ? "ready" : "";
+  qrPlaceholder.textContent = language.text(!options.length ? "noNetwork" : state.qrExpired ? "qrExpired" : connected.length ? "qrUsed" : "pairing");
+  qrTimer.hidden = !state.qr || !state.qrSeconds;
+  if (!qrTimer.hidden) {
+    const seconds = state.qrSeconds;
+    qrProgress.value = seconds;
+    qrTime.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  }
+  pair.textContent = language.text(!options.length ? "checkNetwork" : state.qr || state.qrExpired ? "newQR" : "createQR");
   help.textContent = language.text(state.qr ? "scanQR" : options.length ? "nextQR" : "connectNetwork");
 
-  const deviceKey = JSON.stringify([state.generation, language.english, connected, state.access]);
+  const primary = connected.find(phone => state.online?.[phone.ID]) || connected[0];
+  const presence = document.querySelector("#presence");
+  document.querySelector("#name").textContent = (language.english && primary?.LabelEN) || primary?.Label || language.text("mainPhone");
+  presence.dataset.online = String(Boolean(primary && state.online?.[primary.ID]));
+  presence.textContent = language.text(!primary ? "noConnection" : state.online?.[primary.ID] ? "online" : "offline");
+
+  const deviceKey = JSON.stringify([state.generation, language.english, connected, state.access, state.online]);
   if (deviceKey !== devicesShown) {
     devicesShown = deviceKey;
     devices.replaceChildren(...connected.map(({ ID, Label, LabelEN }) => {
       const label = (language.english && LabelEN) || Label;
       const item = document.createElement("li");
-      const name = document.createElement("span");
+      item.className = "sv-card";
+      item.dataset.online = String(Boolean(state.online?.[ID]));
+      const status = document.createElement("small");
+      status.textContent = language.text(state.online?.[ID] ? "online" : "offline");
+      const name = document.createElement("strong");
       const actions = document.createElement("div");
       name.textContent = label;
+      name.dir = "auto";
       actions.className = "actions";
       const rename = document.createElement("button");
       rename.type = "button";
@@ -203,23 +305,30 @@ function render(state) {
       remove.className = "secondary";
       remove.textContent = language.text("disconnect");
       remove.setAttribute("aria-label", remove.textContent + " · " + label);
-      remove.addEventListener("click", () => action("/api/disconnect", { id: ID }));
+      remove.addEventListener("click", () => action("/api/disconnect", { id: ID, generation: state.generation }));
       actions.append(rename, remove);
       if (state.access && state.access[ID] !== undefined) {
         const scope = document.createElement("select");
         scope.setAttribute("aria-label", (language.english ? "Phone permissions" : "Quyền điện thoại") + " · " + label);
         for (const [value,vi,en] of [[0,"Tạm khóa","Paused"],[2,"Chỉ gửi tệp vào thư mục","Files to folder only"],[4,"Chỉ nhập liệu","Text input only"],[6,"Nhập liệu và gửi tệp","Text and files"]]) scope.append(new Option(language.english ? en : vi,String(value)));
         scope.value = String(state.access[ID]);
-        scope.addEventListener("change",()=>action("/api/access",{id:ID,generation:state.generation,access:Number(scope.value)}));
+        scope.addEventListener("change", async () => {
+          scope.disabled = true;
+          if (!await action("/api/access", {id:ID, generation:state.generation, access:Number(scope.value)})) {
+            scope.value = String(state.access[ID]);
+          }
+          scope.disabled = false;
+        });
         actions.append(scope);
       }
-      item.append(name, actions);
+      item.append(name, status, actions);
       return item;
     }));
   }
   empty.hidden = connected.length > 0;
   const keyboardMessage = state.keyboard.message[language.english ? "en" : "vi"];
   if (keyboard.textContent !== keyboardMessage) keyboard.textContent = keyboardMessage;
+  keyboard.dataset.state = state.keyboard.ready ? "ready" : "warning";
   enable.hidden = !state.canEnable || state.keyboard.ready;
   renderOutput(state);
   if (imageFolderShown !== state.imageFolder) {
@@ -308,6 +417,7 @@ async function action(path, body = {}, onError = showNotice) {
     if (path === "/api/quit") {
       stopped = true;
       controls.hidden = true;
+      network.disabled = true;
       showNotice("stopped");
       return true;
     }

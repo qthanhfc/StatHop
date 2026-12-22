@@ -29,7 +29,6 @@ func (d *desktop) updateWidgets() declarative.Composite {
 			declarative.TextLabel{AssignTo: &d.updateView.status},
 			declarative.Composite{
 				AssignTo: &d.updateView.panel,
-				Visible:  false,
 				Layout:   declarative.VBox{MarginsZero: true, Spacing: 6},
 				Children: []declarative.Widget{
 					declarative.TextLabel{AssignTo: &d.updateView.message},
@@ -47,7 +46,9 @@ func (d *desktop) updateWidgets() declarative.Composite {
 }
 
 func (d *desktop) checkForUpdates(ctx context.Context) {
-	d.tray.MessageClicked().Attach(d.reopen)
+	d.tray.MessageClicked().Attach(func() {
+		d.openStudioPage("settings")
+	})
 	go func() {
 		state := updates.Check(ctx)
 		if ctx.Err() != nil {
@@ -58,9 +59,9 @@ func (d *desktop) checkForUpdates(ctx context.Context) {
 			d.renderUpdate()
 			if state.State == updates.Available {
 				// The banner remains available if Windows suppresses the balloon.
-				d.tray.ShowInfo("SyncVoice", fmt.Sprintf(d.text(
-					"Đã có SyncVoice %s. Mở SyncVoice để xem thay đổi hoặc tải cập nhật.",
-					"SyncVoice %s is available. Open SyncVoice to view changes or download the update."), state.LatestVersion))
+				d.tray.ShowInfo("StatHop", fmt.Sprintf(d.text(
+					"Đã có StatHop %s. Mở StatHop để xem thay đổi hoặc tải cập nhật.",
+					"StatHop %s is available. Open StatHop to view changes or download the update."), state.LatestVersion))
 			}
 		})
 	}()
@@ -68,7 +69,7 @@ func (d *desktop) checkForUpdates(ctx context.Context) {
 
 func (d *desktop) renderUpdate() {
 	view := &d.updateView
-	version := "SyncVoice " + view.state.CurrentVersion
+	version := "StatHop " + view.state.CurrentVersion
 	var status string
 	switch view.state.State {
 	case updates.Checking:
@@ -79,14 +80,14 @@ func (d *desktop) renderUpdate() {
 		status = version + d.text(" · Chưa kiểm tra được bản mới. Sẽ thử lại khi mở ứng dụng.",
 			" · Could not check for updates. Will retry next launch.")
 	case updates.Development:
-		status = d.text("SyncVoice · Bản phát triển", "SyncVoice · Development build")
+		status = d.text("StatHop · Bản phát triển", "StatHop · Development build")
 	case updates.Available:
 		status = d.text("Đang dùng ", "Running ") + version + "."
 	}
 	view.status.SetText(status)
 	view.panel.SetVisible(view.state.State == updates.Available)
-	view.message.SetText(fmt.Sprintf(d.text("Đã có SyncVoice %s. Tải bản mới rồi thoát ứng dụng để thay bản cũ.",
-		"SyncVoice %s is available. Download it, then quit the app to replace the old version."), view.state.LatestVersion))
+	view.message.SetText(fmt.Sprintf(d.text("Đã có StatHop %s. Tải bản mới rồi thoát ứng dụng để thay bản cũ.",
+		"StatHop %s is available. Download it, then quit the app to replace the old version."), view.state.LatestVersion))
 	view.changes.SetText(d.text("Xem thay đổi", "View changes"))
 	view.download.SetText(d.text("Tải cập nhật", "Download update"))
 }
@@ -98,7 +99,7 @@ func (d *desktop) openUpdateURL(address string) {
 	err := windows.ShellExecute(windows.Handle(d.window.Handle()), windows.StringToUTF16Ptr("open"),
 		windows.StringToUTF16Ptr(address), nil, nil, win.SW_SHOWNORMAL)
 	if err != nil {
-		walk.MsgBox(d.window, "SyncVoice", d.text("Không mở được trình duyệt. Hãy tải bản mới tại github.com/qthanhfc/sync-voice/releases.",
+		walk.MsgBox(d.window, "StatHop", d.text("Không mở được trình duyệt. Hãy tải bản mới tại github.com/qthanhfc/sync-voice/releases.",
 			"Could not open your browser. Download the update at github.com/qthanhfc/sync-voice/releases."), walk.MsgBoxOK|walk.MsgBoxIconError)
 	}
 }

@@ -87,10 +87,20 @@ func (p *windowsFilePaste) copyFile(path string, expected uintptr) receiver.File
 	return result
 }
 
-func (d *desktop) fileReceived(path string) {
-	err := d.receivedHistory.record(path, time.Now())
+func (d *desktop) fileReceived(path string, device receiver.Device, size int64) {
+	file := receivedFile{Path: path, When: time.Now(), From: device.Label, FromEN: device.LabelEN, Size: size}
+	err := d.receivedHistory.record(file)
 	d.onUI(func() {
 		d.showReceivedHistory(err)
+		if err == nil {
+			// Only a fresh, successfully recorded transfer can raise an in-app card.
+			if d.studio.ready && d.window.Visible() {
+				d.studio.received = &studioFile{Key: studioFileKey(false, file.Path, file.When), When: file.When.UnixMilli(), Size: desktopFileSize(file.Size), From: device.Name(d.english)}
+				d.studio.refresh()
+			}
+			d.receivedStatus("Đã nhận "+filepath.Base(path)+" từ "+device.Name(false)+".",
+				"Received "+filepath.Base(path)+" from "+device.Name(true)+".")
+		}
 	})
 }
 
@@ -103,7 +113,7 @@ func (d *desktop) openRecentFileLocation() {
 	if err == nil && info.Mode().IsRegular() && selectFileInExplorer(path) {
 		return
 	}
-	walk.MsgBox(d.window, "SyncVoice",
+	walk.MsgBox(d.window, "StatHop",
 		d.text("Không tìm được vị trí của tệp vừa nhận.", "Could not locate the most recent file."),
 		walk.MsgBoxOK|walk.MsgBoxIconError)
 }

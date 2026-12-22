@@ -43,7 +43,7 @@ func runFinderApp() error {
 						panel.Store(&address)
 						return openPanel(address)
 					}); err != nil {
-						fmt.Fprintln(os.Stderr, "SyncVoice:", err)
+						fmt.Fprintln(os.Stderr, "StatHop:", err)
 					}
 					terminateFinderApp(app)
 				}()

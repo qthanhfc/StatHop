@@ -96,13 +96,13 @@ func TestOutputLanguageDefaultsToOriginalAndRequiresDesktopAuthorization(t *test
 	}
 }
 
-func TestRenameRequiresTheDesktopTokenAndCurrentReceiver(t *testing.T) {
+func TestPhoneActionsRequireTheDesktopTokenAndCurrentReceiver(t *testing.T) {
 	phone, err := receiver.Listen(netip.MustParseAddr("127.0.0.1"), "PC", nil, nil, receiver.SendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer phone.Close()
-	pairing, _ := phone.NewPairing()
+	pairing, _ := phone.NewPairingFor(localPhoneAccess, receiver.SessionLifetime)
 	base, code, _ := strings.Cut(pairing, "#")
 	body := fmt.Sprintf(`{"code":%q,"token":%q}`, code, strings.Repeat("A", 32))
 	client := &http.Client{Transport: &http.Transport{}}
@@ -116,8 +116,17 @@ func TestRenameRequiresTheDesktopTokenAndCurrentReceiver(t *testing.T) {
 		t.Fatalf("pair: HTTP %d", res.StatusCode)
 	}
 
-	c := &controller{address: "127.0.0.1:43125", token: "desktop-token", phone: phone, generation: 2}
+	c := &controller{address: "127.0.0.1:43125", token: "desktop-token", phone: phone, generation: 2,
+		keyboard: Keyboard{Status: func() KeyboardStatus { return KeyboardStatus{} }}}
 	handler := c.routes()
+	req := httptest.NewRequest(http.MethodGet, "http://"+c.address+"/api/state", nil)
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	state := httptest.NewRecorder()
+	handler.ServeHTTP(state, req)
+	var view desktopState
+	if err := json.NewDecoder(state.Body).Decode(&view); err != nil || view.Access[1] != receiver.UseInput|receiver.SendFiles || !view.Online[1] {
+		t.Fatalf("initial device access=%v online=%v err=%v", view.Access, view.Online, err)
+	}
 	for _, tc := range []struct {
 		token      string
 		generation uint64
@@ -144,6 +153,51 @@ func TestRenameRequiresTheDesktopTokenAndCurrentReceiver(t *testing.T) {
 		}
 		if got := phone.Devices()[0].Label; got != label {
 			t.Fatalf("device name = %q, want %q", got, label)
+		}
+	}
+
+	for _, tc := range []struct {
+		endpoint string
+		body     string
+		want     int
+	}{
+		{"disconnect", `{"id":1,"generation":1}`, http.StatusConflict},
+		{"access", `{"id":1,"generation":2,"access":127}`, http.StatusBadRequest},
+		{"access", `{"id":1,"generation":2,"access":0}`, http.StatusNoContent},
+		{"disconnect", `{"id":1,"generation":2}`, http.StatusNoContent},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "http://"+c.address+"/api/"+tc.endpoint, strings.NewReader(tc.body))
+		req.Header.Set("Authorization", "Bearer "+c.token)
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		if res.Code != tc.want {
+			t.Fatalf("%s: HTTP %d, want %d", tc.endpoint, res.Code, tc.want)
+		}
+		if tc.endpoint == "access" && res.Code == http.StatusNoContent {
+			if conn, ok := phone.DeviceConnection(1); !ok || conn.Access != 0 {
+				t.Fatal("access change was not applied")
+			}
+		}
+	}
+	if phone.HasDevices() {
+		t.Fatal("current device still paired")
+	}
+}
+
+func TestStudioUsesLocalFontsWithStrictPolicy(t *testing.T) {
+	c := &controller{address: "127.0.0.1:43125"}
+	handler := c.routes()
+	for _, path := range []string{"/", "/studio.css"} {
+		req := httptest.NewRequest(http.MethodGet, "http://"+c.address+path, nil)
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		policy := res.Header().Get("Content-Security-Policy")
+		if res.Code != 200 || !strings.Contains(policy, "font-src data:") || strings.Contains(policy, "unsafe-inline") {
+			t.Fatalf("unexpected policy at %s", path)
+		}
+		if path == "/studio.css" && !strings.Contains(res.Body.String(), "data:font/woff2;base64,") {
+			t.Fatal("missing local fonts")
 		}
 	}
 }

@@ -15,8 +15,11 @@ import (
 const receivedFileHistoryLimit = 100
 
 type receivedFile struct {
-	Path string    `json:"path"`
-	When time.Time `json:"receivedAt"`
+	Path   string    `json:"path"`
+	When   time.Time `json:"receivedAt"`
+	From   string    `json:"from,omitempty"`
+	FromEN string    `json:"fromEn,omitempty"`
+	Size   int64     `json:"size,omitempty"`
 }
 
 type receivedFileHistory struct {
@@ -79,7 +82,7 @@ func previousReceivedFiles(folder string) ([]receivedFile, error) {
 		switch strings.ToLower(filepath.Ext(entry.Name())) {
 		case ".png", ".jpg", ".jpeg", ".pdf", ".docx", ".xlsx", ".pptx", ".csv", ".txt", ".md":
 			if info, err := entry.Info(); err == nil && info.Mode().IsRegular() {
-				files = append(files, receivedFile{Path: filepath.Join(folder, entry.Name()), When: info.ModTime()})
+				files = append(files, receivedFile{Path: filepath.Join(folder, entry.Name()), When: info.ModTime(), Size: info.Size()})
 			}
 		}
 	}
@@ -87,15 +90,15 @@ func previousReceivedFiles(folder string) ([]receivedFile, error) {
 	return slices.Clone(files[:min(len(files), receivedFileHistoryLimit)]), nil
 }
 
-func (h *receivedFileHistory) record(path string, when time.Time) error {
-	if !filepath.IsAbs(path) || strings.ContainsRune(path, 0) {
+func (h *receivedFileHistory) record(file receivedFile) error {
+	if !filepath.IsAbs(file.Path) || strings.ContainsRune(file.Path, 0) {
 		return fs.ErrInvalid
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	path = filepath.Clean(path)
-	h.files = slices.DeleteFunc(h.files, func(entry receivedFile) bool { return strings.EqualFold(entry.Path, path) })
-	h.files = slices.Insert(h.files, 0, receivedFile{Path: path, When: when})
+	file.Path = filepath.Clean(file.Path)
+	h.files = slices.DeleteFunc(h.files, func(entry receivedFile) bool { return strings.EqualFold(entry.Path, file.Path) })
+	h.files = slices.Insert(h.files, 0, file)
 	h.files = h.files[:min(len(h.files), receivedFileHistoryLimit)]
 	return h.save()
 }

@@ -38,3 +38,31 @@ func (p *windowsFilePaste) captureScanText(ctx context.Context) receiver.PasteSc
 		return p.commit(ctx, target, []clipboardFormat{{id: win.CF_UNICODETEXT, data: data}})
 	}
 }
+
+// Paste formatted text as data, never as Enter or Tab key presses.
+func (p *windowsFilePaste) copyText(text string) receiver.FileResult {
+	data := scanTextClipboardData(text)
+	if len(data) == 0 {
+		return receiver.ImagePasteBlocked
+	}
+	target := filePasteTarget{sequence: clipboardSequence(), manual: true}
+	return p.commit(context.Background(), target, []clipboardFormat{{id: win.CF_UNICODETEXT, data: data}})
+}
+
+func (p *windowsFilePaste) pasteFormatted(text string) receiver.Delivery {
+	ctx := context.Background()
+	paste := p.captureScanText(ctx)
+	if paste == nil {
+		return receiver.NoFocus
+	}
+	switch paste(ctx, text) {
+	case receiver.ImagePasteRequested:
+		return receiver.Sent
+	case receiver.ImageFocusChanged:
+		return receiver.NoFocus
+	case receiver.ImagePasteUncertain:
+		return receiver.Uncertain
+	default:
+		return receiver.Blocked
+	}
+}

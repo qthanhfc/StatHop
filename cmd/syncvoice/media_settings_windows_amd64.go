@@ -68,7 +68,7 @@ func (s *windowsMediaSettings) apps() []receiver.MediaApp {
 	defer s.mu.RUnlock()
 	apps := make([]receiver.MediaApp, 0, len(s.selected))
 	for _, app := range s.selected {
-		apps = append(apps, receiver.MediaApp{ID: app.id(), Name: app.Name})
+		apps = append(apps, receiver.MediaApp{ID: app.id(), Name: app.Name, Color: app.Color, Confirm: app.Confirm})
 	}
 	return apps
 }
@@ -90,7 +90,7 @@ func (s *windowsMediaSettings) launch(id string) receiver.MediaLaunchResult {
 	if !found {
 		return receiver.MediaAppUnavailable
 	}
-	if err := launchWindowsMediaApp(app); err != nil {
+	if err := launchShortcut(app); err != nil {
 		return receiver.MediaLaunchFailed
 	}
 	return receiver.MediaLaunchRequested
@@ -104,6 +104,9 @@ func (s *windowsMediaSettings) icon(id string) []byte {
 	if !found || cached {
 		return icon
 	}
+	if app.Kind != "" && app.Kind != "app" {
+		return nil
+	}
 	icon = windowsMediaAppIcon(app)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -114,9 +117,23 @@ func (s *windowsMediaSettings) icon(id string) []byte {
 	return icon
 }
 
-func (s *windowsMediaSettings) mediaOptions(editor *windowsEditTracker) receiver.MediaOptions {
+func (s *windowsMediaSettings) mediaOptions(editor *windowsEditTracker, settings *remoteMedia) receiver.MediaOptions {
 	return receiver.MediaOptions{
-		Playback: editor.playMedia, Audio: windowsAudio,
-		Apps: s.apps, Icon: s.icon, Launch: s.launch,
+		Playback: func(action receiver.MediaAction) bool { return settings.play(editor, action) },
+		Audio: func(action receiver.MediaAction) (receiver.MediaAudioState, bool) {
+			_, device := settings.selected()
+			return windowsAudioDevice(device, action)
+		},
+		NowPlaying: func() receiver.MediaTrack {
+			source, _ := settings.selected()
+			track := readWindowsMedia(source)
+			return receiver.MediaTrack{Title: track.Title, Artist: track.Artist, Playback: track.Playback, Position: track.Position, HasPosition: track.HasPosition, Duration: track.Duration, CanSeek: track.CanSeek, PlaybackAvailable: source == "" || track.Source != ""}
+		},
+		Seek:            settings.seek,
+		Cover:           settings.cover,
+		SystemAvailable: settings.systemAllowed,
+		System:          settings.runSystem,
+		Capture:         captureRemoteScreen,
+		Apps:            s.apps, Icon: s.icon, Launch: s.launch,
 	}
 }

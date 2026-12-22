@@ -29,17 +29,33 @@ type windowsFileInbox struct {
 
 type receivedFileModel struct {
 	walk.TableModelBase
-	files []receivedFile
+	files   []receivedFile
+	english bool
 }
 
 func (m *receivedFileModel) RowCount() int { return len(m.files) }
 
 func (m *receivedFileModel) Value(row, column int) any {
 	file := m.files[row]
-	if column == 0 {
+	switch column {
+	case 0:
 		return filepath.Base(file.Path)
+	case 1:
+		if m.english && file.FromEN != "" {
+			return file.FromEN
+		}
+		if file.From != "" {
+			return file.From
+		}
+		return "—"
+	case 2:
+		return file.When.Local().Format("02/01 15:04")
+	default:
+		if file.Size > 0 {
+			return desktopFileSize(file.Size)
+		}
+		return "—"
 	}
-	return file.When.Local().Format("02/01 15:04")
 }
 
 func (d *desktop) receivedFilesPage() declarative.TabPage {
@@ -52,7 +68,7 @@ func (d *desktop) receivedFilesPage() declarative.TabPage {
 			declarative.TableView{
 				AssignTo: &inbox.list, Name: "receivedFiles", Model: &inbox.model, Visible: false,
 				MinSize:                  declarative.Size{Height: 62},
-				Columns:                  []declarative.TableViewColumn{{Width: 200}, {Width: 101}},
+				Columns:                  []declarative.TableViewColumn{{Width: 164}, {Width: 110}, {Width: 112}, {Width: 85}},
 				NotSortableByHeaderClick: true, LastColumnStretched: true,
 				OnCurrentIndexChanged: d.updateReceivedActions, OnItemActivated: d.openReceivedFile,
 			},
@@ -72,10 +88,18 @@ func (d *desktop) receivedFilesPage() declarative.TabPage {
 
 func (d *desktop) renderReceivedFilesLanguage() {
 	inbox := &d.transfer.incoming
-	inbox.page.SetTitle(d.text("Đã nhận", "Received"))
+	inbox.page.SetTitle(d.text("↑  Đã nhận", "↑  Received"))
 	inbox.empty.SetText(d.text("Chưa nhận tệp từ điện thoại.", "No files received from your phone yet."))
 	inbox.list.Columns().At(0).SetTitle(d.text("Tên tệp", "File name"))
-	inbox.list.Columns().At(1).SetTitle(d.text("Thời điểm nhận", "Received at"))
+	inbox.list.Columns().At(1).SetTitle(d.text("Từ", "From"))
+	inbox.list.Columns().At(2).SetTitle(d.text("Thời điểm nhận", "Received at"))
+	inbox.list.Columns().At(3).SetTitle(d.text("Dung lượng", "Size"))
+	if inbox.model.english != d.english {
+		inbox.model.english = d.english
+		if inbox.model.RowCount() > 0 {
+			inbox.model.PublishRowsChanged(0, inbox.model.RowCount()-1)
+		}
+	}
 	inbox.open.SetText(d.text("Mở", "Open"))
 	inbox.copy.SetText(d.text("Sao chép", "Copy"))
 	inbox.save.SetText(d.text("Lưu thành…", "Save as…"))
@@ -99,7 +123,6 @@ func (d *desktop) showReceivedHistory(err error) {
 	inbox.empty.SetVisible(!hasFiles)
 	inbox.list.SetVisible(hasFiles)
 	if hasFiles || inbox.historyError {
-		d.transfer.tabs.SetVisible(d.qr == nil)
 		d.transfer.tabs.SetCurrentIndex(1)
 	}
 	if hasFiles {
@@ -137,6 +160,10 @@ func (d *desktop) updateReceivedActions() {
 func (d *desktop) receivedStatus(vi, en string) {
 	inbox := &d.transfer.incoming
 	inbox.statusText = locale.Text{Vi: vi, En: en}
+	if d.studio.ready && d.studio.page == "inbox" {
+		d.studio.feedback = inbox.statusText.In(d.english)
+		d.studio.refresh()
+	}
 	inbox.status.SetText(inbox.statusText.In(d.english))
 	inbox.status.SetVisible(vi != "" || en != "")
 }
@@ -154,7 +181,11 @@ func (d *desktop) receivedFilePath() string {
 }
 
 func (d *desktop) openReceivedFile() {
-	path := d.receivedFilePath()
+	d.openStudioFile(d.receivedFilePath())
+}
+
+func (d *desktop) openStudioFile(path string) {
+
 	if path == "" {
 		return
 	}
@@ -168,8 +199,12 @@ func (d *desktop) openReceivedFile() {
 }
 
 func (d *desktop) copyReceivedFile() {
+	d.copyStudioFile(d.receivedFilePath())
+}
+
+func (d *desktop) copyStudioFile(path string) {
 	inbox := &d.transfer.incoming
-	path := d.receivedFilePath()
+
 	if path == "" || inbox.busy {
 		return
 	}
@@ -195,8 +230,12 @@ func (d *desktop) copyReceivedFile() {
 }
 
 func (d *desktop) saveReceivedFile() {
+	d.saveStudioFile(d.receivedFilePath())
+}
+
+func (d *desktop) saveStudioFile(path string) {
 	inbox := &d.transfer.incoming
-	path := d.receivedFilePath()
+
 	if path == "" || inbox.busy {
 		return
 	}

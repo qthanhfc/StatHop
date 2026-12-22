@@ -11,6 +11,9 @@ import (
 
 const backgroundArgument = "--background"
 
+// Keep reading the existing Windows startup preference when upgrading to StatHop.
+const startupShortcutName = "SyncVoice.lnk"
+
 func (d *desktop) refreshStartupAction() {
 	path, err := startupShortcutPath(0)
 	if err == nil {
@@ -32,7 +35,7 @@ func (d *desktop) toggleStartup() {
 	}
 	if err != nil {
 		d.refreshStartupAction()
-		walk.MsgBox(d.window, "SyncVoice", d.text("Không đổi được tùy chọn khởi động cùng Windows.",
+		walk.MsgBox(d.window, "StatHop", d.text("Không đổi được tùy chọn khởi động cùng Windows.",
 			"Could not change the Windows startup setting.")+"\n\n"+err.Error(), walk.MsgBoxOK|walk.MsgBoxIconError)
 	}
 }
@@ -51,7 +54,7 @@ func startupShortcutPath(flags uint32) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(folder, shortcutName), nil
+	return filepath.Join(folder, startupShortcutName), nil
 }
 
 func setStartupForUser(executable string, enabled bool) error {

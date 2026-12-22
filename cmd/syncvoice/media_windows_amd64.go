@@ -134,14 +134,26 @@ func releaseCOM(object unsafe.Pointer) {
 
 // defaultVolumeEndpoint requires COM on the calling thread. The caller releases the endpoint.
 func defaultVolumeEndpoint() unsafe.Pointer {
+	return volumeEndpoint("")
+}
+
+func volumeEndpoint(id string) unsafe.Pointer {
 	var enumerator unsafe.Pointer
 	if win.FAILED(win.CoCreateInstance(&clsidMMDeviceEnumerator, nil, win.CLSCTX_INPROC_SERVER, &iidMMDeviceEnumerator, &enumerator)) || enumerator == nil {
 		return nil
 	}
 	defer releaseCOM(enumerator)
 	var device unsafe.Pointer
-	result, _, _ := syscall.SyscallN(comMethod(enumerator, mmDeviceEnumeratorGetDefaultAudioEndpoint), uintptr(enumerator),
-		eRender, eConsole, uintptr(unsafe.Pointer(&device)))
+	var result uintptr
+	if id == "" {
+		result, _, _ = syscall.SyscallN(comMethod(enumerator, mmDeviceEnumeratorGetDefaultAudioEndpoint), uintptr(enumerator), eRender, eConsole, uintptr(unsafe.Pointer(&device)))
+	} else {
+		name, err := windows.UTF16PtrFromString(id)
+		if err != nil {
+			return nil
+		}
+		result, _, _ = syscall.SyscallN(comMethod(enumerator, 5), uintptr(enumerator), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&device)))
+	}
 	if win.FAILED(win.HRESULT(result)) || device == nil {
 		return nil
 	}
@@ -156,13 +168,17 @@ func defaultVolumeEndpoint() unsafe.Pointer {
 }
 
 func windowsAudio(action receiver.MediaAction) (receiver.MediaAudioState, bool) {
+	return windowsAudioDevice("", action)
+}
+
+func windowsAudioDevice(id string, action receiver.MediaAction) (receiver.MediaAudioState, bool) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if win.FAILED(win.CoInitializeEx(nil, win.COINIT_APARTMENTTHREADED)) {
 		return receiver.MediaAudioState{}, false
 	}
 	defer win.CoUninitialize()
-	endpoint := defaultVolumeEndpoint()
+	endpoint := volumeEndpoint(id)
 	if endpoint == nil {
 		return receiver.MediaAudioState{}, false
 	}
