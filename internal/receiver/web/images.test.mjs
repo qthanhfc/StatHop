@@ -27,13 +27,15 @@ function element() {
     removeAttribute(name) { attributes.delete(name); delete this[name]; },
     replaceChildren(...children) { this.children = children; },
     append(...children) { this.children.push(...children); },
+    showModal() { this.open = true; },
+    close() { this.open = false; },
     addEventListener(type, callback) { listeners.set(type, callback); },
     dispatch(type) { return listeners.get(type)?.(); },
   };
 }
 
 function loadUploader(fetch, storage = new Map(), initial = {}) {
-  const elements = Object.fromEntries([...markup.matchAll(/id="(image-[^"]+)"/g)].map(([, id]) => [id, element()]));
+  const elements = Object.fromEntries([...markup.matchAll(/id="((?:image|destination|file-|pick-)[^"]*)"/g)].map(([, id]) => [id, element()]));
   let now = 1000;
   let timerID = 0;
   let english = false;
@@ -100,16 +102,21 @@ const documentSession = { chat: true, folder: "Tài liệu", folderRevision: 5, 
 
 test("a scanned PDF joins the document queue without replacing waiting images or documents", async () => {
   const page = loadUploader((path, options) => {
-    const sequence = Number(path.match(/documents\/(\d+)/)[1]);
+    const sequence = Number(path.match(/\/(\d+)/)[1]);
     return response("saved", sequence + 1, { filename: options.body.get("file").name });
   }, new Map(), { documents: documentSession });
   const scan = new File(["scanned PDF"], "Bản quét.pdf", { type: "application/pdf" });
   page.choose(image("Ảnh đang chờ.png"));
-  assert.equal(page.addDocument(scan), "scanQueueBusy");
   page.chooseDocuments(new File(["document"], "Tệp đang chờ.pdf", { type: "application/pdf" }));
+  page["pick-photos"].dispatch("click");
+  assert.equal(page["file-grid"].children[0].title, "Ảnh đang chờ.png");
   assert.equal(page.addDocument(scan), "");
+  assert.match(page["pick-photos"].textContent, /\(1\)/);
   await page["image-save"].dispatch("click");
-  assert.deepEqual(page.calls.map(({ options }) => options.body.get("file").name), ["Tệp đang chờ.pdf", "Bản quét.pdf"]);
+  page["pick-photos"].dispatch("click");
+  assert.equal(page["file-grid"].children[0].title, "Ảnh đang chờ.png");
+  await page["image-save"].dispatch("click");
+  assert.deepEqual(page.calls.map(({ options }) => options.body.get("file").name), ["Tệp đang chờ.pdf", "Bản quét.pdf", "Ảnh đang chờ.png"]);
 });
 
 test("a new scan can be queued after the last PDF was attached to chat", async () => {
@@ -137,6 +144,8 @@ test("the file picker accepts images and documents and waits between attachments
   }, new Map(), { picker: true, documents: { ...documentSession, picker: true } });
   const send = page["image-picker-send"];
   page.choose(image("ảnh.png"), image("ảnh tiếp.png"));
+  page["destination-picker"].checked = true;
+  page["destination-picker"].dispatch("change");
   assert.equal(send.hidden, false);
   assert.match(page["image-picker-hint"].textContent, /giữ hộp thoại ở trước/);
   await send.dispatch("click");
@@ -151,8 +160,11 @@ test("the file picker accepts images and documents and waits between attachments
   page.flipLanguage();
   assert.match(page["image-picker-hint"].textContent, /DOCX in Antigravity.*Add Context → Files/);
   page.flipLanguage();
+  page["image-queue"].children[0].children[1].dispatch("click");
   page.chooseDocuments(new File(["data"], "Tài liệu.pdf", { type: "application/pdf" }));
   assert.doesNotMatch(page["image-picker-hint"].textContent, /Antigravity/);
+  page["destination-picker"].checked = true;
+  page["destination-picker"].dispatch("change");
   await send.dispatch("click");
   assert.match(page["image-status"].textContent, /Mở vị trí tệp vừa nhận/);
   assert.deepEqual(page.calls.map(({ path }) => path), [
@@ -233,19 +245,20 @@ test("after reloading, the pending document is checked through its own status ro
   assert.match(second["image-status"].textContent, /chọn lại/);
 });
 
-test("multiple selection has removable entries and only one live image preview", () => {
+test("the gallery shares one URL per image with the preview and revokes removed entries", () => {
   assert.match(markup, /<input[^>]*id="image-file"[^>]*\bmultiple\b/);
   const page = loadUploader(() => { throw new Error("must not upload while choosing"); });
   page.choose(image("a.png"), image("b.png"), image("c.png"));
   assert.equal(page["image-queue"].children.length, 3);
   assert.match(page["image-count"].textContent, /3/);
-  assert.equal(page.urls.size, 1);
+  assert.equal(page.urls.size, 3);
   page["image-queue"].children[1].children[0].children[0].dispatch("click");
   assert.match(page["image-preview"].alt, /b.png/);
-  assert.equal(page.urls.size, 1);
+  assert.equal(page.urls.size, 3);
   page["image-queue"].children[1].children[1].dispatch("click");
   assert.equal(page["image-queue"].children.length, 2);
-  assert.equal(page.urls.size, 0);
+  assert.equal(page.urls.size, 2);
+  assert.equal(page["file-preview"].open, false);
   assert.equal(page.calls.length, 0);
 });
 
@@ -409,6 +422,8 @@ test("chat uploads wait for clipboard consumption between images", async () => {
 test("manual paste handles one image at a time and waits for explicit confirmation", async () => {
   const page = loadUploader((path) => response(path.includes("paste=manual") ? "clipboard_ready" : "focus_changed", page.calls.length + 1));
   page.choose(image("a.png"), image("b.png"), image("c.png"));
+  page["destination-chat"].checked = true;
+  page["destination-chat"].dispatch("change");
   await page["image-chat"].dispatch("click");
   assert.equal(page.calls.length, 1);
   assert.equal(page["image-copy"].hidden, false);
@@ -491,7 +506,7 @@ test("a batch does not silently follow a changed destination folder", async () =
   assert.equal(page.calls.length, 2);
   assert.match(page.calls[1].path, /folderRevision=4/);
   assert.equal(page.refreshes, 1);
-  assert.equal(page["image-save"].textContent, "Lưu vào Mới");
+  assert.equal(page["destination-folder-name"].textContent, "Lưu vào Mới");
 });
 
 test("switching language preserves the selected files and their progress", async () => {
@@ -511,4 +526,53 @@ test("an incomplete success receipt blocks the queue until its sequence can be c
   assert.equal(page.calls.length, 1);
   assert.equal(page["image-check"].hidden, false);
   assert.equal(page["image-save"].disabled, true);
+});
+
+test("switching file categories preserves selections and independent destinations", () => {
+  const page = loadUploader(() => { throw new Error("unexpected upload"); }, new Map(),
+    { picker: true, documents: { ...documentSession, picker: true } });
+  page.choose(image("a.png"));
+  page["destination-copy"].checked = true;
+  page["destination-copy"].dispatch("change");
+  page["pick-documents"].dispatch("click");
+  page.chooseDocuments(new File(["data"], "a.txt"));
+  assert.equal(page["destination-folder"].checked, true);
+  page["destination-picker"].checked = true;
+  page["destination-picker"].dispatch("change");
+  page["pick-photos"].dispatch("click");
+  assert.equal(page["destination-copy"].checked, true);
+  assert.equal(page["image-queue"].children[0].children[0].children[0].textContent, "a.png");
+  page["pick-documents"].dispatch("click");
+  assert.equal(page["destination-picker"].checked, true);
+  assert.equal(page["image-queue"].children[0].children[0].children[0].textContent, "a.txt");
+  assert.equal(page.calls.length, 0);
+});
+
+test("an unresolved upload locks both file category switches", async () => {
+  const page = loadUploader(async () => { throw new Error("ack lost"); }, new Map(), { documents: documentSession });
+  page.choose(image("waiting.png"));
+  await page["image-save"].dispatch("click");
+  page["pick-documents"].dispatch("click");
+  assert.equal(page["pick-documents"].disabled, true);
+  assert.equal(page["image-queue"].children[0].children[0].children[0].textContent, "waiting.png");
+  assert.equal(page["image-check"].hidden, false);
+  assert.equal(page.addDocument(new File(["data"], "scan.pdf")), "scanQueueBusy");
+});
+
+test("adding more images keeps the first selection and respects the combined batch limit", () => {
+  const page = loadUploader(() => { throw new Error("unexpected upload"); });
+  page.choose(image("a.png"));
+  const picker = page["file-add"];
+  picker.click = () => {};
+  page["file-source-toggle"].dispatch("click");
+  picker.files = [image("b.png")];
+  picker.dispatch("change");
+  assert.equal(page["file-grid"].children.length, 2);
+  assert.equal(page["file-grid"].children[0].title, "a.png");
+  assert.equal(page["file-grid"].children[1].dataset.order, "2");
+  picker.files = Array.from({length:19}, () => image("c.png"));
+  picker.dispatch("change");
+  assert.equal(page["file-grid"].children.length, 2);
+  assert.equal(page.urls.size, 2);
+  assert.equal(page.calls.length, 0);
 });

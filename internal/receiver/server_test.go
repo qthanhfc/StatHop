@@ -223,6 +223,34 @@ func TestConcurrentRetriesInsertUnicodeOnce(t *testing.T) {
 	}
 }
 
+func TestFormattedTextPreservesWhitespaceAndDoesNotReplay(t *testing.T) {
+	var inserted []string
+	server := newServer(testAddress, "PC", func(string) Delivery { t.Fatal("formatted text must not be typed as keys"); return Blocked }, nil)
+	defer server.Close()
+	server.options.PasteFormatted = func(text string) Delivery { inserted = append(inserted, text); return Sent }
+	assertStatus(t, pairRequest(server, qrCode(t, server), phoneToken), http.StatusOK)
+	info := request(server, "GET", "/api/session", phoneToken, "")
+	if !strings.Contains(info.Body.String(), `"formattedText":true`) {
+		t.Fatalf("capability missing: %s", info.Body)
+	}
+	const body = `{"sequence":1,"text":"  Xin 🌱\r\n\tHai\n\nCuối  ","preserveWhitespace":true}`
+	for range 2 {
+		reply := request(server, "POST", "/api/send", phoneToken, body)
+		assertStatus(t, reply, http.StatusOK)
+		if got := decodeJSON[sendInfo](t, reply); got != (sendInfo{Sent, 2}) {
+			t.Fatalf("receipt %+v", got)
+		}
+	}
+	if want := []string{"  Xin 🌱\n\tHai\n\nCuối  "}; !slices.Equal(inserted, want) {
+		t.Fatalf("inserted %q, want %q", inserted, want)
+	}
+	assertStatus(t, request(server, "POST", "/api/send", phoneToken, `{"sequence":1,"text":"  Xin 🌱\r\n\tHai\n\nCuối  "}`), http.StatusConflict)
+	for _, value := range []string{"\n\t", "hello\x00", "hello\x1b", "hello\u2028world", strings.Repeat("🌱", 1001)} {
+		body, _ := json.Marshal(map[string]any{"sequence": 2, "text": value, "preserveWhitespace": true})
+		assertStatus(t, request(server, "POST", "/api/send", phoneToken, string(body)), http.StatusBadRequest)
+	}
+}
+
 func TestDeliveryFailuresAreRemembered(t *testing.T) {
 	for _, delivery := range []Delivery{NoFocus, Blocked, Uncertain} {
 		t.Run(string(delivery), func(t *testing.T) {

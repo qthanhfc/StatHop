@@ -2,13 +2,9 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"net/netip"
 	"slices"
 	"time"
-
-	"github.com/lxn/walk"
-	"github.com/lxn/walk/declarative"
 
 	"syncvoice/internal/localnet"
 	"syncvoice/internal/receiver"
@@ -57,22 +53,30 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 		LANHost: host, Port: port, Remembered: d.remembered,
 		RememberedInterface: network.Name,
 		ReceivePolicy:       d.images.Policy, ProtectDocument: protectReceivedDocument,
-		SelectedOutput: d.output.Selected, CaptureFocus: captureWindowsFocus, TrackInsertion: d.editor.Insert,
-		Images:          receiver.ImageOptions{Folder: d.images.Folder, CapturePaste: d.filePaste.captureImage, Received: d.fileReceived},
-		Documents:       receiver.DocumentOptions{Folder: d.images.Folder, CapturePaste: d.filePaste.captureDocument, Received: d.fileReceived},
-		CaptureScanText: d.filePaste.captureScanText,
-		FilePicker:      receiver.FilePickerOptions{Capture: captureWindowsFilePicker, Received: d.fileReceived},
-		Trackpad:        d.trackpad.options(),
-		Media:           d.mediaApps.mediaOptions(d.editor),
-		OutboundFiles:   true,
+		DisplayOutput: d.output.Selected, SelectedOutput: d.output.Selected, CaptureFocus: captureWindowsFocus, TrackInsertion: d.editor.Insert,
+		TranslationStatus: d.output.Status,
+		PasteFormatted:    d.filePaste.pasteFormatted,
+		CopyText:          d.filePaste.copyText,
+		Images:            receiver.ImageOptions{Folder: d.images.Folder, CapturePaste: d.filePaste.captureImage},
+		Documents:         receiver.DocumentOptions{Folder: d.images.Folder, CapturePaste: d.filePaste.captureDocument},
+		ReceivedFile:      d.fileReceived,
+		CaptureScanText:   d.filePaste.captureScanText,
+		FilePicker:        receiver.FilePickerOptions{Capture: captureWindowsFilePicker},
+		Trackpad:          d.trackpad.options(),
+		Media:             d.mediaApps.mediaOptions(d.editor, &d.remoteMedia),
+		RemoteLAN:         network.Subnet,
+		OutboundFiles:     true,
+		Dashboard:         d.phoneDashboard,
 	})
 	if err != nil {
 		if stop != nil {
 			stop()
 		}
-		d.setStatus("Không mở được bộ nhận SyncVoice: "+err.Error(), "Could not start the SyncVoice receiver: "+err.Error())
+		d.setStatus("Không mở được bộ nhận StatHop: "+err.Error(), "Could not start the StatHop receiver: "+err.Error())
 		return false
 	}
+	server.SetTrackpadIdleTimeout(time.Duration(d.remote.IdleMinutes) * time.Minute)
+	server.SetTrackpadPreferences(d.remote.Trackpad)
 	d.server, d.listenIP, d.stopAnnounce = server, network.IP, stop
 	return true
 }
@@ -137,92 +141,4 @@ func (d *desktop) rememberedIP(networks []localnet.Candidate) netip.Addr {
 		}
 	}
 	return netip.Addr{}
-}
-
-func (d *desktop) manageRememberedPhones(owner walk.Form) {
-	if d.remembered == nil {
-		message := d.text("Không đọc được danh sách điện thoại đã ghi nhớ.", "Could not read the remembered phones.")
-		walk.MsgBox(owner, "SyncVoice", message+"\n"+fmt.Sprint(d.rememberedError), walk.MsgBoxIconWarning)
-		return
-	}
-	var dialog *walk.Dialog
-	var phones *walk.ComboBox
-	var forget, closeButton *walk.PushButton
-	var items []receiver.RememberedPhone
-	var empty *walk.Label
-	selectionChanged := func() {
-		if phones != nil && forget != nil {
-			forget.SetEnabled(phones.CurrentIndex() >= 0)
-		}
-	}
-	refresh := func() {
-		items = d.remembered.Phones()
-		labels := make([]string, len(items))
-		for i, phone := range items {
-			labels[i] = phone.Name(d.english)
-		}
-		phones.SetModel(labels)
-		if len(labels) > 0 {
-			phones.SetCurrentIndex(0)
-		}
-		empty.SetVisible(len(labels) == 0)
-		selectionChanged()
-	}
-	_, useIP := d.remembered.Endpoint()
-	modeLabel := d.text("Chuyển sang mã QR dùng IP", "Use an IP address in the QR code")
-	if useIP {
-		modeLabel = d.text("Chuyển sang mã QR dùng tên .local", "Use the .local name in the QR code")
-	}
-	address := ""
-	if d.server != nil {
-		address = d.server.Origin()
-	}
-	if err := (declarative.Dialog{
-		AssignTo: &dialog, Title: d.text("Điện thoại đã ghi nhớ", "Remembered phones"),
-		MinSize: declarative.Size{Width: 420}, CancelButton: &closeButton, Layout: declarative.VBox{},
-		Children: []declarative.Widget{
-			declarative.Label{Text: address, Visible: address != ""},
-			declarative.Label{AssignTo: &empty, Text: d.text("Chưa có điện thoại đã ghi nhớ.", "No remembered phones.")},
-			declarative.ComboBox{AssignTo: &phones, OnCurrentIndexChanged: selectionChanged},
-			declarative.PushButton{AssignTo: &forget, Text: d.text("Quên thiết bị", "Forget device"), OnClicked: func() {
-				index := phones.CurrentIndex()
-				if index < 0 || index >= len(items) {
-					return
-				}
-				key := items[index].Key
-				var err error
-				if d.server != nil {
-					err = d.server.ForgetPhone(key)
-				} else {
-					err = d.remembered.Forget(key)
-				}
-				if err != nil {
-					walk.MsgBox(dialog, "SyncVoice", err.Error(), walk.MsgBoxIconWarning)
-					return
-				}
-				refresh()
-				d.updateTray()
-				if d.window.Visible() && d.server != nil && !d.server.HasDevices() && d.qr == nil {
-					d.showQR()
-				}
-			}},
-			declarative.PushButton{Text: modeLabel, OnClicked: func() {
-				if !d.canChangePairingTransport(dialog) {
-					return
-				}
-				if err := d.remembered.SetUseIP(!useIP); err != nil {
-					walk.MsgBox(dialog, "SyncVoice", err.Error(), walk.MsgBoxIconWarning)
-					return
-				}
-				d.restartPairing(dialog)
-			}},
-			declarative.PushButton{AssignTo: &closeButton, Text: d.text("Đóng", "Close"), OnClicked: func() { dialog.Cancel() }},
-		},
-	}).Create(owner); err != nil {
-		walk.MsgBox(owner, "SyncVoice", err.Error(), walk.MsgBoxIconError)
-		return
-	}
-	defer dialog.Dispose()
-	refresh()
-	dialog.Run()
 }

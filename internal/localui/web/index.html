@@ -3,52 +3,110 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eff5f3">
-  <title>SyncVoice</title>
+  <meta name="theme-color" content="#07090c">
+  <title>StatHop</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/stathop-icon-64.png">
+  <link rel="stylesheet" href="/studio.css">
   <link rel="stylesheet" href="/desktop.css">
   <script src="/language.js" defer></script>
   <script src="/desktop.js" defer></script>
 </head>
 <body>
+  <aside>
+    <nav>
+      <div class="brand"><img class="brand-mark" src="/stathop-icon-64.png" width="32" height="32" alt="">
+        <div>StatHop<small data-text="studio">Cấu hình dashboard</small></div>
+      </div>
+      <div class="summary sv-card"><svg aria-hidden="true" fill="none" height="18" viewBox="0 0 24 24" stroke="#C3C9D2" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" width="18"><rect height="12" rx="2.5" width="20" x="2" y="6"></rect><path d="M18 12h.01"></path></svg><div><strong id="name" dir="auto"></strong><small id="presence"></small></div></div>
+      <div class="group"><span class="sec" data-text="design">Thiết kế</span><button disabled><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg><span data-text="layout">Bố cục màn hình</span></button></div>
+<div class="group"><span class="sec" data-text="data">Dữ liệu</span><button disabled><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span data-text="sources">Nguồn dữ liệu</span></button>
+<button disabled><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><span data-text="alerts">Cảnh báo &amp; tự động</span></button></div>
+<div class="group"><span class="sec" data-text="control">Điều khiển &amp; chia sẻ</span><button disabled><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><rect height="16" rx="2.5" width="18" x="3" y="4"></rect><path d="M3 14h18M12 14v6"></path></svg><span data-text="remote">Điều khiển từ xa</span></button>
+<button disabled><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M22 12h-6l-2 3h-4l-2-3H2"></path><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"></path></svg><span data-text="inbox">Hộp nhận &amp; chia sẻ</span></button></div>
+<div class="group"><span class="sec" data-text="system">Hệ thống</span><button aria-current="page" id="devices-tab"><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M2 8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM18 12h.01"></path></svg><span data-text="devices">Thiết bị</span></button>
+<button id="settings-tab"><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"></path></svg><span data-text="settings">Cài đặt</span></button></div>
+
+      <div class="network-card sv-card">
+        <label for="network" data-text="network">Mạng máy tính</label>
+        <select id="network" disabled></select>
+      </div>
+    </nav>
+  </aside>
   <main>
     <header>
-      <h1>SyncVoice</h1>
+      <div id="devices-header"><h1 data-text="devices">Thiết bị</h1><p data-text="devicesHint"></p></div>
+      <div id="settings-header" hidden><h1 data-text="settings">Cài đặt</h1><p data-text="settingsHint"></p></div>
       <div class="actions">
         <button id="language" class="secondary" type="button" lang="en">English</button>
         <button id="quit" class="secondary" type="button" data-text="quit" disabled>Thoát</button>
       </div>
     </header>
     <p id="version-status" class="hint" role="status" hidden></p>
-    <p id="notice" role="status">Đang kết nối với SyncVoice…</p>
+    <p id="notice" role="status">Đang kết nối với StatHop…</p>
     <div id="controls" hidden>
-      <section id="update-panel" aria-labelledby="update-title" aria-live="polite" hidden>
+      <section class="sv-card" id="update-panel" aria-labelledby="update-title" aria-live="polite" hidden>
         <h2 id="update-title" data-text="updateTitle">Có phiên bản mới</h2>
         <p id="update-message"></p>
-        <p class="hint" data-text="updateManual">Tải bản mới, thoát SyncVoice rồi thay bản cũ và mở lại.</p>
+        <p class="hint" data-text="updateManual">Tải bản mới, thoát StatHop rồi thay bản cũ và mở lại.</p>
         <div class="actions">
           <a id="update-changes" class="button secondary" target="_blank" rel="noopener noreferrer" data-text="updateChanges">Xem thay đổi</a>
           <a id="update-download" class="button" target="_blank" rel="noopener noreferrer" data-text="updateDownload">Tải cập nhật</a>
         </div>
       </section>
-      <section aria-labelledby="pairing">
-        <h2 id="pairing" data-text="pairing">Ghép đôi điện thoại</h2>
-        <label for="network" data-text="network">Mạng máy tính</label>
-        <div class="network-row">
-          <select id="network"></select>
-          <button id="pair" type="button" data-text="createQR">Tạo mã QR</button>
-        </div>
-        <img id="qr" alt="Mã QR ghép đôi" width="240" height="240" hidden>
-        <p id="pairing-help" class="hint"></p>
-        <p class="hint" data-text="privacy">Kết nối điện thoại và máy tính vào cùng mạng Wi-Fi hoặc mạng nội bộ tin cậy.</p>
-      </section>
-      <section aria-labelledby="connected">
+      <div id="devices-page">
+        <div class="device-settings">
+      <section class="sv-card" aria-labelledby="connected">
         <h2 id="connected" data-text="pairedPhones">Điện thoại đã ghép đôi</h2>
         <p id="empty" class="hint" data-text="noPhones">Chưa có điện thoại nào.</p>
         <ul id="devices"></ul>
         <p class="hint" data-text="typingHint">Đặt con trỏ vào ô bạn muốn nhập trên máy tính trước khi chạm Gửi trên điện thoại.</p>
       </section>
-      <section aria-labelledby="keyboard">
-        <h2 id="keyboard" data-text="typing">Nhập liệu trên máy tính</h2>
+        <section class="sv-card display">
+          <div class="display-heading"><h2 data-text="display">Hiển thị</h2><span class="sv-chip" data-text="unsupported"></span></div>
+          <div class="row"><div><span data-text="orientation"></span><small data-text="landscapeHint">Khoá ngang để dashboard không xoay khi cầm lên</small></div><div class="seg"><button disabled data-text="landscape"></button><button disabled data-text="opposite"></button><button disabled data-text="auto"></button></div></div>
+          <div class="row"><div><label for="brightness" data-text="brightness"></label><small data-text="lightHint">Ghi đè độ sáng hệ thống khi mở dashboard</small></div><input id="brightness" type="range" disabled></div>
+          <div class="row"><div><label for="charging" data-text="charging"></label><small data-text="sleep">Tắt để màn hình tự tắt theo hệ thống</small></div><input class="sv-toggle" id="charging" type="checkbox" disabled></div>
+          <div class="row"><div><span id="lbl-night" data-text="night">Chế độ đêm</span><small data-text="nightHint">Giảm sáng, đổi sang tông đỏ nhạt, ẩn giây của đồng hồ</small></div><div class="times"><label><span data-text="fromTime">Từ</span><input type="text" value="22:00" disabled></label><label><span data-text="toTime">đến</span><input type="text" value="06:00" disabled></label><input type="checkbox" class="sv-toggle" disabled aria-labelledby="lbl-night"></div></div>
+          <div class="row"><div><span id="lbl-shift" data-text="shift">Chống lưu ảnh màn hình</span><small data-text="shiftHint">Dịch toàn bộ bố cục vài pixel mỗi 10 phút, hợp với màn OLED</small></div><input type="checkbox" class="sv-toggle" disabled aria-labelledby="lbl-shift"></div>
+          <div class="row"><div><span data-text="profiles">Tự đổi profile theo lịch</span><small data-text="profilesHint">Mỗi profile là một bộ bố cục riêng</small></div><div class="schedule"><div><span data-text="work">Làm việc</span><span data-text="unsupported"></span></div><div><span data-text="evening">Buổi tối</span><span data-text="unsupported"></span></div><div><span data-text="weekend">Cuối tuần</span><span data-text="unsupported"></span></div><button disabled class="secondary" data-text="addSlot">+ Thêm khung giờ</button></div></div>
+        </section>
+        </div>
+      <div class="pair-column">
+      <section class="pairing sv-card" aria-labelledby="pairing">
+        <div class="qr-side">
+          <div class="qr-card">
+            <img id="qr" alt="Mã QR ghép đôi" width="240" height="240" hidden>
+            <p id="qr-placeholder" hidden></p>
+          </div>
+          <div id="qr-timer" class="qr-timer" hidden>
+            <div><span id="qr-label" data-text="qrValid">Mã còn hiệu lực</span><output id="qr-time"></output></div>
+            <progress id="qr-progress" max="120" value="0" aria-labelledby="qr-label"></progress>
+          </div>
+          <p id="pairing-help" class="hint"></p>
+          <button id="pair" type="button" data-text="createQR">Tạo mã QR</button>
+        </div>
+        <div class="pair-content">
+          <h2 id="pairing" data-text="pairing">Ghép đôi điện thoại</h2>
+          <p class="hint" data-text="privacy">Kết nối điện thoại và máy tính vào cùng mạng Wi-Fi hoặc mạng nội bộ tin cậy.</p>
+          <ol class="pair-steps">
+            <li data-text="openCamera">Mở Camera trên điện thoại.</li>
+            <li data-text="aimCamera">Hướng camera vào mã QR.</li>
+            <li data-text="openLink">Chạm liên kết để mở StatHop trong trình duyệt.</li>
+          </ol>
+        </div>
+      </section>
+      <section class="sv-card connection">
+        <h2 data-text="connection">Kết nối</h2><div class="sec" data-text="receiveMode">Cách điện thoại nhận dữ liệu</div><label class="method"><input type="radio" name="transport" checked disabled><span><span data-text="lan">Mạng nội bộ (LAN)</span><small data-text="lanHint">Nhanh nhất, chỉ khi cùng Wi-Fi</small></span></label>
+        <label class="method"><input type="radio" name="transport"  disabled><span><span data-text="relay">Qua Internet (relay)</span><small data-text="relayHint">Chưa hỗ trợ</small></span></label>
+        <div class="row"><div><span id="lbl-remotePhone" data-text="remotePhone">Điều khiển từ điện thoại</span><small data-text="remotePhoneHint">Bấm Pomodoro, làm mới, đổi trang</small></div><input type="checkbox" class="sv-toggle" disabled aria-labelledby="lbl-remotePhone"></div>
+        <div class="row"><div><span id="lbl-cache" data-text="cache">Lưu bản sao ngoại tuyến</span><small data-text="cacheHint">Hiện số liệu cuối khi mất kết nối</small></div><input type="checkbox" class="sv-toggle" disabled aria-labelledby="lbl-cache"></div>
+      </section>
+      </div>
+      </div>
+      <div class="setting-grid" id="settings-page" hidden>
+      <section class="sv-card" aria-labelledby="keyboard">
+        <h2 id="keyboard" data-text="security">Bảo mật</h2>
+        <h3 data-text="keyboardAccess"></h3>
         <p id="keyboard-status" class="hint" role="status"></p>
         <button id="enable" type="button" data-text="allowTyping" hidden>Cho phép nhập liệu</button>
         <div class="network-row output-row">
@@ -59,7 +117,7 @@
         </div>
         <p id="output-hint" class="hint" role="status" hidden></p>
       </section>
-      <section aria-labelledby="image-heading">
+      <section class="sv-card" aria-labelledby="image-heading">
         <h2 id="image-heading" data-text="imageFolder">Thư mục nhận tệp</h2>
         <form id="image-folder-form">
           <label for="image-folder" data-text="imageFolderPath">Đường dẫn thư mục trên máy tính</label>
@@ -70,6 +128,7 @@
         </form>
         <p id="image-folder-status" class="hint" role="status"></p>
       </section>
+      </div>
     </div>
   </main>
   <dialog id="rename-dialog" aria-labelledby="rename-title">

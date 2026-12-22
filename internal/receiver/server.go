@@ -27,11 +27,12 @@ import (
 
 	"syncvoice/internal/imagestore"
 	"syncvoice/internal/locale"
+	"syncvoice/internal/overview"
 	"syncvoice/internal/translation"
 )
 
 const (
-	pairingLifetime    = 2 * time.Minute
+	PairingLifetime    = 2 * time.Minute
 	pairingBytes       = 16
 	sessionBytes       = 24
 	maxTextUnits       = 2000
@@ -46,13 +47,14 @@ var (
 type Delivery string
 
 const (
-	Sent              Delivery = "sent"
-	NoFocus           Delivery = "no_focus"
-	Blocked           Delivery = "blocked"
-	Uncertain         Delivery = "uncertain"
-	TranslationFailed Delivery = "translation_failed"
-	TranslationReady  Delivery = "translation_ready"
-	Processing        Delivery = "processing"
+	Sent                            Delivery = "sent"
+	NoFocus                         Delivery = "no_focus"
+	Blocked                         Delivery = "blocked"
+	Uncertain                       Delivery = "uncertain"
+	TranslationFailed               Delivery = "translation_failed"
+	TranslationReady                Delivery = "translation_ready"
+	Processing                      Delivery = "processing"
+	FormattedTranslationUnavailable Delivery = "formatted_translation_unavailable"
 )
 
 type FocusGuard struct {
@@ -70,15 +72,22 @@ type SendOptions struct {
 	ReceivePolicy       func() imagestore.Policy
 	ProtectDocument     func(path, name string) error
 	SelectedOutput      func() translation.Language
+	DisplayOutput       func() translation.Language
+	TranslationStatus   func() translation.OutputStatus
 	CaptureFocus        func(context.Context) FocusGuard
 	TrackInsertion      func(string) (Delivery, *InsertionEditor)
+	PasteFormatted      func(string) Delivery
+	CopyText            func(string) FileResult
 	Images              ImageOptions
 	Documents           DocumentOptions
+	ReceivedFile        func(path string, device Device, size int64)
 	CaptureScanText     func(context.Context) PasteScanText
 	FilePicker          FilePickerOptions
 	Trackpad            TrackpadOptions
 	Media               MediaOptions
+	RemoteLAN           netip.Prefix
 	OutboundFiles       bool
+	Dashboard           func() overview.PhoneDashboard
 }
 
 type receipt struct {
@@ -111,6 +120,7 @@ type sendState struct {
 }
 
 type phoneSession struct {
+	layout            *overview.DashboardLayoutVersion
 	receivedBytes     int64
 	access            Access
 	expires, lastSeen time.Time
@@ -118,14 +128,18 @@ type phoneSession struct {
 	device            Device
 	rememberedKey     string
 	sendState
-	share        *shareSession
-	image        fileState
-	document     fileState
-	scanText     fileState
-	media        mediaState
-	disconnected bool
-	inboxVersion uint64
-	inboxChanged chan struct{}
+	share         *shareSession
+	image         fileState
+	document      fileState
+	scanText      fileState
+	media         mediaState
+	controlPaused bool
+	controlUntil  time.Time
+	previewing    bool // guarded by the server mutex
+	trackpadIdle  bool // guarded by the trackpad mutex
+	disconnected  bool
+	inboxVersion  uint64
+	inboxChanged  chan struct{}
 }
 
 type Server struct {
@@ -141,6 +155,7 @@ type Server struct {
 	paired    func(*Server, time.Time)
 	options   SendOptions
 	translate func(context.Context, translation.Language, string) (string, error)
+	preview   func(context.Context, translation.Language, translation.Language, string) (string, error)
 
 	mu           sync.Mutex
 	closed       bool
@@ -149,12 +164,14 @@ type Server struct {
 	pairLifetime time.Duration
 	deadline     time.Time
 	lastDeviceID uint64
+	phoneLatency phoneLatencyProbe
 	sessions     map[string]*phoneSession
 	shares       map[string]*phoneSession
 	proofs       map[string]rememberProof
 	pausedPhones map[string]bool
 	recent       *recentInsertion
 	fileUploads  int
+	textPreviews int
 	imageDecode  sync.Mutex
 	trackpad     trackpadState
 	outbound     outboundState
@@ -284,6 +301,7 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 		deliver:   deliver,
 		paired:    paired,
 		translate: translation.Translate,
+		preview:   translation.Preview,
 		mux:       http.NewServeMux(),
 		sessions:  make(map[string]*phoneSession),
 		shares:    make(map[string]*phoneSession),
@@ -317,10 +335,15 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	server.mux.HandleFunc("POST /api/remember/challenge", server.rememberChallenge)
 	server.mux.HandleFunc("POST /api/remember/connect", server.rememberConnect)
 	server.mux.HandleFunc("GET /api/session", server.session)
+	server.mux.HandleFunc("POST /api/session/latency", server.phoneLatencyReply)
+	server.registerDashboard()
 	server.mux.HandleFunc("POST /api/send", server.send)
+	server.mux.HandleFunc("POST /api/text/preview", server.previewText)
 	server.mux.HandleFunc("POST /api/trackpad/start", server.startTrackpad)
 	server.mux.HandleFunc("POST /api/trackpad/events", server.trackpadEvents)
 	server.mux.HandleFunc("POST /api/trackpad/stop", server.stopTrackpad)
+	server.mux.HandleFunc("GET /api/media/cover", server.mediaCover)
+	server.mux.HandleFunc("GET /api/media/capture/{sequence}", server.mediaCapture)
 	server.mux.HandleFunc("GET /api/media", server.mediaInfo)
 	server.mux.HandleFunc("POST /api/media/actions", server.mediaAction)
 	server.mux.HandleFunc("GET /api/media/actions/{sequence}", server.mediaActionStatus)
@@ -363,7 +386,7 @@ func (s *Server) NewPairingFor(rights Access, lifetime time.Duration) (url strin
 	var random [pairingBytes]byte
 	rand.Read(random[:])
 	s.code = base64.RawURLEncoding.EncodeToString(random[:])
-	s.deadline = time.Now().Add(pairingLifetime)
+	s.deadline = time.Now().Add(PairingLifetime)
 	// Put the code in the fragment so the initial page request doesn't carry it.
 	return s.origin + "/#" + s.code, s.deadline
 }
@@ -457,7 +480,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 	origin := s.origin
 	if s.numeric != "" && r.Host == s.numeric {
 		origin = "http://" + s.numeric
@@ -473,12 +496,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type sessionInfo struct {
-	Name       string `json:"name"`
-	Device     string `json:"device"`
-	Next       uint64 `json:"next"`
-	DeviceEN   string `json:"deviceEn,omitempty"`
-	Token      string `json:"token,omitempty"`
-	Remembered bool   `json:"remembered,omitempty"`
+	Name         string `json:"name"`
+	Device       string `json:"device"`
+	Next         uint64 `json:"next"`
+	DeviceEN     string `json:"deviceEn,omitempty"`
+	Token        string `json:"token,omitempty"`
+	Remembered   bool   `json:"remembered,omitempty"`
+	LatencyProbe uint64 `json:"latencyProbe,omitempty"`
 }
 
 type sendInfo struct {
@@ -559,6 +583,7 @@ func (s *Server) openSessionLocked(token, userAgent string, rights Access, lifet
 		device.Label, device.LabelEN = remembered.Label, remembered.LabelEN
 	}
 	phone := &phoneSession{
+		layout: remembered.Layout,
 		access: rights, expires: now.Add(lifetime), lastSeen: now,
 		device:        device,
 		rememberedKey: remembered.Key,
@@ -610,44 +635,77 @@ func (s *Server) sessionResponse(w http.ResponseWriter, token string, includeTok
 	if includeToken {
 		info.Token = token
 	}
+	var output translation.Language
+	if session.access.Has(UseInput) && s.options.DisplayOutput != nil {
+		output = s.options.DisplayOutput()
+	}
+	info.LatencyProbe = s.phoneLatency.offer(session.device.ID, time.Now())
 	writeJSON(w, http.StatusOK, struct {
 		sessionInfo
-		Input         bool              `json:"input"`
-		RecentEditing bool              `json:"recentEditing"`
-		Images        *fileCapabilities `json:"images,omitempty"`
-		Documents     *fileCapabilities `json:"documents,omitempty"`
-		ScanText      *fileCapabilities `json:"scanText,omitempty"`
-		Trackpad      bool              `json:"trackpad"`
-		Media         bool              `json:"media,omitempty"`
-		Inbox         bool              `json:"inbox,omitempty"`
+		Output        translation.Language `json:"output,omitempty"`
+		Input         bool                 `json:"input"`
+		RecentEditing bool                 `json:"recentEditing"`
+		FormattedText bool                 `json:"formattedText,omitempty"`
+		TextClipboard bool                 `json:"textClipboard,omitempty"`
+		TextInbox     bool                 `json:"textInbox,omitempty"`
+		Translation   *translationCatalog  `json:"translation,omitempty"`
+		Images        *fileCapabilities    `json:"images,omitempty"`
+		Documents     *fileCapabilities    `json:"documents,omitempty"`
+		ScanText      *fileCapabilities    `json:"scanText,omitempty"`
+		Trackpad      bool                 `json:"trackpad"`
+		Media         bool                 `json:"media,omitempty"`
+		Inbox         bool                 `json:"inbox,omitempty"`
+		Dashboard     bool                 `json:"dashboard,omitempty"`
 	}{
 		sessionInfo:   info,
+		Output:        output,
 		Input:         session.access.Has(UseInput),
 		RecentEditing: session.access.Has(UseInput),
+		FormattedText: session.access.Has(UseInput) && s.options.PasteFormatted != nil,
+		TextClipboard: s.canSendText(session, textClipboard),
+		TextInbox:     s.canSendText(session, textInbox),
+		Translation:   s.textCatalog(session),
 		Images:        s.fileCapabilities(session, imageFile),
 		Documents:     s.fileCapabilities(session, documentFile),
 		ScanText:      s.fileCapabilities(session, scanTextFile),
 		Trackpad:      s.options.Trackpad.available() && session.access.Has(UsePointer),
 		Media:         s.options.Media.available() && session.access&(UseMedia|OpenApps) != 0,
 		Inbox:         s.options.OutboundFiles && session.access.Has(ReceiveFiles),
+		Dashboard:     s.options.Dashboard != nil && session.access.Has(ViewDashboard),
 	})
 }
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Sequence uint64 `json:"sequence"`
-		Text     string `json:"text"`
+		Sequence           uint64          `json:"sequence"`
+		Text               string          `json:"text"`
+		PreserveWhitespace bool            `json:"preserveWhitespace,omitempty"`
+		Destination        textDestination `json:"destination,omitempty"`
+		ExplicitText       bool            `json:"explicitText,omitempty"`
 	}
 	if !readJSON(w, r, &input) {
 		return
 	}
+	if input.Destination != textCursor && input.Destination != textClipboard && input.Destination != textInbox {
+		writeJSON(w, http.StatusBadRequest, errorInfo{"invalid_destination"})
+		return
+	}
 	normalized, ok := singleLine(input.Text)
+	if input.Destination != textCursor {
+		normalized, ok = formattedText(input.Text)
+	} else if input.PreserveWhitespace {
+		if s.options.PasteFormatted == nil {
+			writeJSON(w, http.StatusBadRequest, errorInfo{"unsupported_format"})
+			return
+		}
+		normalized, ok = formattedText(input.Text)
+	}
 	if !ok || input.Sequence == 0 {
 		writeJSON(w, http.StatusBadRequest, errorInfo{"invalid_text"})
 		return
 	}
 
-	result, status := s.submit(r.Context(), bearerToken(r), input.Sequence, normalized)
+	result, status := s.submit(r.Context(), bearerToken(r), input.Sequence, normalized, input.PreserveWhitespace, input.Destination, input.ExplicitText)
 	switch status {
 	case http.StatusUnauthorized:
 		writeJSON(w, status, errorInfo{"pair_required"})
@@ -660,21 +718,30 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) submit(ctx context.Context, token string, sequence uint64, text string) (sendInfo, int) {
+func (s *Server) submit(ctx context.Context, token string, sequence uint64, text string, formatted bool, destination textDestination, explicit bool) (sendInfo, int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	session := s.sessionLocked(token)
 	if session == nil {
 		return sendInfo{}, http.StatusUnauthorized
 	}
-	if !session.access.Has(UseInput) {
+	if !s.canSendText(session, destination) {
 		return sendInfo{}, http.StatusForbidden
 	}
-	return s.submitLocked(ctx, session, &session.sendState, sequence, sha256.Sum256([]byte(text)), text)
+	digestText := text
+	if destination != textCursor {
+		digestText = "\x00" + string(destination) + "\x00" + text
+	} else if formatted {
+		digestText = "\x00formatted\x00" + text
+	}
+	if explicit {
+		digestText = "\x00explicit\x00" + digestText
+	}
+	return s.submitLocked(ctx, session, &session.sendState, sequence, sha256.Sum256([]byte(digestText)), text, formatted, destination, explicit)
 }
 
 // The caller holds s.mu. The browser and the share action have separate receipts.
-func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state *sendState, sequence uint64, digest [sha256.Size]byte, text string) (sendInfo, int) {
+func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state *sendState, sequence uint64, digest [sha256.Size]byte, text string, formatted bool, destination textDestination, explicit bool) (sendInfo, int) {
 	next := state.last.sequence + 1
 	switch {
 	case sequence == state.last.sequence && digest == state.last.digest:
@@ -693,7 +760,16 @@ func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state 
 			return sendInfo{Processing, next}, http.StatusOK
 		}
 		// A fresh tap confirms the destination for a translation held for review.
-		return s.insert(state, sequence, digest, pending.text), http.StatusOK
+		return s.insert(state, sequence, digest, pending.text, formatted), http.StatusOK
+	}
+
+	if destination != textCursor {
+		result := s.deliverText(session, destination, text)
+		state.last = receipt{sequence, digest, result}
+		return sendInfo{result, sequence + 1}, http.StatusOK
+	}
+	if explicit {
+		return s.insert(state, sequence, digest, text, formatted), http.StatusOK
 	}
 
 	target := translation.Original
@@ -701,7 +777,10 @@ func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state 
 		target = s.options.SelectedOutput()
 	}
 	if target == translation.Original {
-		return s.insert(state, sequence, digest, text), http.StatusOK
+		return s.insert(state, sequence, digest, text, formatted), http.StatusOK
+	}
+	if formatted {
+		return sendInfo{FormattedTranslationUnavailable, next}, http.StatusOK
 	}
 
 	state.pending = &pendingTranslation{digest: digest}
@@ -724,7 +803,7 @@ func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state 
 	if ctx.Err() != nil || focus.Matches == nil || !focus.Matches(ctx) || ctx.Err() != nil {
 		return sendInfo{TranslationReady, next}, http.StatusOK
 	}
-	return s.insert(state, sequence, digest, translated), http.StatusOK
+	return s.insert(state, sequence, digest, translated, false), http.StatusOK
 }
 
 // The caller holds s.mu. Reserve the send first, then allow other phones and
@@ -741,14 +820,16 @@ func (s *Server) translateWithoutLock(ctx context.Context, language translation.
 }
 
 // The caller holds s.mu, which also serializes typing across phones.
-func (s *Server) insert(state *sendState, sequence uint64, digest [sha256.Size]byte, text string) sendInfo {
+func (s *Server) insert(state *sendState, sequence uint64, digest [sha256.Size]byte, text string, formatted bool) sendInfo {
 	state.pending = nil
 	state.last = receipt{sequence, digest, Uncertain}
 	if s.recent != nil {
 		s.recent.editor = nil
 	}
 	var editor *InsertionEditor
-	if s.options.TrackInsertion != nil {
+	if formatted && strings.ContainsAny(text, "\n\t") {
+		state.last.result = s.options.PasteFormatted(text)
+	} else if s.options.TrackInsertion != nil {
 		state.last.result, editor = s.options.TrackInsertion(text)
 	} else {
 		state.last.result = s.deliver(text)
@@ -757,6 +838,21 @@ func (s *Server) insert(state *sendState, sequence uint64, digest [sha256.Size]b
 		s.recent = &recentInsertion{state: state, sequence: sequence, revision: 1, text: text, editor: editor}
 	}
 	return sendInfo{state.last.result, sequence + 1}
+}
+
+// formattedText permits only text, tabs and normalized line breaks. Other control
+// characters must never reach the desktop as keyboard commands.
+func formattedText(text string) (string, bool) {
+	if len(utf16.Encode([]rune(text))) > maxTextUnits {
+		return "", false
+	}
+	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+	if strings.TrimSpace(text) == "" || strings.IndexFunc(text, func(r rune) bool {
+		return unicode.IsControl(r) && r != '\n' && r != '\t' || r == '\u2028' || r == '\u2029'
+	}) != -1 {
+		return "", false
+	}
+	return text, true
 }
 
 var lineBreaks = strings.NewReplacer(

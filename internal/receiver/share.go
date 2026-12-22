@@ -125,7 +125,7 @@ func (s *Server) shareText(w http.ResponseWriter, r *http.Request) {
 		// A different selection replaces a held translation that has not been inserted.
 		share.pending = nil
 	}
-	result, status := s.submitLocked(r.Context(), phone, &share.sendState, share.last.sequence+1, digest, text)
+	result, status := s.submitLocked(r.Context(), phone, &share.sendState, share.last.sequence+1, digest, text, false, textCursor, false)
 	switch status {
 	case http.StatusUnauthorized:
 		writeShareResult(w, status, "pair_required", "")
@@ -151,7 +151,7 @@ var shareMessages = map[string][2]string{
 	},
 	string(Blocked): {
 		"Hãy kiểm tra quyền hoặc trạng thái nhập liệu trên máy tính rồi gửi lại.",
-		"Check SyncVoice’s typing permission or status on your computer, then retry.",
+		"Check StatHop’s typing permission or status on your computer, then retry.",
 	},
 	string(Uncertain): {
 		"Máy tính có thể đã chèn một phần. Kiểm tra ô nhập trước khi gửi tiếp.",

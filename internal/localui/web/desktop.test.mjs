@@ -93,8 +93,8 @@ test("a new release shows the current version and both actions without leaving t
   await page.ready;
   const nodes = page.elements;
   assert.equal(nodes["update-panel"].hidden, false);
-  assert.equal(nodes["update-message"].textContent, "Đã có SyncVoice v0.8.2.");
-  assert.equal(nodes["version-status"].textContent, "Đang dùng SyncVoice v0.8.1.");
+  assert.equal(nodes["update-message"].textContent, "Đã có StatHop v0.8.2.");
+  assert.equal(nodes["version-status"].textContent, "Đang dùng StatHop v0.8.1.");
   assert.equal(page.label("updateChanges"), "Xem thay đổi");
   assert.equal(page.label("updateDownload"), "Tải cập nhật");
   for (const [id, href] of [["update-changes", releaseUrl], ["update-download", downloadUrl]]) {
@@ -110,10 +110,10 @@ test("release information and action labels follow the selected UI language", as
   const page = loadDesktop(available);
   await page.ready;
   await page.elements.language.dispatch("click");
-  assert.equal(page.elements["update-message"].textContent, "SyncVoice v0.8.2 is available.");
+  assert.equal(page.elements["update-message"].textContent, "StatHop v0.8.2 is available.");
   assert.equal(page.label("updateChanges"), "View changes");
   assert.equal(page.label("updateDownload"), "Download update");
-  assert.match(page.label("updateManual"), /quit SyncVoice/);
+  assert.match(page.label("updateManual"), /quit StatHop/);
   assert.equal(page.elements["update-download"].getAttribute("href"), downloadUrl);
 });
 
@@ -152,4 +152,39 @@ test("an unauthorized page does not fetch version information or show update act
   assert.equal(page.elements.controls.hidden, true);
   assert.equal(page.elements["update-panel"].hidden, true);
   assert.equal(page.elements["version-status"].hidden, true);
+});
+
+test("switching control panel sections and languages preserves an unsaved receiving folder", async () => {
+  const page = loadDesktop();
+  await page.ready;
+  const el = page.elements;
+  await el["settings-tab"].dispatch("click");
+  assert.equal(el["settings-tab"].getAttribute("aria-current"), "page");
+  assert.equal(el["devices-page"].hidden, true);
+  assert.equal(el["settings-page"].hidden, false);
+  el["image-folder"].value = "/tmp/unsaved";
+  await el.language.dispatch("click");
+  assert.equal(page.label("security"), "Security");
+  await page.next();
+  assert.equal(el["image-folder"].value, "/tmp/unsaved");
+  await el["devices-tab"].dispatch("click");
+  assert.equal(el["devices-tab"].getAttribute("aria-current"), "page");
+  assert.equal(el["settings-page"].hidden, true);
+  assert.equal(el["devices-page"].hidden, false);
+  assert.ok(page.calls.every(call => call.options.method === "GET"));
+});
+
+test("all local panel labels have both languages and unsupported controls remain disabled", async () => {
+  const page = loadDesktop();
+  await page.ready;
+  for (const code of ["vi", "en"]) {
+    for (const [, key] of markup.matchAll(/data-text="([^"]+)"/g)) {
+      assert.ok(page.label(key), code + " label missing for " + key);
+    }
+    await page.elements.language.dispatch("click");
+  }
+  assert.equal((markup.match(/<button disabled><svg/g) || []).length, 5);
+  assert.equal(page.elements.charging.disabled, true);
+  assert.equal(page.elements.brightness.disabled, true);
+  assert.equal(markup.includes("style="), false);
 });

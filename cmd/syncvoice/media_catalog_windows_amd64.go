@@ -36,6 +36,12 @@ type windowsMediaApp struct {
 	Name        string `json:"name"`
 	ParsingName string `json:"parsingName"`
 	PackageID   string `json:"packageId,omitempty"`
+	Kind        string `json:"kind,omitempty"`
+	Target      string `json:"target,omitempty"`
+	Color       string `json:"color,omitempty"`
+	Confirm     bool   `json:"confirm,omitempty"`
+	WorkingDir  string `json:"workingDir,omitempty"`
+	Arguments   string `json:"arguments,omitempty"`
 }
 
 func (app windowsMediaApp) id() string {
@@ -142,6 +148,9 @@ func launchWindowsMediaApp(app windowsMediaApp) error {
 	}
 	defer win.CoUninitialize()
 	if app.PackageID != "" {
+		if app.WorkingDir != "" || app.Arguments != "" {
+			return fmt.Errorf("packaged applications do not support launch arguments")
+		}
 		var manager unsafe.Pointer
 		result := win.CoCreateInstance(&clsidMediaActivationManager, nil, win.CLSCTX_LOCAL_SERVER, &iidMediaActivationManager, &manager)
 		if win.FAILED(result) || manager == nil {
@@ -164,7 +173,20 @@ func launchWindowsMediaApp(app windowsMediaApp) error {
 	if err != nil {
 		return err
 	}
-	return windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), target, nil, nil, win.SW_SHOWNORMAL)
+	var args, dir *uint16
+	if app.Arguments != "" {
+		args, err = windows.UTF16PtrFromString(app.Arguments)
+		if err != nil {
+			return err
+		}
+	}
+	if app.WorkingDir != "" {
+		dir, err = windows.UTF16PtrFromString(app.WorkingDir)
+		if err != nil {
+			return err
+		}
+	}
+	return windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), target, args, dir, win.SW_SHOWNORMAL)
 }
 
 func windowsMediaAppIcon(app windowsMediaApp) []byte {

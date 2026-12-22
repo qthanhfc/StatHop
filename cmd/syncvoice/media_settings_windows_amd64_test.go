@@ -15,7 +15,7 @@ func TestMediaAppSelectionPersistsAcrossSearchAndReopen(t *testing.T) {
 		{Name: "Calculator", ParsingName: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", PackageID: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"},
 	}
 	settings := loadWindowsMediaSettings(path)
-	model := newMediaAppChooser(catalog, settings)
+	model := newMediaAppChooser(catalog, settings.selected, false)
 	model.filter("character")
 	if model.RowCount() != 1 || model.SetChecked(0, true) != nil {
 		t.Fatal("could not select a filtered app")
@@ -28,7 +28,7 @@ func TestMediaAppSelectionPersistsAcrossSearchAndReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopened := loadWindowsMediaSettings(path)
-	model = newMediaAppChooser(catalog, reopened)
+	model = newMediaAppChooser(catalog, reopened.selected, true)
 	if !model.Checked(0) || !model.Checked(1) {
 		t.Fatal("saved choices did not appear when reopened")
 	}
@@ -37,5 +37,10 @@ func TestMediaAppSelectionPersistsAcrossSearchAndReopen(t *testing.T) {
 	}
 	if reopened.launch(catalog[0].id()) != receiver.MediaAppUnavailable || reopened.icon(catalog[0].id()) != nil {
 		t.Fatal("a removed app was still available to the phone")
+	}
+	model = newMediaAppChooser(catalog[:1], reopened.selected, true)
+	model.filter("calc")
+	if model.RowCount() != 1 || model.Value(0, 1) != "Not listed" || model.selectedCount() != 1 {
+		t.Fatal("a saved app disappeared when the catalog did not list it")
 	}
 }

@@ -17,10 +17,7 @@ func (d *desktop) text(vi, en string) string {
 
 func (d *desktop) setStatus(vi, en string) {
 	d.statusText = locale.Text{Vi: vi, En: en}
-	d.status.SetText(d.statusText.In(d.english))
-	d.status.SetVisible(vi != "" || en != "")
-	d.outputLabel.SetText(d.text("Ngôn ngữ đầu ra", "Output language"))
-	d.refreshOutputChoices()
+	d.studio.refresh()
 }
 
 func (d *desktop) changeOutput() {
@@ -67,13 +64,12 @@ func (d *desktop) refreshOutputChoices() {
 
 func (d *desktop) applyLanguage() {
 	d.renderUpdate()
-	d.languageButton.SetText(d.text("English", "Tiếng Việt"))
-	d.scanHint.SetText(d.text("Quét QR bằng camera để mở Safari.", "Scan the QR with your camera to open Safari."))
-	d.networkLabel.SetText(d.text("Mạng PC đang dùng", "Computer network"))
-	d.securityButton.SetText(d.text("Cài đặt kết nối…", "Connection settings…"))
-	d.status.SetText(d.statusText.In(d.english))
-	d.status.SetVisible(d.statusText.In(d.english) != "")
-	d.pairAction.SetText(d.text("Mở SyncVoice", "Open SyncVoice"))
+	d.renderDashboardLanguage()
+	d.outputLabel.SetText(d.text("Ngôn ngữ đầu ra", "Output language"))
+	d.refreshOutputChoices()
+	d.studio.inboxAction.SetText(d.text("Hộp nhận & chia sẻ", "Inbox and sharing"))
+	d.studio.settingsAction.SetText(d.text("Cài đặt", "Settings"))
+	d.pairAction.SetText(d.text("Mở StatHop", "Open StatHop"))
 	d.renameAction.SetText(d.text("Đổi tên điện thoại", "Rename phone"))
 	d.stopAction.SetText(d.text("Ngắt kết nối", "Disconnect"))
 	d.startMenuAction.SetText(d.text("Thêm vào menu Start", "Add to Start menu"))
@@ -83,7 +79,6 @@ func (d *desktop) applyLanguage() {
 	d.mediaAppsAction.SetText(d.text("Ứng dụng trong tab Media…", "Apps in the Media tab…"))
 	d.dnsFilterAction.SetText(d.text("Chặn quảng cáo…", "Block ads…"))
 	d.rememberedAction.SetText(d.text("Điện thoại đã ghi nhớ…", "Remembered phones…"))
-	d.mediaAppsButton.SetText(d.text("Ứng dụng Media", "Media apps"))
 	d.updateImageFolderLabel()
 	d.exitAction.SetText(d.text("Thoát", "Quit"))
 	d.updateTray()
@@ -97,46 +92,46 @@ func (d *desktop) renameDevice(server *receiver.Server, device receiver.Device) 
 	var dialog *walk.Dialog
 	var name *walk.LineEdit
 	var save, cancel *walk.PushButton
-	_, err := (declarative.Dialog{
-		AssignTo:      &dialog,
-		Title:         title,
-		MinSize:       declarative.Size{Width: 320},
-		DefaultButton: &save,
-		CancelButton:  &cancel,
-		Layout:        declarative.VBox{},
-		Children: []declarative.Widget{
-			declarative.Label{Text: d.text("Tên điện thoại", "Phone name")},
-			declarative.LineEdit{
-				AssignTo:  &name,
-				Text:      device.Name(d.english),
-				MaxLength: receiver.MaxDeviceNameUnits,
-			},
-			declarative.Composite{
-				Layout: declarative.HBox{MarginsZero: true},
-				Children: []declarative.Widget{
-					declarative.HSpacer{},
-					declarative.PushButton{AssignTo: &cancel, Text: d.text("Hủy", "Cancel"), OnClicked: func() { dialog.Cancel() }},
-					declarative.PushButton{AssignTo: &save, Text: d.text("Lưu", "Save"), OnClicked: func() {
-						err := receiver.ErrDeviceNotFound
-						if d.server == server {
-							err = server.RenameDevice(device.ID, name.Text())
-						}
-						switch err {
-						case nil:
-							dialog.Accept()
-							d.updateTray()
-						case receiver.ErrInvalidDeviceName:
-							walk.MsgBox(dialog, title, d.text("Nhập tên trên một dòng, tối đa 40 ký tự.", "Enter a name on one line, up to 40 characters."), walk.MsgBoxOK|walk.MsgBoxIconWarning)
-						default:
-							walk.MsgBox(dialog, title, d.text("Điện thoại này đã ngắt kết nối.", "This phone has disconnected."), walk.MsgBoxOK|walk.MsgBoxIconWarning)
-							dialog.Cancel()
-						}
-					}},
+	var feedback *walk.TextLabel
+	label := d.text("Tên điện thoại", "Phone name")
+	settings := settingsDialog{
+		window: &dialog, title: title, width: 460, height: 305, save: &save, cancel: &cancel,
+		initialFocus: func() { name.SetFocus() },
+		body: []declarative.Widget{
+			settingsCard(label,
+				declarative.LineEdit{
+					AssignTo: &name, Text: device.Name(d.english), MaxLength: receiver.MaxDeviceNameUnits,
+					Accessibility: declarative.Accessibility{Name: label},
 				},
-			},
+				desktopText(&feedback, 9, settingsErrorInk, false),
+			),
 		},
-	}).Run(d.window)
-	if err != nil {
-		walk.MsgBox(d.window, title, d.text("Không mở được hộp đổi tên.", "Could not open the rename dialog."), walk.MsgBoxOK|walk.MsgBoxIconError)
+		footer: []declarative.Widget{
+			declarative.HSpacer{},
+			settingsButton(&cancel, d.text("Hủy", "Cancel"), func() { dialog.Cancel() }),
+			settingsButton(&save, d.text("Lưu", "Save"), func() {
+				err := receiver.ErrDeviceNotFound
+				if d.server == server {
+					err = server.RenameDevice(device.ID, name.Text())
+				}
+				switch err {
+				case nil:
+					dialog.Accept()
+					d.updateTray()
+				case receiver.ErrInvalidDeviceName:
+					setSettingsMessage(feedback, d.text("Nhập tên trên một dòng, tối đa 40 ký tự.", "Enter a name on one line, up to 40 characters."), settingsErrorInk)
+				default:
+					setSettingsMessage(feedback, d.text("Điện thoại này đã ngắt kết nối.", "This phone has disconnected."), settingsErrorInk)
+					save.SetEnabled(false)
+				}
+			}),
+		},
 	}
+	if err := settings.create(d.window); err != nil {
+		walk.MsgBox(d.window, title, d.text("Không mở được hộp đổi tên.", "Could not open the rename dialog."), walk.MsgBoxOK|walk.MsgBoxIconError)
+		return
+	}
+	defer dialog.Dispose()
+	feedback.SetVisible(false)
+	dialog.Run()
 }

@@ -3,11 +3,17 @@ package io.github.qthanhfc.syncvoice;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Typeface;
+import android.widget.ImageView;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.IOException;
@@ -30,22 +36,47 @@ public final class ShareActivity extends Activity {
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        int space = Math.round(20 * getResources().getDisplayMetrics().density);
-        content.setPadding(space, space / 2, space, space / 2);
+        int space = dp(20);
+        content.setPadding(space, dp(14), space, dp(14));
+        content.setBackgroundResource(R.drawable.sv_share_sheet);
         setTitle(R.string.share_action);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.stathop_mark);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        header.addView(mark, dp(36), dp(36));
+        TextView title = new TextView(this);
+        title.setText(R.string.share_action);
+        title.setTextColor(getColor(R.color.ink));
+        title.setTextSize(17);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setPadding(dp(10), 0, 0, 0);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        header.addView(title);
+        content.addView(header);
 
         boolean valid = !text.trim().isEmpty() && text.length() <= 2000;
         if (valid) {
             TextView preview = new TextView(this);
             preview.setText(text);
-            preview.setTextSize(17);
+            preview.setTextColor(getColor(R.color.ink));
+            preview.setTextSize(16);
             preview.setMaxLines(7);
             preview.setEllipsize(TextUtils.TruncateAt.END);
-            content.addView(preview);
+            preview.setBackgroundResource(R.drawable.sv_preview);
+            preview.setPadding(dp(12), dp(12), dp(12), dp(12));
+            LinearLayout.LayoutParams previewLayout = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            previewLayout.topMargin = dp(12);
+            content.addView(preview, previewLayout);
         }
 
         status = new TextView(this);
         status.setPadding(0, space / 2, 0, space / 2);
+        status.setTextColor(getColor(valid && receiver != null ? R.color.muted : R.color.warning));
+        status.setTextSize(14);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if (!valid) status.setText(R.string.invalid_text);
         else if (receiver == null) status.setText(R.string.setup_required);
@@ -54,6 +85,12 @@ public final class ShareActivity extends Activity {
 
         send = new Button(this);
         send.setText(receiver == null ? R.string.setup : R.string.send);
+        send.setTextColor(getColor(R.color.canvas));
+        send.setTypeface(null, Typeface.BOLD);
+        send.setTextSize(16);
+        send.setAllCaps(false);
+        send.setBackgroundResource(R.drawable.sv_primary);
+        send.setMinHeight(dp(52));
         send.setFilterTouchesWhenObscured(true);
         send.setOnClickListener(view -> sendSelection());
         if (!valid) send.setVisibility(View.GONE);
@@ -61,9 +98,27 @@ public final class ShareActivity extends Activity {
 
         Button close = new Button(this);
         close.setText(R.string.close);
+        close.setAllCaps(false);
+        close.setTextColor(getColor(R.color.ink));
+        close.setBackgroundResource(android.R.color.transparent);
         close.setOnClickListener(view -> finish());
         content.addView(close);
-        setContentView(content);
+        ScrollView sheet = new ScrollView(this);
+        sheet.setFillViewport(true);
+        sheet.addView(content);
+        setContentView(sheet);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        int width = Math.min(getResources().getDisplayMetrics().widthPixels, dp(560));
+        getWindow().setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private static String selectedText(Intent intent) {
@@ -91,6 +146,7 @@ public final class ShareActivity extends Activity {
 
         send.setEnabled(false);
         send.setText(R.string.sending);
+        status.setTextColor(getColor(R.color.muted));
         status.setText(R.string.sending);
         Receiver.NETWORK.execute(() -> {
             if (!settings.edit().putString(Receiver.PENDING, text).commit()) {
@@ -112,6 +168,7 @@ public final class ShareActivity extends Activity {
         String receipt = response.data.optString("receipt");
         boolean confirmedDelivery = response.status == 200 && receipt.matches("[1-9][0-9]{0,19}");
         String message = response.message(this);
+        status.setTextColor(getColor(confirmedDelivery && "sent".equals(result) ? R.color.success : R.color.warning));
         status.setText(message.isEmpty() ? getString(R.string.unknown_send) : message);
 
         if (response.status == 401) {
@@ -160,6 +217,7 @@ public final class ShareActivity extends Activity {
 
     private void showRetry(int message) {
         if (isFinishing() || isDestroyed()) return;
+        status.setTextColor(getColor(R.color.warning));
         status.setText(message);
         enableRetry();
     }

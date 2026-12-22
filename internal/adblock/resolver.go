@@ -191,6 +191,13 @@ func (r *resolver) forward(request *dns.Msg, network string) *dns.Msg {
 	return nil
 }
 
+func (r *resolver) upstreamReachable() bool {
+	probe := new(dns.Msg)
+	probe.SetQuestion("example.com.", dns.TypeA)
+	response := r.forward(probe, "udp")
+	return response != nil && response.Rcode == dns.RcodeSuccess
+}
+
 func reply(w dns.ResponseWriter, request *dns.Msg, code int) {
 	message := new(dns.Msg)
 	message.SetRcode(request, code)
@@ -203,12 +210,17 @@ type dnsListeners struct {
 }
 
 func listenLocal(handler dns.Handler, addresses ...netip.AddrPort) (*dnsListeners, error) {
-	listeners := new(dnsListeners)
 	for _, address := range addresses {
 		if !address.Addr().IsLoopback() {
-			listeners.close()
 			return nil, errors.New("DNS listener must use a loopback address")
 		}
+	}
+	return listenDNS(handler, addresses...)
+}
+
+func listenDNS(handler dns.Handler, addresses ...netip.AddrPort) (*dnsListeners, error) {
+	listeners := new(dnsListeners)
+	for _, address := range addresses {
 		packet, err := net.ListenPacket("udp", address.String())
 		if err != nil {
 			listeners.close()

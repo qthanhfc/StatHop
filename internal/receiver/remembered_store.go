@@ -13,16 +13,20 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"syncvoice/internal/overview"
 )
 
 // RememberedPhone holds the device's public key. The browser keeps the
 // corresponding signing key, even when its current session is cleared.
 type RememberedPhone struct {
-	Key      string        `json:"key"`
-	Label    string        `json:"label"`
-	LabelEN  string        `json:"labelEn,omitempty"`
-	Access   Access        `json:"access"`
-	Lifetime time.Duration `json:"lifetime"`
+	Layout       *overview.DashboardLayoutVersion `json:"dashboardLayout,omitempty"`
+	Key          string                           `json:"key"`
+	Label        string                           `json:"label"`
+	LabelEN      string                           `json:"labelEn,omitempty"`
+	Access       Access                           `json:"access"`
+	Lifetime     time.Duration                    `json:"lifetime"`
+	RememberedAt time.Time                        `json:"rememberedAt,omitzero"`
 }
 
 func (p RememberedPhone) Name(english bool) string {
@@ -30,11 +34,12 @@ func (p RememberedPhone) Name(english bool) string {
 }
 
 type rememberedState struct {
-	Host    string            `json:"host"`
-	UseIP   bool              `json:"useIP,omitempty"`
-	Network string            `json:"network,omitempty"`
-	Number  uint64            `json:"number,omitempty"`
-	Phones  []RememberedPhone `json:"phones"`
+	Host                    string            `json:"host"`
+	UseIP                   bool              `json:"useIP,omitempty"`
+	Network                 string            `json:"network,omitempty"`
+	Number                  uint64            `json:"number,omitempty"`
+	Phones                  []RememberedPhone `json:"phones"`
+	DashboardAccessMigrated bool              `json:"dashboardAccessMigrated,omitempty"`
 }
 
 type RememberedPhones struct {
@@ -58,6 +63,7 @@ func openRememberedPhones(path string) (*RememberedPhones, error) {
 		var random [8]byte
 		rand.Read(random[:])
 		store.state.Host = "syncvoice-" + hex.EncodeToString(random[:]) + ".local"
+		store.state.DashboardAccessMigrated = true
 		return store, nil
 	}
 	if err != nil {
@@ -72,12 +78,23 @@ func openRememberedPhones(path string) (*RememberedPhones, error) {
 		return nil, errors.New("invalid remembered SyncVoice hostname")
 	}
 	keys := make(map[string]bool)
-	for _, phone := range store.state.Phones {
+	for i, phone := range store.state.Phones {
 		if _, ok := rememberedPublicKey(phone.Key); !ok || keys[phone.Key] || phone.Label == "" ||
 			phone.Access&^FullAccess != 0 || phone.Lifetime <= 0 || phone.Lifetime > 24*time.Hour {
 			return nil, errors.New("invalid remembered phone settings")
 		}
 		keys[phone.Key] = true
+		if phone.Layout != nil && (phone.Layout.Revision <= 0 || phone.Layout.Draft.Validate() != nil) {
+			store.state.Phones[i].Layout = nil
+		}
+	}
+	if !store.state.DashboardAccessMigrated {
+		for i := range store.state.Phones {
+			if store.state.Phones[i].Access == legacyFullAccess {
+				store.state.Phones[i].Access = FullAccess
+			}
+		}
+		store.state.DashboardAccessMigrated = true
 	}
 	return store, nil
 }
@@ -152,7 +169,7 @@ func (s *RememberedPhones) remember(key, userAgent, network string, access Acces
 	}
 	next.Number++
 	device := pairedDevice(userAgent, next.Number)
-	phone := RememberedPhone{Key: key, Label: device.Label, LabelEN: device.LabelEN, Access: access, Lifetime: lifetime}
+	phone := RememberedPhone{Key: key, Label: device.Label, LabelEN: device.LabelEN, Access: access, Lifetime: lifetime, RememberedAt: time.Now().UTC()}
 	next.Phones = append(next.Phones, phone)
 	return phone, s.save(next)
 }
@@ -167,6 +184,25 @@ func (s *RememberedPhones) rename(key, name string) error {
 			next.Phones[i].Label, next.Phones[i].LabelEN = name, ""
 			return s.save(next)
 		}
+	}
+	return ErrDeviceNotFound
+}
+
+func (s *RememberedPhones) saveControlAccess(key string, rights Access) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for index, phone := range s.state.Phones {
+		if phone.Key != key {
+			continue
+		}
+		access := phone.Access&^RemoteControlAccess | rights&RemoteControlAccess
+		if phone.Access == access {
+			return nil
+		}
+		next := s.state
+		next.Phones = slices.Clone(next.Phones)
+		next.Phones[index].Access = access
+		return s.save(next)
 	}
 	return ErrDeviceNotFound
 }

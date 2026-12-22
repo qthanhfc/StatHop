@@ -1,0 +1,6 @@
+These app icons identify their respective services in the AI usage dashboard.
+
+Claude by Anthropic: https://play.google.com/store/apps/details?id=com.anthropic.claude
+OpenAI Codex app icon: https://openai.com/index/introducing-the-codex-app/
+Codex PNG supplied by LobeHub: https://lobehub.com/icons/codex
+Google Antigravity: https://antigravity.google/press/

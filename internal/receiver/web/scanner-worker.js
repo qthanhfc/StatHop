@@ -662,7 +662,7 @@ function suppressScanShowThrough(image) {
 
 async function createScanPDF(pdfDocument, pages, recognize) {
   const pdf = await pdfDocument.create();
-  pdf.setCreator("SyncVoice");
+  pdf.setCreator("StatHop");
   const recognizedPages = [];
   for (const [index, page] of pages.entries()) {
     const jpeg = new Uint8Array(await page.arrayBuffer());
@@ -672,7 +672,7 @@ async function createScanPDF(pdfDocument, pages, recognize) {
     const output = pdf.addPage([width, height]);
     output.drawImage(image, { x: 0, y: 0, width, height });
     const recognized = await recognize?.(jpeg, index, { width: image.width, height: image.height });
-    const pageText = recognized?.text?.replace(/\f/g, "\n").trim();
+    const pageText = scanPageText(recognized);
     if (pageText) {
       const [layer] = await pdf.embedPdf(recognized.pdf, [0]);
       output.drawPage(layer, { x: 0, y: 0, width, height });
@@ -773,25 +773,52 @@ async function recognizeScanPage(ocr, jpeg, { width, height }, resize) {
   return best;
 }
 
-async function exportScanPDF(job) {
-  if (!self.PDFLib) importScripts("/scanner-pdf.js");
-  const { PDFDocument } = self.PDFLib;
-  if (!job.searchable) return createScanPDF(PDFDocument, job.pages);
+function scanPageText(page) {
+  return page?.text?.replace(/\f/g, "\n").trim() || "";
+}
 
+function summarizeScanRecognition(results) {
+  const recognized = results.map(scanPageText);
+  return {
+    recognizedText: recognized.filter(Boolean).join("\n\n"),
+    missingPages: recognized.flatMap((text, index) => text ? [] : [index + 1]),
+  };
+}
+
+// Reuse the original recognition (including its invisible PDF layer) for this
+// exact page order. The UI invalidates the revision when a page is changed.
+let recentRecognition;
+async function recognizeScanPages(job) {
+  if (recentRecognition?.revision === job.revision) return recentRecognition;
   let ocr;
   try {
     self.postMessage({ id: job.id, ocrPage: 0 });
     ocr = await startScanOCR();
     await ocr.setParameters({ tessedit_pageseg_mode: self.Tesseract.PSM.AUTO, user_defined_dpi: "220" });
-    return await createScanPDF(PDFDocument, job.pages, async (jpeg, index, size) => {
+    const results = [];
+    for (const [index, page] of job.pages.entries()) {
       self.postMessage({ id: job.id, ocrPage: index + 1 });
-      return recognizeScanPage(ocr, jpeg, size, (sample) => requestOCRSample(job.id, index, sample));
-    });
+      const jpeg = new Uint8Array(await page.arrayBuffer());
+      // Recognition geometry uses the exact dimensions of the prepared JPEG.
+      const size = job.sizes[index];
+      const result = await recognizeScanPage(ocr, jpeg, size, (sample) => requestOCRSample(job.id, index, sample));
+      results.push({ text: result.text, pdf: result.pdf });
+    }
+    const summary = summarizeScanRecognition(results);
+    return recentRecognition = { revision: job.revision, results, summary };
   } catch {
     throw new Error("scanOCRFailed");
   } finally {
     await ocr?.terminate();
   }
+}
+
+async function exportScanPDF(job) {
+  if (!self.PDFLib) importScripts("/scanner-pdf.js");
+  const recognition = job.searchable ? await recognizeScanPages(job) : null;
+  const pdf = await createScanPDF(self.PDFLib.PDFDocument, job.pages, recognition ?
+    (_, index) => recognition.results[index] : undefined);
+  return { ...pdf, summary: recognition?.summary ?? null };
 }
 
 if (typeof importScripts === "function") {
@@ -810,6 +837,14 @@ if (typeof importScripts === "function") {
           self.postMessage({ id: job.id, result }, [result.data.buffer]);
           break;
         }
+        case "read": {
+          const { summary } = await recognizeScanPages(job);
+          self.postMessage({ id: job.id, result: summary });
+          break;
+        }
+        case "forget":
+          recentRecognition = undefined;
+          break;
         case "pdf": {
           const result = await exportScanPDF(job);
           self.postMessage({ id: job.id, result }, [result.bytes.buffer]);
@@ -830,5 +865,5 @@ if (typeof importScripts === "function") {
 }
 
 if (typeof module === "object") {
-  module.exports = { detectScanCorners, transformScanPage, maskScanRim, cleanScanPage, suppressScanShowThrough, createScanPDF };
+  module.exports = { detectScanCorners, transformScanPage, maskScanRim, cleanScanPage, suppressScanShowThrough, createScanPDF, summarizeScanRecognition };
 }

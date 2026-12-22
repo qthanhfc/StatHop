@@ -289,22 +289,35 @@ func windowsImageFolder() string {
 }
 
 func (d *desktop) chooseImageFolder() {
-	title := d.text("Chọn thư mục nhận tệp", "Choose receiving folder")
-	folder := d.images.Folder().Path
-	dialog := walk.FileDialog{Title: title, FilePath: folder}
-	accepted, err := dialog.ShowBrowseFolder(d.window)
-	if err == nil && !accepted {
-		return
+	if _, err := d.selectReceivingFolder(d.window); err != nil {
+		walk.MsgBox(d.window, "StatHop",
+			d.text("Không lưu được thư mục nhận tệp.", "Could not save the receiving folder."), walk.MsgBoxOK|walk.MsgBoxIconError)
 	}
-	if err != nil || d.images.Select(dialog.FilePath) != nil {
-		walk.MsgBox(d.window, title, d.text("Không lưu được thư mục nhận tệp.", "Could not save the receiving folder."), walk.MsgBoxOK|walk.MsgBoxIconError)
-		return
+}
+
+func (d *desktop) selectReceivingFolder(owner walk.Form) (bool, error) {
+	picker := walk.FileDialog{
+		Title:    d.text("Chọn thư mục nhận tệp", "Choose receiving folder"),
+		FilePath: d.images.Folder().Path,
+	}
+	accepted, err := picker.ShowBrowseFolder(owner)
+	if err == nil && !accepted {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := d.images.Select(picker.FilePath); err != nil {
+		return false, err
 	}
 	d.updateImageFolderLabel()
+	return true, nil
 }
 
 func (d *desktop) updateImageFolderLabel() {
 	folder := d.images.Folder()
 	d.imageFolderButton.SetText(d.text("Chọn thư mục nhận tệp…", "Choose receiving folder…"))
 	d.imageFolderButton.SetToolTipText(folder.Path)
+	d.renderReceivingFolder()
+	d.renderSettingsDetails()
 }

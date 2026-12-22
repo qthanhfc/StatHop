@@ -40,7 +40,7 @@ try {
     $classes = Join-Path $scratch 'classes.jar'
     $raw = Join-Path $scratch 'raw.apk'
     $aligned = Join-Path $scratch 'aligned.apk'
-    $apk = Join-Path $output 'SyncVoice-Android-debug.apk'
+    $apk = Join-Path $output 'StatHop-Android-debug.apk'
     $key = Join-Path $cache 'debug.p12'
 
     & $aapt2 compile --dir (Join-Path $source 'res') -o $resources

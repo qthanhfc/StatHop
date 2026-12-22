@@ -7,8 +7,9 @@ import (
 )
 
 type Candidate struct {
-	Name string
-	IP   netip.Addr
+	Name   string
+	IP     netip.Addr
+	Subnet netip.Prefix
 }
 
 func Candidates() ([]Candidate, error) {
@@ -32,7 +33,7 @@ func Candidates() ([]Candidate, error) {
 			if err != nil || !ip.Is4() || !ip.IsPrivate() || seen[ip] {
 				continue
 			}
-			networks = append(networks, Candidate{nic.Name, ip})
+			networks = append(networks, Candidate{Name: nic.Name, IP: ip, Subnet: prefix.Masked()})
 			seen[ip] = true
 		}
 	}

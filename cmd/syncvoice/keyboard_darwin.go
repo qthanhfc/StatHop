@@ -81,8 +81,8 @@ func (k *quartzKeyboard) status() localui.KeyboardStatus {
 		}, Ready: true}
 	}
 	return localui.KeyboardStatus{Message: locale.Text{
-		Vi: "Cấp quyền Trợ năng để SyncVoice chèn chữ vào ô đang nhập.",
-		En: "Grant Accessibility access so SyncVoice can type in the active field.",
+		Vi: "Cấp quyền Trợ năng để StatHop chèn chữ vào ô đang nhập.",
+		En: "Grant Accessibility access so StatHop can type in the active field.",
 	}}
 }
 

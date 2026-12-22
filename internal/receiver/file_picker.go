@@ -26,7 +26,9 @@ func (s *Server) saveForPicker(ctx context.Context, phone *phoneSession, kind fi
 	folder imagestore.Folder, extension string, fill FillFilePicker) (fileResponse, int) {
 	return s.saveFile(ctx, phone, kind, receipt, file, folder, extension, func(path string) FileResult {
 		filled := fill != nil && fill(ctx, path)
-		s.options.FilePicker.Received(path)
+		if received := s.options.FilePicker.Received; received != nil {
+			received(path)
+		}
 		if filled {
 			return filePickerFilled
 		}

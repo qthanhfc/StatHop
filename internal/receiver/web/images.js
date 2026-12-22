@@ -1,8 +1,21 @@
 "use strict";
 
 const imageWords = {
-  imageTitle: ["Gửi tệp", "Send files"],
-  imagePicker: ["Chọn ảnh (có thể chọn nhiều)", "Choose images (multiple allowed)"],
+  scanSource: ["Chụp nhiều trang và tạo PDF", "Capture pages and create a PDF"],
+  fileDestination: ["Gửi đến", "Send to"],
+  fileNewBatch: ["+ Thêm tệp", "+ Add files"],
+  fileAddPhotos: ["+ Thêm ảnh", "+ Add photos"],
+  fileAddDocuments: ["+ Thêm tài liệu", "+ Add documents"],
+  fileWaiting: ["Hàng chờ gửi", "Send queue"],
+  fileUploadHelp: ["Chọn ảnh hoặc tài liệu để gửi lên máy tính.", "Choose photos or documents to send to your computer."],
+  filePhotoTab: ["Ảnh", "Photos"],
+  fileDocumentTab: ["Tệp", "Files"],
+  fileClose: ["Đóng", "Close"],
+  fileUploading: ["Đang gửi lên", "Uploading"],
+  fileSaveFolder: ["Lưu vào thư mục", "Save to a folder"],
+  fileSaveHint: ["Xem tệp trong thư mục nhận trên PC.", "Find the file in the receiving folder on your PC."],
+  fileCopyHint: ["Dán ảnh bằng Ctrl+V trên PC.", "Paste the image with Ctrl+V on your PC."],
+  imagePicker: ["Chọn ảnh", "Choose images"],
   documentPicker: ["Chọn tài liệu", "Choose documents"],
   documentLimit: [
     "PDF, DOCX, XLSX, PPTX, CSV, TXT hoặc Markdown · tối đa {limit} MiB/tệp.",
@@ -25,8 +38,8 @@ const imageWords = {
   imageChat: ["Gắn vào ô chat", "Attach to chat"],
   pickerSend: ["Gắn qua bộ chọn tệp", "Attach via file picker"],
   pickerHint: [
-    "Mở bộ chọn đính kèm trên PC và giữ hộp thoại ở trước. Xác nhận trên PC sau khi SyncVoice điền ô Tên tệp.",
-    "Open the attachment picker on your PC and keep it in front. Confirm on your PC after SyncVoice fills in the File name field.",
+    "Mở bộ chọn đính kèm trên PC và giữ hộp thoại ở trước. Xác nhận trên PC sau khi StatHop điền ô Tên tệp.",
+    "Open the attachment picker on your PC and keep it in front. Confirm on your PC after StatHop fills in the File name field.",
   ],
   pickerNext: [
     "Gắn xong tệp này trên PC, hãy mở lại bộ chọn trước khi tiếp tục.",
@@ -62,12 +75,12 @@ const imageWords = {
   saved: ["Đã lưu {filename} trong {folder}.", "Saved {filename} in {folder}."],
   paste_requested: ["Đã yêu cầu dán. Hãy kiểm tra tệp trong bản nháp chat.", "Paste requested. Check for the file in your chat draft."],
   documentPasteRequested: [
-    "Đã yêu cầu dán {filename}. Kiểm tra bản nháp. Nếu cần, vào menu khay SyncVoice → Mở vị trí tệp vừa nhận để gắn thủ công.",
-    "Paste requested for {filename}. Check the draft. To attach it manually, use SyncVoice’s tray menu → Show most recent file in Explorer.",
+    "Đã yêu cầu dán {filename}. Kiểm tra bản nháp. Nếu cần, vào menu khay StatHop → Mở vị trí tệp vừa nhận để gắn thủ công.",
+    "Paste requested for {filename}. Check the draft. To attach it manually, use StatHop’s tray menu → Show most recent file in Explorer.",
   ],
   document_ready: [
-    "Đã nhận {filename} trong {folder}. Trên PC, vào menu khay SyncVoice → Mở vị trí tệp vừa nhận để gắn vào chat.",
-    "Received {filename} in {folder}. On the PC, use SyncVoice’s tray menu → Show most recent file in Explorer to attach it.",
+    "Đã nhận {filename} trong {folder}. Trên PC, vào menu khay StatHop → Mở vị trí tệp vừa nhận để gắn vào chat.",
+    "Received {filename} in {folder}. On the PC, use StatHop’s tray menu → Show most recent file in Explorer to attach it.",
   ],
   documentPasteUncertain: [
     "Kiểm tra {filename} trong bản nháp trước khi gắn lại. Tệp đã lưu trong {folder}.",
@@ -78,8 +91,8 @@ const imageWords = {
     "Filled in {filename} in the picker. Check the name and select Open on your PC.",
   ],
   picker_ready: [
-    "Đã lưu {filename} trong {folder}. Dùng menu khay SyncVoice → Mở vị trí tệp vừa nhận để gắn tệp.",
-    "Saved {filename} in {folder}. Use SyncVoice’s tray menu → Show most recent file in Explorer to attach it.",
+    "Đã lưu {filename} trong {folder}. Dùng menu khay StatHop → Mở vị trí tệp vừa nhận để gắn tệp.",
+    "Saved {filename} in {folder}. Use StatHop’s tray menu → Show most recent file in Explorer to attach it.",
   ],
   picker_unavailable: [
     "Bộ chọn tệp trên PC chưa sẵn sàng. Bạn có thể lưu tệp vào thư mục.",
@@ -118,6 +131,9 @@ const imageWords = {
 
 function imageTransfer({ language, token, unauthorized, refreshSession }) {
   const panel = document.querySelector("#image-settings");
+  const imageSource = document.querySelector("#image-source");
+  const sources = document.querySelector("#file-sources");
+  const sourcesToggle = document.querySelector("#file-source-toggle");
   const picker = document.querySelector("#image-file");
   const documentPicker = document.querySelector("#image-document-file");
   const documentSettings = document.querySelector("#image-document-settings");
@@ -136,6 +152,21 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
   const stop = document.querySelector("#image-stop");
   const next = document.querySelector("#image-continue");
   const status = document.querySelector("#image-status");
+  const actions = document.querySelector("#image-actions");
+  const folderName = document.querySelector("#destination-folder-name");
+  const destinations = [
+    ["folder", save],
+    ["chat", chat],
+    ["picker", pickerSend],
+    ["copy", copy],
+  ].map(([key, button]) => ({
+    key, button, card: document.querySelector("#destination-" + key + "-card"),
+    input: document.querySelector("#destination-" + key),
+  }));
+  const get = id => document.querySelector("#file-" + id);
+  const viewer = get("preview");
+  let choosingTarget = false;
+  let bytesPerSecond = 0;
   const storageKey = "syncvoice-pending-image";
   const maxFiles = 20;
   // The Windows paste adapter reserves the clipboard for two seconds.
@@ -149,9 +180,13 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
   let pending;
   let busy = false;
   let queue = [];
+  const parked = new Map();
   let nextID = 0;
   let objectURL = "";
   let previewEntry;
+  let destination = "";
+  let lastOutcome;
+  const addFiles = get("add");
   let listKey = "";
   let outcome = {};
   let gate;
@@ -164,6 +199,23 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
   const ready = (entry) => entry.file && entry.phase !== "done" && entry.phase !== "uncertain";
   const remaining = () => queue.filter(ready);
   const current = () => capabilities[kind];
+  const locked = () => busy || Boolean(pending || (gate && remaining().length));
+  const otherCount = (category) => (category === kind ? queue : parked.get(category)?.queue ?? []).filter(ready).length;
+
+  function switchKind(category) {
+    if (category === kind) return;
+    showPreview(null);
+    parked.set(kind, { queue, outcome, destination });
+    const saved = parked.get(category);
+    parked.delete(category);
+    kind = category;
+    queue = saved?.queue ?? [];
+    outcome = saved?.outcome ?? {};
+    lastOutcome = outcome;
+    destination = saved?.destination ?? "";
+    choosingTarget = false;
+    gate = null;
+  }
 
   function remember(operation) {
     pending = operation;
@@ -194,31 +246,81 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
   }
 
   function showPreview(entry) {
-    if (objectURL) URL.revokeObjectURL(objectURL);
+    if (!entry && viewer.open) viewer.close();
     objectURL = "";
     preview.removeAttribute("src");
     previewEntry = kind === "images" && entry?.file ? entry : undefined;
     if (previewEntry) {
-      objectURL = URL.createObjectURL(previewEntry.file);
+      previewEntry.thumbnail ??= URL.createObjectURL(previewEntry.file);
+      objectURL = previewEntry.thumbnail;
       preview.src = objectURL;
     }
   }
 
+  function view(entry) {
+    if (!entry?.file || viewer.open) return;
+    showPreview(entry);
+    preview.alt = entry.name;
+    preview.hidden = false;
+    get("preview-name").textContent = entry.name;
+    viewer.showModal();
+  }
+
+  get("preview-close").addEventListener("click", () => viewer.close());
+  get("target").addEventListener("click", () => {
+    choosingTarget = !choosingTarget;
+    render();
+  });
+
   function releaseFile(entry) {
     if (previewEntry === entry) showPreview(null);
+    if (entry.thumbnail) URL.revokeObjectURL(entry.thumbnail);
+    entry.thumbnail = null;
     entry.file = null;
   }
 
   function render() {
     const active = current();
     const documents = kind === "documents";
+    get("source-toggle").textContent = language.text(documents ? "fileAddDocuments" : "fileAddPhotos");
+    const heading = document.querySelector("#sending-heading");
+    if (heading) heading.textContent = language.text(busy && pending ? "fileUploading" : "fileWaiting");
+    get("queue-help").hidden = Boolean(queue.length);
     panel.hidden = !capabilities.images && !capabilities.documents && !queue.length && !outcome.key;
-    picker.disabled = !capabilities.images || busy || Boolean(pending);
-    documentSettings.hidden = !capabilities.documents;
-    documentPicker.disabled = !capabilities.documents || busy || Boolean(pending);
+    sources.hidden = queue.some(item => item.file);
+    sourcesToggle.hidden = false;
+    sourcesToggle.disabled = !active || locked();
+    imageSource.hidden = documents || !capabilities.images;
+    picker.disabled = !capabilities.images || locked();
+    documentSettings.hidden = !documents || !capabilities.documents;
+    documentPicker.disabled = !capabilities.documents || locked();
     documentLimit.textContent = statusText("documentLimit", { limit: capabilities.documents?.maxBytes / 2 ** 20 || "" });
     preview.alt = language.text("imagePreview") + (previewEntry ? " · " + previewEntry.name : "");
     preview.hidden = !objectURL;
+    const grid = document.querySelector("#file-grid");
+    if (grid && grid.dataset.files !== JSON.stringify(queue.map(item => [item.id, Boolean(item.file)]))) {
+      grid.dataset.files = JSON.stringify(queue.map(item => [item.id, Boolean(item.file)]));
+      grid.replaceChildren(...queue.filter(entry => entry.file).map((entry, index) => {
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.title = entry.name;
+        tile.dataset.order = String(index + 1);
+        tile.setAttribute("aria-label", entry.name);
+        if (documents) {
+          tile.textContent = entry.name.split(".").pop().toUpperCase();
+          tile.disabled = true;
+        } else {
+          const thumb = document.createElement("img");
+          thumb.alt = entry.name;
+          thumb.loading = "lazy";
+          entry.thumbnail ??= URL.createObjectURL(entry.file);
+          thumb.src = entry.thumbnail;
+          tile.append(thumb);
+          tile.addEventListener("click", () => { view(entry); });
+        }
+        return tile;
+      }));
+    }
     limit.textContent = statusText("imageLimit", { limit: capabilities.images?.maxBytes / 2 ** 20 || 20 });
     count.hidden = !queue.length;
     const countText = queue.length ? statusText(documents ? "documentCount" : "imageCount") : "";
@@ -228,40 +330,54 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
       queue.map(({ id, phase, key, filename, folder, progress }) => [id, phase, key, filename, folder, progress])]);
     if (listKey !== key) {
       listKey = key;
-      list.replaceChildren(...queue.map((entry, index) => {
+      list.replaceChildren(...queue.map((entry) => {
         const row = document.createElement("li");
         const details = document.createElement("div");
         const name = document.createElement(documents ? "span" : "button");
         name.className = documents ? "document-name" : "image-name";
-        name.textContent = (index + 1) + ". " + entry.name;
+        name.textContent = entry.name;
+        row.dataset.phase = entry.phase;
+        row.dataset.extension = entry.name.match(/\.([A-Za-z0-9]{1,5})$/)?.[1].toUpperCase() || "FILE";
         if (!documents) {
           name.type = "button";
           name.disabled = !entry.file;
           name.setAttribute("aria-label", language.text("imageView") + " · " + entry.name);
           name.setAttribute("aria-pressed", String(previewEntry === entry));
-          name.addEventListener("click", () => { showPreview(entry); render(); });
+          name.addEventListener("click", () => { view(entry); });
         }
         const progress = document.createElement("p");
         progress.className = "hint image-result";
         progress.textContent = statusText(entry.key, entry);
         progress.dataset.state = entry.phase === "error" || entry.phase === "uncertain" || entry.phase === "unknown" ? "error" : "ready";
         if (Number.isFinite(entry.progress) && (entry.phase === "sending" || entry.phase === "processing")) progress.textContent += " · " + entry.progress + "%";
+        progress.title = progress.textContent;
+        if (entry.phase === "queued") progress.dataset.short = language.english ? "Queued" : "Chờ";
+        if (entry.phase === "done" && entry.key === "saved") progress.dataset.short = language.english ? "Done" : "Xong";
+        if (entry.phase === "sending" && Number.isFinite(entry.progress)) progress.dataset.short = entry.progress + "%";
         details.append(name, progress);
-        if (documents && typeof entry.size === "number") {
+        if (typeof entry.size === "number") {
           const size = document.createElement("p");
-          size.className = "hint image-result";
+          size.className = "hint image-result transfer-size";
           size.textContent = documentSize(entry.size);
           details.append(size);
+        }
+        if (entry.phase !== "error") {
+          const bar = document.createElement("progress");
+          bar.max = 100;
+          if (entry.phase === "done") bar.value = 100;
+          else if (Number.isFinite(entry.progress) || entry.phase !== "sending") bar.value = entry.progress || 0;
+          bar.setAttribute("aria-label", progress.textContent);
+          details.append(bar);
         }
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "reconnect image-remove";
-        remove.textContent = language.text(documents ? "documentRemove" : "imageRemove");
-        remove.setAttribute("aria-label", remove.textContent + " · " + entry.name);
+        remove.textContent = "×";
+        remove.title = language.text(documents ? "documentRemove" : "imageRemove");
+        remove.setAttribute("aria-label", remove.title + " · " + entry.name);
         remove.disabled = busy || Boolean(pending);
         remove.addEventListener("click", () => {
           if (busy || pending) return;
-          if (previewEntry === entry) showPreview(null);
           queue = queue.filter((item) => item !== entry);
           releaseFile(entry);
           outcome = {};
@@ -272,21 +388,58 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
         return row;
       }));
     }
-    chat.hidden = !active?.chat;
     const remainingFiles = remaining();
     const hasRemaining = remainingFiles.length > 0;
-    pickerSend.hidden = !active?.picker;
-    pickerHint.hidden = pickerSend.hidden;
+    const available = {
+      folder: Boolean(active?.folder), chat: active?.chat, picker: active?.picker, copy: !documents && active?.chat,
+    };
+    if (outcome !== lastOutcome && destination === "chat" && available.copy && allowManual.has(outcome.key)) destination = "copy";
+    lastOutcome = outcome;
+    if (!available[destination]) destination = destinations.find(({ key }) => available[key])?.key || "";
+    const label = language.english ? "Selected " : "Đã chọn ";
+    const unit = documents ? (language.english ? " files" : " tệp") : (language.english ? " photos" : " ảnh");
+    get("selected").textContent = label + remainingFiles.length + unit;
+    get("total").textContent = documentSize(remainingFiles.reduce((sum, file) => sum + file.size, 0));
+    get("speed").hidden = !busy || !bytesPerSecond;
+    get("speed").textContent = bytesPerSecond ? documentSize(Math.round(bytesPerSecond)) + "/s" : "";
+    actions.hidden = !destination;
+    if (!destination || busy) choosingTarget = false;
+    get("target").hidden = !destination;
+    get("send-control").hidden = !destination;
+    get("target").setAttribute("aria-expanded", String(choosingTarget));
+    const choices = document.querySelector("#file-destinations");
+    if (choices) choices.hidden = !destination || !choosingTarget;
+    const photoChoice = document.querySelector("#pick-photos");
+    const fileChoice = document.querySelector("#pick-documents");
+    photoChoice.setAttribute("aria-pressed", String(!documents));
+    fileChoice.setAttribute("aria-pressed", String(documents));
+    if (photoChoice) {
+      photoChoice.disabled = picker.disabled;
+      const count = otherCount("images");
+      photoChoice.textContent = language.text("filePhotoTab") + (count ? " (" + count + ")" : "");
+    }
+    if (fileChoice) {
+      fileChoice.disabled = documentPicker.disabled;
+      const count = otherCount("documents");
+      fileChoice.textContent = language.text("fileDocumentTab") + (count ? " (" + count + ")" : "");
+    }
+    for (const { key, button, card, input } of destinations) {
+      card.hidden = !available[key];
+      input.checked = key === destination;
+      input.disabled = busy || Boolean(pending) || Boolean(gate);
+      button.hidden = !available[key] || !input.checked;
+      button.disabled = !hasRemaining || input.disabled;
+    }
     const pickerGuide = language.text(gate?.target === "picker" && hasRemaining ? "pickerNext" : "pickerHint");
     const hasWordDocument = documents && remainingFiles.some(({ name }) => /\.docx$/i.test(name));
     pickerHint.textContent = hasWordDocument ? `${pickerGuide} ${language.text("pickerAntigravity")}` : pickerGuide;
-    hint.hidden = chat.hidden;
     hint.textContent = language.text(documents ? "documentChatHint" : "imageChatHint");
-    save.hidden = !active?.folder;
-    save.textContent = statusText("imageSave", { folder: active?.folder });
-    copy.hidden = documents || !active?.chat || !allowManual.has(outcome.key);
-    chat.disabled = save.disabled = copy.disabled = pickerSend.disabled =
-      !hasRemaining || busy || Boolean(pending) || Boolean(gate);
+    save.textContent = language.english ? "Send to computer" : "Gửi lên máy tính";
+    folderName.textContent = available.folder ? statusText("imageSave", { folder: active.folder }) : language.text("fileSaveFolder");
+    save.setAttribute("aria-description", folderName.textContent);
+    const selectedAction = destinations.find(item => item.key === destination)?.button;
+    get("target").textContent = (selectedAction === save ? folderName.textContent : selectedAction?.textContent || "") + (choosingTarget ? "  ▴" : "  ▾");
+    get("target").disabled = locked();
     check.hidden = !pending;
     check.disabled = !active || busy;
     stop.hidden = !busy || queue.length < 2;
@@ -321,41 +474,42 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
 
   function choose(input, chosenKind) {
     const limits = capabilities[chosenKind];
-    if (!limits || busy || pending) return;
+    if (!limits || locked()) { input.value = ""; return; }
     const chosen = Array.from(input.files || []);
-    // Cancelling the picker leaves the existing selection intact.
+    // Cancelling the picker leaves both selections intact.
     if (!chosen.length) return;
-    showPreview(null);
-    for (const entry of queue) releaseFile(entry);
-    queue = [];
+    input.value = "";
+    switchKind(chosenKind);
+    const waiting = remaining();
+    if (chosen.length + waiting.length > maxFiles) {
+      outcome = { key: "imageTooManyFiles" };
+      render();
+      return;
+    }
     gate = null;
     outcome = {};
-    kind = chosenKind;
-    input.value = "";
-    if (chosen.length > maxFiles) {
-      outcome = { key: "imageTooManyFiles" };
-    } else {
-      queue = chosen.map((file) => queueEntry(file, chosenKind, limits));
-      showPreview(remaining()[0]);
-      if (!remaining().length) outcome = { key: queue[0].key };
-    }
+    if (!waiting.length) showPreview(null);
+    for (const entry of queue) if (!waiting.includes(entry)) releaseFile(entry);
+    queue = waiting.concat(chosen.map((file) => queueEntry(file, chosenKind, limits)));
+    if (!waiting.length) showPreview(remaining()[0]);
+    if (!remaining().length) outcome = { key: queue[0].key };
     render();
   }
 
   function addDocument(file) {
     const limits = capabilities.documents;
-    const waiting = remaining();
-    if (!limits || busy || pending || (waiting.length && (gate || kind !== "documents"))) return "scanQueueBusy";
-    if (waiting.length >= maxFiles) return "imageTooManyFiles";
+    if (!limits || locked()) return "scanQueueBusy";
+    if (otherCount("documents") >= maxFiles) return "imageTooManyFiles";
     const entry = queueEntry(file, "documents", limits);
     if (!entry.file) return entry.key;
+    switchKind("documents");
+    const waiting = remaining();
     if (!waiting.length) {
       showPreview(null);
       for (const previous of queue) releaseFile(previous);
       queue = [];
       gate = null;
     }
-    kind = "documents";
     outcome = {};
     queue.push(entry);
     render();
@@ -383,6 +537,8 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
       outcome = { key: "imageSessionLost" };
     }
     remember(null);
+    for (const state of parked.values()) for (const entry of state.queue) releaseFile(entry);
+    parked.clear();
     capabilities = {};
     activeToken = undefined;
     gate = null;
@@ -484,12 +640,15 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
       const path = base + "/" + encodeURIComponent(result.data.id);
       let offset = result.data.offset;
       if (!Number.isSafeInteger(offset) || offset<0 || offset>file.size) throw new Error("Invalid offset");
+      const started = Date.now(), initial = offset;
       while (offset < file.size) {
         const end = Math.min(offset + chunkBytes,file.size);
         result = await call(path+"?offset="+offset,"PATCH",file.slice(offset,end),"application/octet-stream");
         if (result.data.result !== "partial") return result;
         if (result.data.offset !== end) throw new Error("Upload position changed");
         offset = end;
+        const elapsed = Date.now() - started;
+        if (elapsed >= 100) bytesPerSecond = (offset - initial) * 1000 / elapsed;
         entry.progress = Math.floor(100*offset/file.size);
         render();
       }
@@ -498,6 +657,7 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
   }
 
   async function transfer(entry, body, query, epoch) {
+    bytesPerSecond = 0;
     entry.phase = body ? "sending" : "processing";
     entry.key = body ? "imageSending" : "imageChecking";
     outcome = { key: entry.key, state: "ready" };
@@ -591,10 +751,11 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
       ...info, next: newSession ? info.next : Math.max(info.next, prior?.next || 0),
     } : null;
     capabilities = { images: synchronize(imageInfo, capabilities.images), documents: synchronize(documentInfo, capabilities.documents) };
+    if (!pending && !current() && (imageInfo || documentInfo)) switchKind(imageInfo ? "images" : "documents");
     if (newSession) {
       pending = restore();
-      if (pending) kind = pending.kind === "documents" ? "documents" : "images";
-      else if (!queue.length) kind = imageInfo ? "images" : "documents";
+      if (pending) switchKind(pending.kind === "documents" ? "documents" : "images");
+      else if (!queue.length && !current()) switchKind(imageInfo ? "images" : "documents");
       if (pending && current()) void checkPending();
     } else if (pending?.chunked && current() && !busy && queue.some(item => item.id===pending.id && item.file)) {
       void checkPending();
@@ -604,6 +765,31 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
 
   picker.addEventListener("change", () => choose(picker, "images"));
   documentPicker.addEventListener("change", () => choose(documentPicker, "documents"));
+  for (const [button, category] of [["pick-photos", "images"], ["pick-documents", "documents"]]) {
+    document.querySelector("#" + button).addEventListener("click", () => {
+      if (!capabilities[category] || locked()) return;
+      switchKind(category);
+      render();
+    });
+  }
+  sourcesToggle.addEventListener("click", () => {
+    if (sourcesToggle.disabled) return;
+    addFiles.dataset.kind = kind;
+    addFiles.accept = (kind === "documents" ? documentPicker : picker).accept;
+    addFiles.click();
+  });
+  addFiles.addEventListener("change", () => {
+    if (sourcesToggle.disabled || addFiles.dataset.kind !== kind) { addFiles.value = ""; return; }
+    choose(addFiles, kind);
+  });
+  for (const { key, input } of destinations) {
+    input.addEventListener("change", () => {
+      if (!input.checked || input.disabled) return;
+      choosingTarget = false;
+      destination = key;
+      render();
+    });
+  }
   chat.addEventListener("click", () => send("chat"));
   pickerSend.addEventListener("click", () => send("picker"));
   save.addEventListener("click", () => send("folder"));

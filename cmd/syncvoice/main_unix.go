@@ -15,7 +15,7 @@ import (
 
 func main() {
 	if err := runDesktop(); err != nil {
-		fmt.Fprintln(os.Stderr, "SyncVoice:", err)
+		fmt.Fprintln(os.Stderr, "StatHop:", err)
 		os.Exit(1)
 	}
 }
@@ -27,7 +27,7 @@ func runControlPanel(openBrowser func(string) error) error {
 	}
 	name, _ := os.Hostname()
 	if name == "" {
-		name = "SyncVoice"
+		name = "StatHop"
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

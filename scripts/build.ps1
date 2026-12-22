@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $platforms = @{
-    'windows-x64' = @('windows', 'amd64', 'SyncVoice.exe')
+    'windows-x64' = @('windows', 'amd64', 'StatHop.exe')
     'macos-x64'   = @('darwin', 'amd64', 'syncvoice')
     'macos-arm64' = @('darwin', 'arm64', 'syncvoice')
     'linux-x64'   = @('linux', 'amd64', 'syncvoice')
@@ -54,12 +54,14 @@ try {
     $executable = "$buildDir/$fileName"
     $package = $executable
     if ($goOS -eq 'darwin') {
-        $package = "$buildDir/SyncVoice.app"
+        $package = "$buildDir/StatHop.app"
         $executable = "$package/Contents/MacOS/$fileName"
         New-Item -ItemType Directory -Path "$package/Contents/MacOS" -Force | Out-Null
         $bundleVersion = $Version.Substring(1).Split('-')[0]
         (Get-Content -LiteralPath 'scripts/macos/Info.plist' -Raw).Replace('@VERSION@', $bundleVersion) |
             Set-Content -LiteralPath "$package/Contents/Info.plist" -Encoding utf8
+        $resources = (New-Item -ItemType Directory -Path "$package/Contents/Resources" -Force).FullName
+        Copy-Item -LiteralPath 'scripts/macos/StatHop.icns' -Destination $resources
     }
     & $Go build -trimpath -buildvcs=false -ldflags $linkFlags -o $executable ./cmd/syncvoice
 
@@ -145,6 +147,16 @@ try {
             Copy-Item -LiteralPath (Join-Path 'docs' $relative) -Destination $destination
         }
         $files = @($package, $notices, 'LICENSE', 'README.md', $packagedDocs)
+        if ($goOS -eq 'windows') {
+            $extension = (New-Item -ItemType Directory -Path (Join-Path $staging.FullName 'youtube-filter')).FullName
+            $previewExtension = (New-Item -ItemType Directory -Path (Join-Path $buildDir 'youtube-filter') -Force).FullName
+            foreach ($file in @('manifest.json', 'ad-rules.json', 'youtube.css', 'player.js')) {
+                $source = Join-Path 'extensions/chrome/youtube-filter' $file
+                Copy-Item -LiteralPath $source -Destination $extension
+                Copy-Item -LiteralPath $source -Destination $previewExtension
+            }
+            $files += $extension
+        }
         if ($goOS -eq 'darwin') {
             $env:GOOS = $hostOS
             $env:GOARCH = $hostArch

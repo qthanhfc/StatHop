@@ -7,7 +7,7 @@ import (
 )
 
 func TestScanTextClipboardData(t *testing.T) {
-	data := scanTextClipboardData("TƯ DUY\n\nTiếng Việt\r\nDòng cuối 🙂")
+	data := scanTextClipboardData("TƯ DUY\n\n\tTiếng Việt\r\nDòng cuối 🙂")
 	if len(data) < 2 || len(data)%2 != 0 {
 		t.Fatalf("invalid clipboard buffer length %d", len(data))
 	}
@@ -15,7 +15,7 @@ func TestScanTextClipboardData(t *testing.T) {
 	for i := range units {
 		units[i] = binary.LittleEndian.Uint16(data[2*i:])
 	}
-	if units[len(units)-1] != 0 || string(utf16.Decode(units[:len(units)-1])) != "TƯ DUY\r\n\r\nTiếng Việt\r\nDòng cuối 🙂" {
+	if units[len(units)-1] != 0 || string(utf16.Decode(units[:len(units)-1])) != "TƯ DUY\r\n\r\n\tTiếng Việt\r\nDòng cuối 🙂" {
 		t.Fatalf("unexpected clipboard text %q", string(utf16.Decode(units)))
 	}
 	if data := scanTextClipboardData("OCR\x00"); data != nil {

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { webcrypto } from "node:crypto";
 
-const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./phone-navigation.js", "./screen-awake.js", "./remember-phone.js", "./phone.js"]
+const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./phone-navigation.js", "./dashboard.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
   .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const token = "q".repeat(32);
@@ -16,14 +16,24 @@ function pairedStorage() {
 
 function element() {
   const listeners = new Map();
+  const descendants = new Map();
   return {
     value: "",
     maxLength: 2000,
     dataset: {},
-    style: {},
+    style: { setProperty(name, value) { this[name] = value; } },
     children: [],
+    getAttribute(name) { return this[name] ?? null; },
     setAttribute(name, value) { this[name] = value; },
     removeAttribute(name) { delete this[name]; },
+    toggleAttribute(name, force) {
+      if (force) this.setAttribute(name, "");
+      else this.removeAttribute(name);
+    },
+    querySelector(selector) {
+      if (!descendants.has(selector)) descendants.set(selector, element());
+      return descendants.get(selector);
+    },
     replaceChildren(...children) { this.children = children; },
     append(...children) { this.children.push(...children); },
     addEventListener(type, listener) {
@@ -85,12 +95,18 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     querySelectorAll: (selector) => selector === "[data-text]" ? translated : selector === "[data-edit-text]" ? editLabels : [],
     createElement: element,
     hidden: browser.initiallyHidden ?? false,
+    fullscreenEnabled: browser.pageFullscreen === true,
   });
   const viewport = Object.assign(element(), { height: 844, offsetTop: 0 });
   const window = Object.assign(element(), {
     innerHeight: 844, scrollY: 0, visualViewport: viewport,
+    isSecureContext: browser.isSecureContext,
+    SpeechRecognition: browser.SpeechRecognition,
     scrollTo(x, y) { this.scrollY = y; },
   });
+  if (browser.viewportLandscape !== undefined) {
+    window.matchMedia = query => ({ matches: query === "(orientation: landscape)" && browser.viewportLandscape });
+  }
   const history = {
     entries: [null], index: 0,
     get state() { return this.entries[this.index]; },
@@ -100,6 +116,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
   };
   const fullscreenCalls = [], orientationCalls = [];
   window.screen = { orientation: {
+    type: browser.screenOrientation,
     async lock(value) {
       orientationCalls.push(value);
       if (browser.lockOrientation) await browser.lockOrientation(value);
@@ -107,6 +124,14 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     },
     unlock() { orientationCalls.push("unlock"); },
   } };
+  const pageFullscreenCalls = [];
+  if (browser.pageFullscreen) documentElement.requestFullscreen = async options => {
+    pageFullscreenCalls.push(options);
+    if (browser.enterPageFullscreen) await browser.enterPageFullscreen();
+    document.fullscreenElement = documentElement;
+    document.dispatch("fullscreenchange");
+  };
+  if (browser.orientation !== undefined) window.orientation = browser.orientation;
   document.exitFullscreen = async () => {
     fullscreenCalls.push("exit");
     document.fullscreenElement = null;
@@ -122,6 +147,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     if (browser.fullscreen === "denied") throw new Error("Fullscreen unsupported");
     enterNative();
   };
+  elements.draft.setRangeText = function (text, from, to) { this.value = this.value.slice(0, from) + text + this.value.slice(to); };
   for (const node of Object.values(elements)) {
     node.focusCount = 0;
     node.focus = () => { node.focusCount++; document.activeElement = node; document.dispatch("focusin"); };
@@ -131,7 +157,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
   const ready = runInNewContext(scripts, {
     document,
     window,
-    location: { hash: browser.hash ?? "" },
+    location: { origin: "http://192.168.1.90:32145", hash: browser.hash ?? "", search: browser.search ?? "" },
     history,
     navigator: { userAgent: "", platform: "", maxTouchPoints: 0, ...browser },
     sessionStorage: {
@@ -142,11 +168,14 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     localStorage: {
       getItem: (key) => preferences.get(key) ?? null,
       setItem: (key, value) => preferences.set(key, value),
+      removeItem: (key) => preferences.delete(key),
     },
     fetch: async (...args) => fetch(...args),
     AbortController,
     FormData,
+    Date: browser.Date ?? Date,
     URL,
+    URLSearchParams,
     crypto: webcrypto,
     btoa,
     setTimeout: browser.setTimeout ?? (() => {}),
@@ -161,7 +190,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     labels: Object.fromEntries(translated.map((label) => [label.dataset.text, label])),
     editLabels: Object.fromEntries(editLabels.map((label) => [label.dataset.editText, label])),
     documentElement,
-    document, window, viewport, styles, history, fullscreenCalls, orientationCalls,
+    document, window, viewport, styles, history, fullscreenCalls, orientationCalls, pageFullscreenCalls,
     ready,
     checkConnection,
     type(text) {
@@ -201,6 +230,43 @@ test("acknowledges a visible inbox entry and full download separately", async ()
   assert.match(phone["inbox-files"].children[0].children[2].href, /^blob:/);
   polls[1](response({ error: "pair_required" }, 401));
   await settle();
+});
+
+test("two prepared inbox downloads stay independent and can be discarded separately", async () => {
+  const polls = [];
+  const files = ["first", "second"].map((id) => ({
+    id, name: id + ".txt", size: 3, download: "/api/inbox/" + id + "/download/grant",
+  }));
+  const requests = [];
+  const phone = loadPhone((path, options) => {
+    if (path.endsWith("/download/grant")) {
+      requests.push(path);
+      return { ok: true, status: 200, blob: async () => new Blob(["abc"]) };
+    }
+    if (path.endsWith("/receipt")) return response({}, 204);
+    if (path.startsWith("/api/inbox")) return new Promise(resolve => polls.push(resolve));
+    return response({ name: "PC", device: "iPhone", next: 1, inbox: true, input: false });
+  }, pairedStorage());
+  await phone.ready;
+  polls[0](response({ version: 1, files }));
+  await settle();
+  const rows = () => phone["inbox-files"].children;
+  await rows()[0].children[2].dispatch("click");
+  const firstURL = rows()[0].children[2].href;
+  await rows()[1].children[2].dispatch("click");
+  const secondURL = rows()[1].children[2].href;
+  assert.match(firstURL, /^blob:/);
+  assert.match(secondURL, /^blob:/);
+  assert.notEqual(firstURL, secondURL);
+  assert.equal(rows()[0].children[2].href, firstURL);
+  const info = rows()[0].children[1].children[0];
+  info.children.find(child => child.className === "inbox-release").dispatch("click");
+  assert.equal(rows()[0].children[2].href, files[0].download);
+  assert.equal(rows()[1].children[2].href, secondURL);
+  assert.equal(requests.length, 2);
+  polls[1](response({ error: "pair_required" }, 401));
+  await settle();
+  assert.equal(rows().length, 0);
 });
 
 function session(next) {
@@ -286,6 +352,250 @@ test("releases a screen lock granted after the page was turned off", async () =>
   assert.equal(released, true);
 });
 
+test("dashboard and Control use one screen-awake preference and keep the same lock when switching", async () => {
+  const locks = [], preferences = new Map();
+  const phone = loadPhone(async path => path === "/api/session" ?
+    response({ name: "PC", next: 1, dashboard: true, media: true }) : response({ next: 1 }),
+  pairedStorage(), preferences, { wakeLock: { async request() {
+    const lock = Object.assign(element(), { async release() { this.released = true; this.dispatch("release"); } });
+    locks.push(lock);
+    return lock;
+  } } });
+  await phone.ready;
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  phone["db-host-title"].dispatch("click");
+  phone["mode-control"].dispatch("click");
+  assert.equal(phone["panel-media"].hidden, false);
+  assert.equal(locks.length, 1);
+  assert.equal(locks[0].released, undefined);
+  phone["mode-dash"].dispatch("click");
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  phone["screen-awake"].checked = false;
+  phone["screen-awake"].dispatch("change");
+  assert.equal(locks[0].released, true);
+  assert.equal(preferences.get("syncvoice-screen-awake"), "off");
+});
+
+test("only exposed dashboard background toggles between light and dark", async () => {
+  let dashboard = true;
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({}) :
+    response({ name: "PC", device: "iPhone", next: 1, dashboard }), pairedStorage());
+  await phone.ready;
+  const canvas = phone.document.documentElement.dataset;
+  const background = phone["db-background"];
+
+  phone.document.dispatch("pointerdown", { isPrimary: true, target: background });
+  background.dispatch("click", { detail: 1 });
+  assert.equal(canvas.dashboardBackground, "light");
+  assert.equal(background.getAttribute("aria-pressed"), "true");
+  phone["db-host-title"].dispatch("click");
+  phone["mode-text"].dispatch("click");
+  assert.equal(canvas.dashboardBackground, undefined);
+  phone["mode-dash"].dispatch("click");
+  assert.equal(canvas.dashboardBackground, "light");
+  phone.document.dispatch("pointerdown", { isPrimary: true, target: phone["db-refresh"] });
+  background.dispatch("click", { detail: 1 });
+  assert.equal(canvas.dashboardBackground, "light");
+  background.dispatch("click", { detail: 0 });
+  assert.equal(canvas.dashboardBackground, "dark");
+
+  dashboard = false;
+  await phone.window.dispatch("online");
+  await settle();
+  background.dispatch("click", { detail: 0 });
+  assert.equal(canvas.dashboardBackground, undefined);
+});
+
+test("dashboard uses the PC weather region for the clock without requesting phone geolocation", async () => {
+  class PhoneDate extends Date { static now() { return Date.parse("2026-07-01T02:30:00Z"); } }
+  const preferences = new Map();
+  let requested = 0;
+  let location;
+  const browser = {
+    Date: PhoneDate,
+    isSecureContext: true,
+    geolocation: { getCurrentPosition() {
+      requested++;
+    } },
+  };
+  const connect = async (path) => path === "/api/dashboard" ? response({ location }) :
+    response({ name: "PC", device: "iPhone", next: 1, dashboard: true });
+  const phone = loadPhone(connect, pairedStorage(), preferences, browser);
+  await phone.ready;
+  await settle();
+  assert.equal(phone["db-location"], undefined);
+  assert.equal(requested, 0);
+  assert.equal(phone["db-clock-location"].textContent, "Hà Nội · GMT+7");
+  assert.equal(phone["db-clock"].textContent, "09:30");
+
+  location = {name:"New York", timezone:"America/New_York"};
+  await phone["db-refresh"].dispatch("click");
+  await settle();
+  assert.equal(phone["db-clock-location"].textContent, "New York · GMT-4");
+  assert.equal(phone["db-clock"].textContent, "22:30");
+  assert.equal(phone["db-date"].textContent, "30 tháng 6, 2026");
+  location = {name:"Kathmandu", timezone:"Asia/Kathmandu"};
+  await phone["db-refresh"].dispatch("click");
+  await settle();
+  assert.equal(phone["db-clock-location"].textContent, "Kathmandu · GMT+5:45");
+  assert.equal(phone["db-clock"].textContent, "08:15");
+  location = {name:"Unknown", timezone:"Bad/Timezone"};
+  await phone["db-refresh"].dispatch("click");
+  await settle();
+  assert.equal(phone["db-clock-location"].textContent, "Hà Nội · GMT+7");
+  assert.equal(requested, 0);
+});
+
+test("Pomodoro rings once at completion and stays silent while paused", async () => {
+  let now = 100000;
+  const playPositions = [];
+  class PhoneDate extends Date { static now() { return now; } }
+  const preferences = new Map([["syncvoice-pomodoro", JSON.stringify({ completed: 0, remaining: 2000, ends: 0 })]]);
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({}) :
+    response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage(), preferences, { Date: PhoneDate });
+  await phone.ready;
+  const button = phone["db-pomodoro"];
+  const bell = phone["db-pomodoro-bell"];
+  Object.assign(bell, {
+    paused: true,
+    async play() { this.paused = false; playPositions.push(this.currentTime); },
+    pause() { this.paused = true; },
+  });
+  button.dispatch("click");
+  await settle();
+  assert.deepEqual(playPositions, [0]);
+  assert.equal(bell.paused, true);
+
+  now += 500;
+  button.dispatch("click");
+  now += 3000;
+  phone.document.dispatch("visibilitychange");
+  assert.equal(phone["db-timer-status"].textContent, "Đã tạm dừng");
+  assert.deepEqual(playPositions, [0]);
+
+  button.dispatch("click");
+  now += 1499;
+  phone.document.dispatch("visibilitychange");
+  assert.deepEqual(playPositions, [0]);
+  now++;
+  phone.document.dispatch("visibilitychange");
+  assert.deepEqual(playPositions, [0, 0.45]);
+  assert.equal(phone["db-completed"].textContent, "1/4");
+  assert.equal(phone["db-timer-status"].textContent, "Đã xong phiên");
+
+  now += 1000;
+  phone.document.dispatch("visibilitychange");
+  assert.deepEqual(playPositions, [0, 0.45]);
+  assert.equal(JSON.parse(preferences.get("syncvoice-pomodoro")).ends, 0);
+});
+
+test("dashboard reports low Windows network throughput without rounding it to zero", async () => {
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({
+    hostSampleAgeMs: 0,
+    host: { name: "PC", down: 9067, up: 12581 },
+  }) : response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage());
+  await phone.ready;
+  await settle();
+  assert.equal(phone["db-host-down"].textContent, "9.1 kB/s");
+  assert.equal(phone["db-host-up"].textContent, "12.6 kB/s");
+});
+
+test("VPS dashboard renders disk, TCP latency, low network rates and service status", async () => {
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({ vps: {
+    updated: new Date().toISOString(),
+    cpu: 6, cpuHistory: [8, 13, 6],
+    disk: { used: 54 * 2 ** 30, total: 157 * 2 ** 30 },
+    pingMS: 19.7, pingSource: "ssh", down: 47, up: 1040,
+    services: { nginx: 1, docker: 1, containers: 28, postgres: 1, redis: 1, redisMemory: 6.25 * 2 ** 20,
+      ssl: 1, sslExpiry: Math.floor(Date.now() / 1000) + 61 * 86400 },
+  } }) : response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage());
+  await phone.ready;
+  await settle();
+  assert.equal(phone["db-cpu-line"].getAttribute("points"), "0.00,35.12 85.00,33.32 170.00,35.84");
+  assert.equal(phone["db-cpu-point"].getAttribute("r"), "0");
+  assert.equal(phone["db-vps-disk-volume"].textContent, "54/157 GiB");
+  assert.equal(phone["db-vps-down"].textContent, "47 B/s");
+  assert.equal(phone["db-vps-up"].textContent, "1.0 kB/s");
+  assert.equal(phone["db-ping"].textContent, "20ms");
+  assert.match(phone["db-ping-label"].title, /TCP.*SSH/);
+  for (const name of ["nginx", "docker", "postgres", "redis", "ssl"]) {
+    assert.equal(phone["db-" + name + "-service"].textContent, name === "ssl" ? "SSL" : name);
+    assert.equal(phone["db-" + name + "-dot"].dataset.status, "ok");
+  }
+});
+
+test("VPS CPU shows one measured point when there is no earlier sample", async () => {
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({ vps: {
+    updated: new Date().toISOString(), cpu: 0, cpuHistory: [0],
+  } }) : response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage());
+  await phone.ready;
+  await settle();
+  assert.equal(phone["db-cpu-line"].getAttribute("points"), "");
+  assert.equal(phone["db-cpu-point"].getAttribute("cy"), "38.00");
+  assert.equal(phone["db-cpu-point"].getAttribute("r"), "2");
+});
+
+test("dashboard labels GPU-sourced readings and displays a measured fan speed", async () => {
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({
+    hostSampleAgeMs: 0,
+    host: { name: "PC", gpu: 31, temperature: 39, temperatureSource: "gpu", fanRPM: 962, fanSource: "gpu" },
+  }) : response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage());
+  await phone.ready;
+  await settle();
+  assert.equal(phone["db-gpu"].textContent, "31%");
+  assert.equal(phone["db-heat"].textContent, "39°");
+  assert.equal(phone["db-heat-detail"].textContent, "GPU");
+  assert.equal(phone["db-fan-label"].textContent, "Quạt GPU");
+  assert.equal(phone["db-fan"].textContent, "962 rpm");
+});
+
+test("dashboard displays fresh Windows metrics when the iPhone clock is ahead of the PC", async () => {
+  const pcTime = Date.now();
+  class PhoneDate extends Date {
+    static now() { return pcTime + 80000; }
+  }
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({
+    hostSampleAgeMs: 1000,
+    host: {
+      name: "PC", updated: new Date(pcTime - 1000).toISOString(),
+      cpu: 37, memory: { used: 8 * 2 ** 30, total: 16 * 2 ** 30 },
+    },
+  }) : response({ name: "PC", device: "iPhone", next: 1, dashboard: true }),
+  pairedStorage(), new Map(), { Date: PhoneDate });
+  await phone.ready;
+  await settle();
+  assert.equal(phone["db-host-status"].textContent, "Trực tuyến");
+  assert.equal(phone["db-cpu"].textContent, "37%");
+  assert.equal(phone["db-ram"].textContent, "50%");
+});
+
+test("dashboard shows remaining quota and depletion colors for all three providers", async () => {
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({
+    ai: {
+      claude: { fiveHours: { used: 87 }, week: { used: 69 }, today: 12000, weekTokens: 46000 },
+      codex: { fiveHours: { used: 70 }, week: { used: 85 } },
+      antigravity: { fiveHours: { used: 120 } },
+    },
+  }) : response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage());
+  await phone.ready;
+  await settle();
+  for (const [slot, label, fill, level] of [
+    ["claude-short", "13%", 13, "critical"],
+    ["claude-week", "31%", 31, ""],
+    ["codex-short", "30%", 30, ""],
+    ["codex-week", "15%", 15, "high"],
+    ["antigravity-short", "0%", 0, "critical"],
+    ["antigravity-week", "—", 0, "unknown"],
+  ]) {
+    const quota = phone["db-" + slot];
+    assert.equal(quota.querySelector(".dash-percent").textContent, label);
+    assert.equal(quota.querySelector("progress").value, fill);
+    assert.equal(quota.dataset.level, level);
+  }
+  assert.equal(phone["db-claude-today"].textContent, "12K");
+  assert.equal(phone["db-claude-tokens"].textContent, "46K");
+});
+
 test("the LAN video fallback pauses away from the page and resumes on return", async () => {
   const phone = loadPhone(async () => session(1), pairedStorage(), new Map(), { initiallyHidden: true });
   await phone.ready;
@@ -335,6 +645,64 @@ test("the iPhone LAN fallback retries on a tap and restores the audio session on
   phone.window.dispatch("pagehide");
   assert.equal(video.paused, true);
   assert.equal(audioSession.type, "auto");
+});
+
+test("dashboard shows the iPhone activation hint until a tap starts the awake fallback", async () => {
+  let tapped = false;
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({}) :
+    response({ name: "PC", device: "iPhone", next: 1, dashboard: true }),
+  pairedStorage(), new Map(), {
+    userAgent: "iPhone", audioSession: { type: "auto" },
+    playAwakeVideo() {
+      if (!tapped) throw Object.assign(new Error("Tap required"), { name: "NotAllowedError" });
+    },
+  });
+  await phone.ready;
+  await settle();
+  assert.equal(phone["page-screen-awake"].hidden, false);
+  assert.match(phone["page-screen-awake"].textContent, /Chạm vào trang/);
+  tapped = true;
+  await phone.document.dispatch("click", { isTrusted: true });
+  assert.equal(phone["screen-awake-video"].paused, false);
+  assert.equal(phone["page-screen-awake"].hidden, true);
+});
+
+test("iPhone LAN fallback without AudioSession keeps playing in Control and can recover from stalled playback", async () => {
+  let tapped = false, attempts = 0, playbackCheck;
+  const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({}) :
+    response({ name: "PC", device: "iPhone", next: 1, dashboard: true, media: true }),
+  pairedStorage(), new Map(), {
+    userAgent: "iPhone",
+    playAwakeVideo() {
+      attempts++;
+      if (!tapped) throw Object.assign(new Error("Tap required"), { name: "NotAllowedError" });
+    },
+    setTimeout(callback, duration) {
+      if (duration === 6000) playbackCheck = callback;
+    },
+  });
+  await phone.ready;
+  await settle();
+  assert.equal(attempts, 1);
+  assert.equal(phone["page-screen-awake"].hidden, false);
+  tapped = true;
+  await phone.document.dispatch("click", { isTrusted: true });
+  assert.equal(phone["screen-awake-video"].paused, false);
+  assert.equal(phone["screen-awake-video"].muted, false);
+  assert.equal(phone["screen-awake-video"].loop, false);
+  assert.equal(phone["page-screen-awake"].hidden, true);
+  phone["db-host-title"].dispatch("click");
+  phone["mode-control"].dispatch("click");
+  assert.equal(phone["panel-media"].hidden, false);
+  assert.equal(phone["screen-awake-video"].paused, false);
+  assert.equal(attempts, 2);
+  assert.equal(typeof playbackCheck, "function");
+  playbackCheck();
+  assert.equal(phone["screen-awake-video"].paused, true);
+  assert.equal(phone["page-screen-awake"].hidden, false);
+  await phone.document.dispatch("click", { isTrusted: true });
+  assert.equal(phone["screen-awake-video"].paused, false);
+  assert.equal(phone["page-screen-awake"].hidden, true);
 });
 
 test("expanded trackpad fallback preserves drafts and selected images and Back restores the page", async () => {
@@ -469,13 +837,19 @@ for (const event of ["blur", "visibilitychange"]) {
   });
 }
 
-test("a new or restored pairing focuses Text and returning preserves the draft selection", async () => {
+test("a new pairing confirms both devices before opening Text, while a restored pairing focuses immediately", async () => {
   for (const fresh of [false, true]) {
     const phone = loadPhone((path) => {
       assert.equal(path, fresh ? "/api/pair" : "/api/session");
       return session(1);
     }, fresh ? new Map() : pairedStorage(), new Map(), fresh ? { hash: "#" + "a".repeat(22) } : {});
     await phone.ready;
+    if (fresh) {
+      assert.equal(phone["paired-computer"].textContent, "PC");
+      assert.equal(phone["panel-text"].hidden, true);
+      assert.equal(phone.draft.focusCount, 0);
+      phone["begin-input"].dispatch("click");
+    }
     assert.equal(phone.document.activeElement, phone.draft);
     assert.equal(phone.draft.focusCount, 1);
     phone.type("Đừng sửa số 12.5 nếu chưa sẵn sàng.");
@@ -512,6 +886,7 @@ test("reading recent text cannot delay focus or sending after QR pairing", async
   }, new Map(), new Map(), { hash: "#" + "b".repeat(22) });
   await settle();
   assert.match(phone.connection.textContent, /^Đã kết nối/);
+  phone["begin-input"].dispatch("click");
   assert.equal(phone.document.activeElement, phone.draft);
   phone.type("Có thể nhập ngay khi đã ghép đôi.");
   assert.equal(phone.send.disabled, false);
@@ -569,6 +944,42 @@ test("hidden speech tools stay hidden and cannot produce cleanup suggestions fro
   phone.type("Ừm, dùng api");
   assert.equal(phone["vocabulary-preview"].textContent, "Ừm, dùng API");
   assert.equal(preferences.get("syncvoice-cleanup"), "on");
+});
+
+test("the editing tools can be enabled in settings and stay enabled after reload", async () => {
+  const preferences = new Map();
+  const phone = loadPhone(() => session(1), pairedStorage(), preferences);
+  await phone.ready;
+  phone["speech-tools"].checked = true;
+  phone["speech-tools"].dispatch("change");
+  assert.equal(phone["cleanup-settings"].hidden, false);
+  assert.equal(phone["quickedit-settings"].hidden, false);
+  phone.type("Ừm, dùng api");
+  assert.match(phone["vocabulary-preview"].textContent, /API/);
+  assert.doesNotMatch(phone["vocabulary-preview"].textContent, /Ừm/u);
+  const reloaded = loadPhone(() => session(1), pairedStorage(), preferences);
+  await reloaded.ready;
+  assert.equal(reloaded["speech-tools"].checked, true);
+  assert.equal(reloaded["quickedit-settings"].hidden, false);
+});
+
+test("draft tools are reachable without enabling them in general settings", async () => {
+  const phone = loadPhone(() => session(1), pairedStorage());
+  await phone.ready;
+  phone.type("Ừm, dùng api");
+  phone["sv-input"].dispatch("click");
+  assert.equal(phone["draft-tools"].open, true);
+  assert.equal(phone["sv-input"]["aria-expanded"], "true");
+  assert.equal(phone["vocabulary-review"].hidden, false);
+  phone["draft-tools-enable"].checked = true;
+  phone["draft-tools-enable"].dispatch("change", {target:phone["draft-tools-enable"]});
+  assert.equal(phone["speech-tools"].checked, true);
+  assert.equal(phone["quickedit-settings"].hidden, false);
+  assert.equal(phone["quickedit-settings"].open, true);
+  assert.equal(phone.draft.value, "Ừm, dùng api");
+  phone["draft-tools-close"].dispatch("click");
+  assert.equal(phone["sv-input"]["aria-expanded"], "false");
+  assert.equal(phone.document.activeElement, phone["sv-input"]);
 });
 
 test("connection polls and language changes never steal focus from another editor", async () => {
@@ -751,7 +1162,7 @@ test("an in-flight text send keeps its draft and progress through every tab unti
   await sending;
   assert.equal(phone.draft.value, "");
   assert.equal(phone.draft.readOnly, false);
-  assert.equal(phone.message.textContent, "Đã gửi tới máy tính.");
+  assert.equal(phone["feedback-title"].textContent, "Đã gửi tới máy tính");
 });
 
 for (const destination of ["text", "images", "settings"]) {
@@ -819,7 +1230,7 @@ test("leaving Mouse rejects a late acknowledgment and returning starts a fresh a
   assert.notEqual(JSON.parse(calls[0].options.body).id, JSON.parse(calls[2].options.body).id);
 });
 
-test("files from Windows appear in Photos when the phone is idle", async () => {
+test("files from Windows open the receiving side of Files when the phone is idle", async () => {
   const polls = [];
   const phone = loadPhone((path, options) => {
     if (path.endsWith("/receipt")) return response({}, 204);
@@ -827,7 +1238,7 @@ test("files from Windows appear in Photos when the phone is idle", async () => {
     return new Promise((resolve) => { polls.push({ path, options, resolve }); });
   }, pairedStorage());
   await phone.ready;
-  assert.equal(phone.labels.tabImages.textContent, "Ảnh");
+  assert.equal(phone.labels.tabImages.textContent, "Tệp");
   assert.equal(phone["panel-images"].hidden, true);
   assert.equal(polls[0].path, "/api/inbox");
   assert.equal(polls[0].options.headers.Authorization, "Bearer " + token);
@@ -970,9 +1381,9 @@ test("unsupported features keep their tabs with localized explanations", async (
   phone["settings-open"].dispatch("click");
   phone.language.dispatch("click");
   assert.equal(phone.labels.tabText.textContent, "Text");
-  assert.equal(phone.labels.tabImages.textContent, "Photos");
+  assert.equal(phone.labels.tabImages.textContent, "Files");
   assert.equal(phone.labels.tabMouse.textContent, "Mouse");
-  assert.equal(phone["phone-tabs"]["aria-label"], "SyncVoice features");
+  assert.equal(phone["phone-tabs"]["aria-label"], "StatHop features");
   assert.match(phone["mouse-unavailable"].textContent, /requires a Windows computer/);
   phone["settings-close"].dispatch("click");
   phone["tab-images"].dispatch("click");
@@ -1028,6 +1439,9 @@ test("tab keyboard navigation restores scroll and stays above the software keybo
   phone.viewport.height = 444;
   phone.viewport.dispatch("resize");
   assert.equal(phone.styles.get("--phone-keyboard-inset"), "400px");
+  let keptFocus = false;
+  phone.send.dispatch("pointerdown", { preventDefault() { keptFocus = true; } });
+  assert.equal(keptFocus, true);
   phone.window.scrollY = 180;
   phone["tab-text"].dispatch("keydown", { key: "ArrowRight" });
   assert.equal(phone["panel-images"].hidden, false);
@@ -1059,7 +1473,7 @@ test("sending an image to the configured folder leaves the text draft intact", a
   }, pairedStorage());
   await phone.ready;
   assert.equal(phone["image-chat"].hidden, true);
-  assert.equal(phone["image-save"].textContent, "Lưu vào Ảnh dự án");
+  assert.equal(phone["destination-folder-name"].textContent, "Lưu vào Ảnh dự án");
   phone.type("Nội dung trước khi gửi ảnh");
   chooseTestImage(phone);
   assert.match(phone["image-preview"].src, /^blob:/);
@@ -1082,6 +1496,8 @@ test("the same image can be copied for manual paste after the chat focus check f
   assert.match(phone["image-status"].textContent, /HEIC/);
   assert.equal(phone["image-chat"].disabled, true);
   chooseTestImage(phone);
+  phone["destination-chat"].checked = true;
+  phone["destination-chat"].dispatch("change");
   await phone["image-chat"].dispatch("click");
   assert.equal(phone["image-preview"].hidden, false);
   assert.equal(phone["image-copy"].hidden, false);
@@ -1337,7 +1753,7 @@ test("a revoked native edit session keeps recoverable text and disconnects the m
   phone["recent-restore"].dispatch("click");
   assert.equal(phone.draft.value, "Chờ hai giây nếu chưa có kết quả.");
   phone.language.dispatch("click");
-  assert.equal(phone.editLabels.title.textContent, "Quick edit your last text");
+  assert.equal(phone.editLabels.title.textContent, "Quick edit draft");
   assert.equal(phone["quickedit-occurrence"]["aria-label"], "Choose an occurrence");
 });
 
@@ -1383,7 +1799,7 @@ test("reloading a paired tab restores the unsent draft verbatim", async () => {
   await reloaded.ready;
   assert.equal(reloaded.draft.value, draft);
   assert.equal(reloaded.draft.readOnly, false);
-  assert.equal(reloaded.send.textContent, "Gửi");
+  assert.equal(reloaded.send.textContent, "Gửi tới PC");
   assert.equal(reloaded.send.disabled, false);
 });
 
@@ -1420,12 +1836,133 @@ test("retry after reloading during a send replays the original request", async (
     { sequence: 1, text, authorization: "Bearer " + token },
   ]);
   assert.deepEqual(inserted, [text]);
-  assert.equal(reloaded.message.textContent, "Đã gửi tới máy tính.");
+  assert.equal(reloaded["feedback-title"].textContent, "Đã gửi tới máy tính");
 
   const reopened = loadPhone(fetch, storage);
   await reopened.ready;
   assert.equal(reopened.draft.value, "");
   assert.equal(reopened.send.disabled, true);
+});
+
+test("formatted text keeps line breaks and tabs when a lost send is retried", async () => {
+  const storage = pairedStorage(), sends = [];
+  const text = "Dòng đầu\n\tDòng hai 🌱";
+  const fetch = (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,formattedText:true});
+    if (path === "/api/recent") return response({});
+    if (path === "/api/send") {
+      sends.push(JSON.parse(options.body));
+      if (sends.length === 1) return new Promise(() => {});
+      return response({result:"sent",next:2});
+    }
+    return response({},404);
+  };
+  const first = loadPhone(fetch, storage);
+  await first.ready;
+  first.type(text);
+  first.send.dispatch("click");
+  const reloaded = loadPhone(fetch, storage);
+  await reloaded.ready;
+  assert.equal(reloaded.draft.value,text);
+  await reloaded.send.dispatch("click");
+  assert.deepEqual(sends,[{sequence:1,text,preserveWhitespace:true},{sequence:1,text,preserveWhitespace:true}]);
+});
+
+test("formatted text is not silently flattened by an older PC or translation", async () => {
+  for (const details of [{}, {formattedText:true,output:"en"}]) {
+    let sends=0;
+    const phone=loadPhone((path) => {
+      if (path === "/api/session") return response({name:"PC",next:1,...details});
+      if (path === "/api/send") sends++;
+      return response({},404);
+    },pairedStorage());
+    await phone.ready;
+    phone.type("Một\n\tHai");
+    await phone.send.dispatch("click");
+    assert.equal(sends,0);
+    assert.equal(phone.draft.value,"Một\n\tHai");
+    assert.match(phone.message.textContent,details.output ? /Giữ nguyên/ : /cập nhật/);
+  }
+});
+
+test("text destination is preserved on retry and inbox works with file permission alone", async () => {
+  const storage = pairedStorage();
+  const text = "Một\n\tHai 🌱";
+  const sends = [];
+  const fetch = (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,input:false,textInbox:true});
+    if (path === "/api/send") {
+      sends.push(JSON.parse(options.body));
+      if (sends.length === 1) return new Promise(() => {});
+      return response({result:"text_saved",next:2});
+    }
+    return response({},404);
+  };
+  const first = loadPhone(fetch, storage);
+  await first.ready;
+  assert.equal(first["sv-inbox"]["aria-pressed"], "true");
+  assert.equal(first["sv-focus"].disabled, true);
+  first.type(text);
+  first.send.dispatch("click");
+  const reopened = loadPhone(fetch, storage);
+  await reopened.ready;
+  assert.equal(reopened.draft.value, text);
+  assert.equal(reopened["sv-inbox"].disabled, true);
+  await reopened.send.dispatch("click");
+  assert.deepEqual(sends, [
+    {sequence:1,text,destination:"inbox"},
+    {sequence:1,text,destination:"inbox"},
+  ]);
+  assert.equal(reopened.draft.value, "");
+  assert.match(reopened.message.textContent, /\.txt/);
+});
+
+test("translation preview has no send side effect and retry keeps the approved text", async () => {
+  const storage = pairedStorage(), previews = [], sends = [];
+  const original = "Xin chào\n\tCảm ơn", translated = "Hello\n\tThank you";
+  const en = {code:"en",name:"English"}, vi = {code:"vi",name:"Vietnamese"};
+  const translation = {online:true,targets:[en,vi],sources:[{...vi,targets:["en"]},{...en,targets:["vi"]}]};
+  const fetch = (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,formattedText:true,translation,output:"en"});
+    if (path === "/api/text/preview") {
+      previews.push(JSON.parse(options.body));
+      return response({text:translated});
+    }
+    if (path === "/api/send") {
+      sends.push(JSON.parse(options.body));
+      return sends.length === 1 ? new Promise(() => {}) : response({result:"sent",next:2});
+    }
+    return response({},404);
+  };
+  const phone = loadPhone(fetch, storage);
+  await phone.ready;
+  phone.type(original);
+  phone["sv-toggle"].checked = true;
+  phone["sv-toggle"].dispatch("change", {target:phone["sv-toggle"]});
+  phone["sv-source-choice"].value = "vi";
+  phone["sv-source-choice"].dispatch("change", {target:phone["sv-source-choice"]});
+  assert.equal(phone.send.disabled, true);
+  await phone["sv-preview-button"].dispatch("click");
+  assert.deepEqual(previews, [{text:original,source:"vi",target:"en",destination:""}]);
+  assert.equal(phone["sv-preview-result"].textContent, translated);
+  assert.equal(sends.length, 0);
+  assert.equal(phone["sv-swap"].disabled, false);
+  phone["sv-swap"].dispatch("click");
+  assert.equal(phone["sv-source-choice"].value, "en");
+  assert.equal(phone["sv-output-choice"].value, "vi");
+  phone["sv-swap"].dispatch("click");
+  phone.type(original + " bạn");
+  assert.equal(phone["sv-preview-result"].hidden, true);
+  assert.equal(phone.send.disabled, true);
+  phone.type(original);
+  await phone["sv-preview-button"].dispatch("click");
+  phone.send.dispatch("click");
+  const reopened = loadPhone(fetch, storage);
+  await reopened.ready;
+  assert.equal(reopened.draft.value, original);
+  await reopened.send.dispatch("click");
+  const approved = {sequence:1,text:translated,preserveWhitespace:true,explicitText:true};
+  assert.deepEqual(sends, [approved, approved]);
 });
 
 test("a revoked pairing keeps the draft and clears its pending retry", async () => {
@@ -1462,7 +1999,7 @@ test("English selection updates both the form and the paired device name without
   phone.language.dispatch("click");
   assert.equal(phone.documentElement.lang, "en");
   assert.equal(phone["content-label"].textContent, "Text");
-  assert.equal(phone.send.textContent, "Send");
+  assert.equal(phone.send.textContent, "Send to PC");
   assert.equal(phone.connection.textContent, "Connected · PC · Phone (1)");
 
   device = { device: "Máy công việc 🌱" };
@@ -1474,7 +2011,7 @@ test("English selection updates both the form and the paired device name without
   await reloaded.ready;
   assert.equal(reloaded.documentElement.lang, "en");
   assert.equal(reloaded.draft.value, "Bản nháp");
-  assert.equal(reloaded.send.textContent, "Send");
+  assert.equal(reloaded.send.textContent, "Send to PC");
 });
 
 test("translation failure preserves the original draft and retries the same send after reload", async () => {
@@ -1524,7 +2061,7 @@ test("editing a draft after a confirmed translation failure replaces the uninser
   phone.type("Câu thử");
   await phone.send.dispatch("click");
   phone.type("Câu đã sửa");
-  assert.equal(phone.send.textContent, "Gửi");
+  assert.equal(phone.send.textContent, "Gửi tới PC");
   await phone.send.dispatch("click");
   assert.deepEqual(sends, [
     { sequence: 1, text: "Câu thử" },
@@ -1562,6 +2099,20 @@ test("share setup uses the paired session and clears credentials after disconnec
   assert.equal(phone["share-setup"].hidden, true);
   assert.equal(phone["share-auth"].value, "");
   assert.equal(phone.draft.value, "Bản nháp hiện tại");
+});
+
+test("closing PC settings clears sharing details even if a pending response arrives later", async () => {
+  let finish;
+  const phone = loadPhone(path => path === "/api/session" ? session(1) :
+    new Promise(resolve => { finish = resolve; }), pairedStorage());
+  await phone.ready;
+  const pending = phone["share-prepare"].dispatch("click");
+  await phone["phone-settings"].dispatch("close");
+  finish(response({ link:"test", url:"test", authorization:"test" }));
+  await pending;
+  assert.equal(phone["share-settings"].hidden, true);
+  assert.equal(phone["share-auth"].value, "");
+  assert.equal(phone["share-prepare"].disabled, false);
 });
 
 for (const { name, browser, android, iphone } of [
@@ -1952,4 +2503,670 @@ test("switching language keeps cleanup configuration, the draft and its suggesti
   assert.equal(phone["cleanup-enabled"].checked, true);
   assert.equal(phone["vocabulary-preview"].textContent, suggestion);
   assert.equal(phone.draft.value, text);
+});
+
+test("the dashboard rail opens without changing the background and preserves the text draft", async () => {
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
+    response({name: "PC", next: 1, dashboard: true, input: true, output: "en"}), pairedStorage());
+  await phone.ready;
+  assert.equal(phone["mode-rail"].hidden, true);
+  phone["db-host-title"].dispatch("click");
+  assert.equal(phone["mode-rail"].hidden, false);
+  assert.equal(phone["mode-shade"].hidden, false);
+  phone["mode-shade"].dispatch("click");
+  assert.equal(phone["mode-rail"].hidden, true);
+  assert.equal(phone.documentElement.dataset.dashboardBackground, "dark");
+  phone["db-host-title"].dispatch("click");
+  phone["mode-pc"].dispatch("click");
+  assert.equal(phone["phone-settings"].open, true);
+  assert.equal(phone["mode-rail"].hidden, true);
+  phone["settings-close"].dispatch("click");
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  assert.equal(phone.document.activeElement, phone["db-host-title"]);
+  phone["db-host-title"].dispatch("click");
+  phone["mode-text"].dispatch("click");
+  assert.equal(phone["phone-dashboard"].hidden, true);
+  assert.equal(phone.documentElement.dataset.composer, "true");
+  assert.equal(phone["sv-toggle"].checked, true);
+  assert.equal(phone["sv-output"].textContent, "English");
+  phone.type("Bản nháp đang nhập");
+  phone["mode-dash"].dispatch("click");
+  assert.equal(phone["mode-rail"].hidden, true);
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  phone["db-host-title"].dispatch("click");
+  phone["mode-text"].dispatch("click");
+  assert.equal(phone.draft.value, "Bản nháp đang nhập");
+  assert.equal(phone["mode-ocr"].disabled, true);
+  phone["sv-clear"].dispatch("click");
+  assert.equal(phone.draft.value, "");
+  assert.equal(phone.send.disabled, true);
+});
+
+test("a dashboard-only session cannot open a restricted mode", async () => {
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
+    response({name:"PC", next:1, dashboard:true, input:false}), pairedStorage());
+  await phone.ready;
+  phone["db-host-title"].dispatch("click");
+  for (const key of ["text","control","ocr","files"]) {
+    assert.equal(phone["mode-" + key].disabled, true);
+    phone["mode-" + key].dispatch("click");
+  }
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  assert.equal(phone.send.disabled, true);
+});
+
+test("phone fullscreen is offered in landscape and exits when turned upright", async () => {
+  const phone = loadPhone(path => path === "/api/dashboard" ? response({}) :
+    response({ name: "PC", next: 1, dashboard: true, input: true }),
+  pairedStorage(), new Map(), { userAgent: "Android", orientation: 0, pageFullscreen: true });
+  await phone.ready;
+  const button = phone["phone-fullscreen-open"];
+  assert.equal(button.hidden, true);
+  phone.window.orientation = 90;
+  phone.window.dispatch("orientationchange");
+  assert.equal(button.hidden, false);
+  assert.equal(phone.pageFullscreenCalls.length, 0);
+  button.dispatch("click");
+  await settle();
+  assert.equal(phone.document.fullscreenElement, phone.documentElement);
+  assert.equal(phone.pageFullscreenCalls[0].navigationUI, "hide");
+  assert.equal(button.hidden, true);
+  phone.window.orientation = 0;
+  phone.window.dispatch("orientationchange");
+  assert.equal(phone.document.fullscreenElement, null);
+  assert.equal(phone.fullscreenCalls.at(-1), "exit");
+  assert.equal(button.hidden, true);
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  phone["db-host-title"].dispatch("click");
+  phone["mode-text"].dispatch("click");
+  phone.window.orientation = 90;
+  phone.window.dispatch("orientationchange");
+  assert.equal(button.hidden, true);
+  assert.equal(phone["phone-fullscreen-settings-action"].hidden, false);
+});
+
+for (const supported of [false, true]) {
+  test(supported ? "dashboard fullscreen rejection removes the button" : "dashboard has no address-bar help button on iPhone", async () => {
+    const phone = loadPhone(path => path === "/api/dashboard" ? response({}) :
+      response({ name: "PC", next: 1, dashboard: true }),
+    pairedStorage(), new Map(), {
+      userAgent: supported ? "Android" : "iPhone", orientation: 90, pageFullscreen: supported,
+      enterPageFullscreen: async () => { throw new Error("Fullscreen denied"); },
+    });
+    await phone.ready;
+    const button = phone["phone-fullscreen-open"];
+    assert.equal(phone["phone-dashboard"].hidden, false);
+    assert.equal(button.hidden, !supported);
+    if (supported) {
+      button.dispatch("click");
+      await settle();
+      assert.equal(phone.pageFullscreenCalls.length, 1);
+    }
+    assert.equal(button.hidden, true);
+    assert.equal(phone["phone-dashboard"].hidden, false);
+    assert.equal(phone["phone-display-settings"].hidden, false);
+  });
+}
+
+test("the workspace follows phone orientation and keeps the bottom bar when a portrait keyboard opens", async () => {
+  const phone = loadPhone(path => path === "/api/dashboard" ? response({}) :
+    response({name:"PC",next:1,dashboard:true,media:true,input:true}),
+  pairedStorage(), new Map(), {
+    userAgent: "Android", screenOrientation: "portrait-primary", viewportLandscape: true,
+  });
+  await phone.ready;
+  assert.equal(phone["mode-rail"].hidden, true);
+  phone["db-host-title"].dispatch("click");
+  phone["mode-control"].dispatch("click");
+  assert.equal(phone.documentElement.dataset.mode, "control");
+  assert.equal(phone.documentElement.dataset.modeRail, "bottom");
+  phone.window.screen.orientation.type = "landscape-primary";
+  phone.window.dispatch("orientationchange");
+  assert.equal(phone.documentElement.dataset.modeRail, "side");
+  assert.equal(phone.documentElement.dataset.mode, "control");
+  phone["mode-text"].dispatch("click");
+  phone.type("Bản nháp khi xoay");
+  phone.draft.focus();
+  phone.window.screen.orientation.type = "portrait-primary";
+  phone.viewport.height = 310;
+  phone.viewport.dispatch("resize");
+  assert.equal(phone.documentElement.dataset.draftKeyboard, "true");
+  assert.equal(phone.documentElement.dataset.modeRail, "bottom");
+  assert.equal(phone.draft.value, "Bản nháp khi xoay");
+});
+
+test("returning upright while fullscreen permission is pending exits as soon as it is granted", async () => {
+  let grant;
+  const activation = { isActive: true };
+  const phone = loadPhone(path => path === "/api/dashboard" ? response({}) :
+    response({ name: "PC", next: 1, dashboard: true }),
+  pairedStorage(), new Map(), {
+    userAgent: "Android", orientation: 0, pageFullscreen: true, userActivation: activation,
+    enterPageFullscreen: () => new Promise(resolve => { grant = resolve; }),
+  });
+  await phone.ready;
+  phone.window.orientation = 90;
+  phone.window.dispatch("orientationchange");
+  assert.equal(phone.pageFullscreenCalls.length, 1);
+  phone.window.orientation = 0;
+  phone.window.dispatch("orientationchange");
+  grant();
+  await settle();
+  assert.equal(phone.document.fullscreenElement, null);
+  assert.equal(phone["phone-fullscreen-open"].hidden, true);
+});
+
+test("installed iPhone web app offers the browser address in portrait and can pair with a copied link", async () => {
+  const code = "S".repeat(22);
+  const calls = [];
+  const phone = loadPhone((path, request) => {
+    calls.push(path);
+    if (path === "/api/pair") assert.equal(JSON.parse(request.body).code, code);
+    return response({ name: "PC", next: 1, dashboard: true });
+  }, new Map(), new Map(), { userAgent: "iPhone", standalone: true, orientation: 90 });
+  await phone.ready;
+  assert.equal(phone["phone-fullscreen-open"].hidden, true);
+  assert.equal(phone["phone-browser-address"].hidden, true);
+  assert.equal(phone["app-pair"].hidden, false);
+  for (const link of [
+    "http://other.invalid/#" + code,
+    "http://192.168.1.90:32145/?code=unsafe#" + code,
+    "http://user:password@192.168.1.90:32145/#" + code,
+  ]) {
+    phone["app-pair-link"].value = link;
+    await phone["app-pair"].dispatch("submit");
+    assert.match(phone["app-pair-error"].textContent, /ghép đôi/);
+    assert.deepEqual(calls, []);
+  }
+  phone["app-pair-link"].value = "http://192.168.1.90:32145/#" + code;
+  await phone["app-pair"].dispatch("submit");
+  assert.ok(calls.includes("/api/pair"));
+  assert.equal(phone["app-pair-link"].value, "");
+  assert.equal(phone["app-pair"].hidden, true);
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  phone.window.orientation = 0;
+  phone.window.dispatch("resize");
+  assert.equal(phone["phone-browser-address"].hidden, false);
+  assert.equal(phone["phone-address"].value, "http://192.168.1.90:32145/");
+});
+
+test("Home Screen can retry a copied QR after a lost response without replacing its pairing attempt", async () => {
+  const code = "H".repeat(22);
+  const link = "http://192.168.1.90:32145/#" + code;
+  const attempts = [];
+  const phone = loadPhone((path, request) => {
+    if (path === "/api/session") throw new Error("previous connection unavailable");
+    if (path === "/api/pair") {
+      const input = JSON.parse(request.body);
+      attempts.push(input);
+      if (attempts.length === 1) throw new Error("pairing acknowledgement lost");
+      return response({ name: "PC", next: 1, remembered: true });
+    }
+    return response({});
+  }, pairedStorage(), new Map(), { userAgent: "iPhone", standalone: true });
+  await phone.ready;
+  assert.equal(phone["app-pair"].hidden, false);
+  assert.equal(phone["app-pair-origin"].textContent, "http://192.168.1.90:32145");
+  phone["app-pair-link"].value = link;
+  await phone["app-pair"].dispatch("submit");
+  assert.equal(phone["app-pair"].hidden, false);
+  assert.equal(phone["app-pair-link"].value, link);
+  assert.match(phone["app-pair-error"].textContent, /thử lại/);
+  await phone["app-pair"].dispatch("submit");
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].code, code);
+  assert.equal(attempts[0].token, attempts[1].token);
+  assert.equal(phone["app-pair"].hidden, true);
+  assert.equal(phone["app-pair-link"].value, "");
+  assert.match(phone["remembered-hint"].textContent, /biểu tượng StatHop/);
+});
+
+test("Home Screen distinguishes a changed address and a used QR without hiding the form", async () => {
+  const code = "J".repeat(22);
+  let pairs = 0;
+  const phone = loadPhone((path) => {
+    if (path === "/api/pair") pairs++;
+    return response({ error: "pair_expired" }, 410);
+  }, new Map(), new Map(), { userAgent: "iPhone", standalone: true });
+  await phone.ready;
+  phone["app-pair-link"].value = "http://192.168.1.91:32145/#" + code;
+  await phone["app-pair"].dispatch("submit");
+  assert.equal(pairs, 0);
+  assert.match(phone["app-pair-error"].textContent, /địa chỉ khác/);
+  phone["app-pair-link"].value = "http://192.168.1.90:32145/#" + code;
+  await phone["app-pair"].dispatch("submit");
+  assert.equal(pairs, 1);
+  assert.equal(phone["app-pair"].hidden, false);
+  assert.match(phone["app-pair-error"].textContent, /đã dùng hoặc hết hạn/);
+});
+
+function pageSwipe(phone, dx, dy = 0, { target = phone["db-background"], cancel, pinch, afterStart } = {}) {
+  const start = { identifier: 1, clientX: 260, clientY: 160 };
+  const end = { ...start, clientX: start.clientX + dx, clientY: start.clientY + dy };
+  phone.document.dispatch("touchstart", { target, touches: [start] });
+  afterStart?.();
+  if (pinch) phone.document.dispatch("touchstart", { target, touches: [start, { identifier: 2 }] });
+  if (cancel) phone.document.dispatch("touchcancel", { target, touches: [] });
+  phone.document.dispatch("touchmove", { target, touches: [end] });
+  let prevented = false;
+  phone.document.dispatch("touchend", {
+    target, cancelable: true, touches: [], changedTouches: [end], preventDefault() { prevented = true; },
+  });
+  return prevented;
+}
+
+test("the VPS stack picks a server by ID, keeps its readings separate, and handles both swipe directions", async () => {
+  const updated = new Date().toISOString();
+  const alpha = {id:"alpha", label:"Máy sản xuất", updated, cpu:24, cpuHistory:[20,24], pingMS:11, services:{nginx:1}};
+  const beta = {id:"beta", label:"Máy thử", updated, cpu:68, cpuHistory:[63,68], pingMS:44, services:{nginx:0}};
+  const gamma = {id:"gamma", label:"Máy sao lưu", updated, cpu:17, cpuHistory:[22,17]};
+  let snapshot = {vps:alpha, vpsList:[alpha,beta,gamma]};
+  let unavailable = false;
+  const phone = loadPhone(path => {
+    if (path === "/api/dashboard") {
+      if (unavailable) throw new Error("network");
+      return response(snapshot);
+    }
+    return response({name:"PC",next:1,dashboard:true,input:true,media:true});
+  }, pairedStorage());
+  await phone.ready;
+  await settle();
+  const el = name => phone["db-" + name];
+  const stack = el("vps-stack");
+  function stroke(dx, dy, cancel = false) {
+    const start = {identifier:1, clientX:200, clientY:140};
+    const end = {...start, clientX:start.clientX + dx, clientY:start.clientY + dy};
+    stack.dispatch("touchstart", {touches:[start]});
+    if (cancel) stack.dispatch("touchcancel");
+    stack.dispatch("touchmove", {touches:[end],cancelable:true});
+    stack.dispatch("touchend", {touches:[],changedTouches:[end],cancelable:true});
+  }
+  assert.equal(stack.dataset.layers, "3");
+  assert.equal(el("vps-index").textContent, "1/3");
+  const before = el("cpu-line").points;
+  stroke(-100, 4);
+  stroke(0, -20);
+  stroke(0, -60, true);
+  assert.equal(el("vps-index").textContent, "1/3");
+  stroke(5, -60);
+  assert.equal(el("vps-index").textContent, "2/3");
+  assert.equal(el("vps-name").textContent, "Máy thử");
+  assert.equal(el("vps-cpu").textContent, "68%");
+  assert.equal(el("ping").textContent, "44ms");
+  assert.notEqual(el("cpu-line").points, before);
+  assert.equal(el("nginx-dot").dataset.status, "down");
+  snapshot.vpsList = [gamma, alpha, {...beta,cpu:71}];
+  await el("refresh").dispatch("click");
+  assert.equal(el("vps-index").textContent, "3/3");
+  assert.equal(el("vps-cpu").textContent, "71%");
+  unavailable = true;
+  await el("refresh").dispatch("click");
+  assert.equal(el("vps-name").textContent, "Máy thử");
+  assert.equal(el("vps-status").textContent, "Đã cũ");
+  stroke(0, 66);
+  assert.equal(el("vps-name").textContent, "Máy sản xuất");
+  unavailable = false;
+  snapshot = {vps:alpha};
+  await el("refresh").dispatch("click");
+  assert.equal(el("vps-nav").hidden, true);
+  assert.equal(stack.dataset.layers, undefined);
+  assert.equal(el("vps-cpu").textContent, "24%");
+});
+
+test("horizontal swipes switch between Dashboard and Control and release the trackpad on return", async () => {
+  const actions = [];
+  const phone = loadPhone(async path => {
+    if (path === "/api/session") {
+      return response({ name: "PC", next: 1, input: true, dashboard: true, trackpad: true });
+    }
+    if (path === "/api/dashboard") return response({});
+    actions.push(path);
+    return response(path.endsWith("/start") ? { result: "active", next: 1, leaseMs: 2500 } : { result: "stopped" });
+  }, pairedStorage());
+  await phone.ready;
+  phone.type("Giữ bản nháp");
+  for (const [x,y,options] of [[-35,0], [105,0], [-90,85], [-120,0,{ pinch: true }], [-120,0,{ cancel: true }]]) {
+    assert.equal(pageSwipe(phone,x,y,options), false);
+    assert.equal(phone["phone-dashboard"].hidden, false);
+  }
+  assert.equal(pageSwipe(phone,-110), true);
+  await settle();
+  assert.equal(phone.documentElement.dataset.mode, "control");
+  assert.equal(phone["phone-dashboard"].hidden, true);
+  assert.equal(phone["trackpad-area"].dataset.active, "true");
+  assert.equal(actions.at(-1), "/api/trackpad/start");
+  const reserved = selector => ({ closest: selectors => selectors.includes(selector) });
+  for (const surface of ["#trackpad-area", "#media-volume", "#trackpad-options"]) {
+    assert.equal(pageSwipe(phone,110,0,{ target: reserved(surface) }), false);
+    assert.equal(phone["trackpad-area"].dataset.active, "true");
+  }
+  assert.equal(pageSwipe(phone,110,0,{ target: reserved("#mode-rail") }), true);
+  await settle();
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  assert.equal(phone["mode-rail"].hidden, true);
+  assert.equal(phone["trackpad-area"].dataset.active, "false");
+  assert.equal(actions.at(-1), "/api/trackpad/stop");
+  assert.equal(phone.draft.value, "Giữ bản nháp");
+});
+
+test("swipes honor media-only access, open dialogs and a connection lost mid-gesture", async () => {
+  for (const media of [false, true]) {
+    const phone = loadPhone(async path => {
+      if (path === "/api/session") return response({ name: "PC", next: 1, dashboard: true, input: false, media });
+      return response({});
+    }, pairedStorage());
+    await phone.ready;
+    assert.equal(pageSwipe(phone,-100), media);
+    assert.equal(phone["phone-dashboard"].hidden, media);
+    if (!media) continue;
+    phone["mode-pc"].dispatch("click");
+    assert.equal(pageSwipe(phone,100), false);
+    phone["settings-close"].dispatch("click");
+    assert.equal(pageSwipe(phone,100), true);
+    assert.equal(pageSwipe(phone,-100,0,{ afterStart: () => phone.window.dispatch("offline") }), false);
+    assert.equal(phone.documentElement.dataset.control, "false");
+  }
+});
+
+test("rail separates OCR from files and keeps the draft and selected batch across settings", async () => {
+  const capabilities = {name:"PC", next:1, input:true, dashboard:true,
+    documents:{maxBytes: 20971520, formats:[".pdf"], next:1},
+    images:{maxBytes: 20971520, formats:["image/png"], next:1}};
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) : response(capabilities), pairedStorage());
+  await phone.ready;
+  phone["db-host-title"].dispatch("click");
+  phone["mode-text"].dispatch("click");
+  phone.type("Giữ bản nháp");
+  phone["mode-files"].dispatch("click");
+  chooseTestImage(phone);
+  const rows = phone["image-queue"].children;
+  phone["mode-ocr"].dispatch("click");
+  assert.equal(phone["panel-images"].hidden, true);
+  assert.equal(phone["panel-ocr"].hidden, false);
+  assert.equal(phone["scan-panel"].hidden, false);
+  assert.equal(phone["mode-ocr"]["aria-current"], "page");
+  phone["mode-pc"].dispatch("click");
+  phone["settings-close"].dispatch("click");
+  assert.equal(phone.document.activeElement, phone["mode-pc"]);
+  phone["mode-files"].dispatch("click");
+  assert.equal(phone["image-queue"].children, rows);
+  assert.equal(phone["panel-ocr"].hidden, true);
+  assert.equal(phone["mode-rail"].hidden, false);
+  assert.equal(phone["phone-tabs"].hidden, true);
+  phone["mode-text"].dispatch("click");
+  assert.equal(phone.draft.value, "Giữ bản nháp");
+});
+
+test("offline rail locks actions and re-evaluates permissions when reconnecting", async () => {
+  const requests = [];
+  let rights = {input:true, documents:{maxBytes:20971520, next:1, formats:[".pdf"]}};
+  const phone = loadPhone(async path => {
+    requests.push(path);
+    return response({name:"PC", next:1, ...rights});
+  }, pairedStorage());
+  await phone.ready;
+  phone.type("Bản nháp chưa gửi");
+  phone.window.dispatch("offline");
+  assert.equal(phone["pc-reconnect"].hidden, false);
+  assert.equal(phone.send.disabled, true);
+  for (const item of ["ocr","control","files","text","dash"]) {
+    assert.equal(phone["mode-" + item].disabled, true);
+    phone["mode-" + item].dispatch("click");
+  }
+  assert.deepEqual(requests, ["/api/session"]);
+  rights = {input:false, images:{maxBytes:20971520, next:1, formats:["image/png"]}};
+  await phone.window.dispatch("online");
+  assert.equal(phone["panel-images"].hidden, false);
+  assert.equal(phone["mode-text"].disabled, true);
+  assert.equal(phone["pc-reconnect"].hidden, true);
+  assert.equal(phone.draft.value, "Bản nháp chưa gửi");
+  assert.equal(phone.send.disabled, true);
+});
+
+test("trackpad options release an active mouse and only restart it on closing", async () => {
+  const page = fullscreenPhone();
+  await page.ready;
+  await page["mode-control"].dispatch("click");
+  await settle();
+  page["trackpad-tune"].dispatch("click");
+  await settle();
+  assert.equal(page["trackpad-options"].hidden, false);
+  assert.equal(page["trackpad-area"].dataset.active, "false");
+  assert.equal(page.mouseCalls.at(-1).path, "/api/trackpad/stop");
+  page["trackpad-tune"].dispatch("click");
+  await settle();
+  assert.equal(page["trackpad-options"].hidden, true);
+  assert.equal(page.mouseCalls.at(-1).path, "/api/trackpad/start");
+});
+
+test("the transfer panel exposes both directions and respects receive-only sessions", async () => {
+  for (const send of [false, true]) {
+    const phone = loadPhone(async path => {
+      if (path === "/api/inbox") return new Promise(() => {});
+      const session = await imageSession().json();
+      return response({next:1, name:"PC", input:false, inbox:true, images:send ? session.images : undefined});
+    }, pairedStorage());
+    await phone.ready;
+    phone["mode-files"].dispatch("click");
+    assert.equal(phone["panel-images"].hidden, false);
+    assert.equal(phone.inbox.hidden, false);
+    assert.equal(phone["file-outbound"].hidden, !send);
+    assert.equal(phone["upload-block"].hidden, !send);
+    assert.equal(phone["panel-images"].dataset.receiveOnly, String(!send));
+    assert.equal(phone["mode-ocr"].disabled, true);
+  }
+});
+
+test("closing draft tools and re-opening Text preserves the draft and PC output choice", async () => {
+  const phone = loadPhone(async () => response({name:"PC", next:1, output:"en", input:true}),
+    pairedStorage(), new Map([["syncvoice-speech-tools", "on"]]));
+  await phone.ready;
+  phone.type("Văn bản để kiểm tra");
+  assert.equal(phone["sv-toggle"].checked, true);
+  assert.equal(phone["sv-output"].textContent, "English");
+  assert.equal(phone["sv-translation-hint"].hidden, false);
+  phone["sv-input"].dispatch("click");
+  assert.equal(phone["draft-tools"].open, true);
+  phone["draft-tools-close"].dispatch("click");
+  assert.equal(phone.draft.value, "Văn bản để kiểm tra");
+});
+
+test("a lost media reply allows a receipt check on reconnect without replay", async () => {
+  const queued = [], actions = [];
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC", next:1, media:true});
+    if (path === "/api/media") return response({playback:true, next:1});
+    actions.push([path, options.method || "GET"]);
+    if (path === "/api/media/actions") throw new Error("lost");
+    return response({result:"requested",next:2});
+  }, pairedStorage(), new Map(), {setTimeout(fn, delay) { if (delay === 0) queued.push(fn); }});
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await queued.shift()();
+  await phone["media-play-pause"].dispatch("click");
+  assert.equal(phone["media-check"].hidden, false);
+  phone.window.dispatch("offline");
+  await phone["reconnect"].dispatch("click");
+  await settle();
+  while (queued.length) await queued.shift()();
+  assert.equal(phone["media-play-pause"].disabled, true);
+  await phone["media-check"].dispatch("click");
+  assert.deepEqual(actions, [["/api/media/actions","POST"], ["/api/media/actions/1","GET"]]);
+  assert.equal(phone["media-check"].hidden, true);
+});
+
+test("media title updates and disappears when Windows no longer has a title", async () => {
+  const polls = [];
+  let title = "<b>Test track</b>";
+  const phone = loadPhone(async path => path === "/api/session" ?
+    response({ name:"PC", next:1, media:true }) : response({ next:1, playback:true, title }),
+  pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  const name=phone["media-now-playing"];
+  assert.equal(name.hidden,false);
+  assert.equal(name.textContent,"<b>Test track</b>");
+  title="Next title";
+  await polls.shift()();
+  assert.equal(name.textContent,"Next title");
+  title=undefined;
+  await polls.shift()();
+  assert.equal(name.hidden,true);
+  assert.equal(name.textContent,"");
+});
+
+test("media shows track details and sends seek only when supported", async () => {
+  const polls = [], actions = [];
+  let canSeek = true;
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:1,playback:true,title:"Song",artist:"Artist",playbackState:"paused",duration:180,position:65,canSeek});
+    if (path === "/api/media/cover") return response({}, 404);
+    if (path === "/api/media/actions") { actions.push(JSON.parse(options.body)); return response({result:"requested",next:2}); }
+    throw new Error(path);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  assert.equal(phone["media-now-playing"].textContent,"Song · Artist");
+  assert.equal(phone["media-position"].textContent,"1:05");
+  assert.equal(phone["media-duration"].textContent,"3:00");
+  assert.equal(phone["media-play-icon"].hidden,false);
+  phone["media-seek"].value="90";
+  await phone["media-seek"].dispatch("change");
+  assert.equal(actions[0].action,"seek");
+  assert.equal(actions[0].position,90);
+  canSeek=false;
+  await polls.shift()();
+  assert.equal(phone["media-seek"].disabled,true);
+});
+
+test("media displays available timeline values independently", async () => {
+  const polls = [];
+  let timeline = {position: 75};
+  const phone = loadPhone(async path => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:1,playback:true,...timeline});
+    return response({},404);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  assert.equal(phone["media-position"].textContent,"1:15");
+  assert.equal(phone["media-duration"].textContent,"–:––");
+  timeline = {position:0,duration:3661};
+  await polls.shift()();
+  assert.equal(phone["media-position"].textContent,"0:00");
+  assert.equal(phone["media-duration"].textContent,"1:01:01");
+  timeline = {duration:240};
+  await polls.shift()();
+  assert.equal(phone["media-position"].textContent,"–:––");
+  assert.equal(phone["media-duration"].textContent,"4:00");
+});
+
+test("system controls respect PC settings and ask before shutdown", async () => {
+  const polls = [], actions = [], prompts = [];
+  let allowLock = false, approve = false;
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:1,playback:true,system:{system_lock:allowLock,system_shutdown:true}});
+    if (path === "/api/media/actions") {
+      actions.push(JSON.parse(options.body));
+      return response({result:"requested",next:actions.length+1});
+    }
+    throw new Error(path);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
+  phone.window.confirm = message => { prompts.push(message); return approve; };
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  assert.equal(phone["sys-lock"].disabled,true);
+  await phone["sys-shutdown"].dispatch("click");
+  assert.equal(actions.length,0);
+  assert.match(prompts[0],/30/);
+  approve = true;
+  await phone["sys-shutdown"].dispatch("click");
+  assert.equal(actions[0].action,"system_shutdown");
+  assert.equal(actions[0].confirmed,true);
+  allowLock = true;
+  await polls.shift()();
+  assert.equal(phone["sys-lock"].disabled,false);
+  await phone["sys-lock"].dispatch("click");
+  assert.equal(actions[1].action,"system_lock");
+});
+
+test("Talk starts only offline Vietnamese recognition and keeps the keyboard closed", async () => {
+  let engine, checked;
+  class Speech {
+    processLocally = false;
+    static async available(opts) { checked=opts; return "available"; }
+    start() { engine=this; this.onstart(); }
+    stop() { this.onend(); }
+    abort() {}
+  }
+  const phone=loadPhone(async()=>response({name:"PC",next:1}),pairedStorage(),new Map(),{SpeechRecognition:Speech});
+  await phone.ready;
+  phone.type("Xin ở đây");
+  phone.draft.selectionStart = 4;
+  phone.draft.selectionEnd = 6;
+  const initialFocus = phone.draft.focusCount;
+  await phone["sv-talk"].dispatch("click");
+  assert.equal(checked.processLocally,true);
+  assert.equal(checked.langs[0],"vi-VN");
+  assert.equal(engine.processLocally,true);
+  assert.equal(phone["sv-talk"]["aria-pressed"],"true");
+  assert.match(phone["sv-speech-status"].textContent,/Đang nghe/);
+  assert.equal(phone.send.disabled,true);
+  assert.equal(phone.draft.focusCount,initialFocus);
+  assert.notEqual(phone.document.activeElement,phone.draft);
+  const result = {results:[Object.assign([{transcript:"chào"}],{isFinal:true})]};
+  engine.onresult(result);
+  engine.onresult(result);
+  assert.equal(phone.draft.value,"Xin ở đây");
+  assert.equal(phone.draft.focusCount,initialFocus);
+  assert.notEqual(phone.document.activeElement,phone.draft);
+  await phone["sv-talk"].dispatch("click");
+  assert.equal(phone.draft.value,"Xin chào đây");
+  assert.equal(phone.send.disabled,false);
+  assert.equal(phone["sv-talk"]["aria-pressed"],"false");
+});
+
+test("Talk does not use cloud recognition or pop open the keyboard when offline mode is absent", async () => {
+  class Speech { constructor(){assert.fail("must not create cloud speech");} }
+  const phone=loadPhone(async()=>response({name:"PC",next:1}),pairedStorage(),new Map(),{SpeechRecognition:Speech});
+  await phone.ready;
+  const initialFocus = phone.draft.focusCount;
+  await phone["sv-talk"].dispatch("click");
+  assert.equal(phone.draft.focusCount,initialFocus);
+  assert.notEqual(phone.document.activeElement,phone.draft);
+  assert.match(phone["sv-speech-status"].textContent,/ngoại tuyến/);
+  assert.equal(phone["sv-speech-keyboard"].hidden,false);
+  phone["sv-speech-keyboard"].dispatch("click");
+  assert.equal(phone.document.activeElement,phone.draft);
+});
+
+test("Talk explains denied microphone access and ignores a transcript after leaving the page", async () => {
+  let recognizer, aborts = 0;
+  class Speech {
+    static async available() { return "available"; }
+    processLocally = false;
+    start() { recognizer = this; this.onstart(); }
+    abort() { aborts++; this.onend(); }
+  }
+  const phone = loadPhone(() => session(1), pairedStorage(), new Map(), {SpeechRecognition:Speech});
+  await phone.ready;
+  phone.type("Bản nháp");
+  await phone["sv-talk"].dispatch("click");
+  recognizer.onerror({error:"not-allowed"});
+  assert.match(phone["sv-speech-status"].textContent,/quyền micro/);
+  assert.equal(phone.draft.value,"Bản nháp");
+  await phone["sv-talk"].dispatch("click");
+  phone.document.hidden = true;
+  phone.document.dispatch("visibilitychange");
+  recognizer.onresult({results:[Object.assign([{transcript:"Lời đến muộn"}],{isFinal:true})]});
+  recognizer.onend();
+  assert.equal(aborts,1);
+  assert.equal(phone.draft.value,"Bản nháp");
+  assert.equal(phone["sv-talk"]["aria-pressed"],"false");
 });

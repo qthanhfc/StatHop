@@ -1,0 +1,62 @@
+<main data-page="alerts" hidden style="flex:999 1 560px;min-width:0;padding:24px 28px 32px;display:flex;flex-direction:column;gap:16px">
+<header class="alert-heading">
+<div><h1 style="margin:0;font-size:24px">Cảnh báo &amp; tự động</h1>
+<p class="lbl" data-alert-copy="intro"></p></div>
+<button id="alert-new" class="btn pri" data-alert-copy="new"></button>
+</header>
+<p id="alert-problem" class="lbl" role="status" hidden></p>
+<div class="alert-columns">
+<div class="alert-stack">
+<section class="card alert-panel" aria-labelledby="alert-rules-heading">
+<h2 id="alert-rules-heading" data-alert-copy="rules"></h2>
+<div id="alert-filters" class="source-header-actions"></div>
+<div style="overflow:auto">
+<table class="alert-table"><thead><tr><th data-alert-copy="enabled"></th><th data-alert-copy="rule"></th><th data-alert-copy="last"></th><th data-alert-copy="edit"></th></tr></thead>
+<tbody id="alert-rules"></tbody></table>
+</div>
+<p id="alert-empty" class="lbl" data-alert-copy="emptyRules" hidden></p>
+</section>
+<section class="card alert-panel" aria-labelledby="alert-history-heading">
+<div class="alert-heading"><h2 id="alert-history-heading" data-alert-copy="history"></h2><button id="alert-history-more" class="btn" hidden></button></div>
+<ul id="alert-history" class="utility-list"></ul><p id="alert-history-empty" class="lbl" data-alert-copy="emptyHistory"></p>
+</section>
+</div>
+<div class="alert-stack">
+<section class="card alert-panel" aria-labelledby="alert-edit-heading">
+<h2 id="alert-edit-heading"></h2>
+<form id="alert-rule-form" class="alert-stack">
+<label class="fl"><span data-alert-copy="name"></span><input id="alert-name" class="in" maxlength="60"></label>
+<label class="fl"><span data-alert-copy="metric"></span><select id="alert-kind" class="in"><option value="disk" data-alert-copy="disk"></option><option value="vps-cpu" data-alert-copy="vps"></option><option value="temperature" data-alert-copy="temperature"></option><option value="ai-quota" data-alert-copy="quota"></option><option value="ai-reset" data-alert-copy="reset"></option><option value="vps-unavailable" data-alert-copy="unavailable"></option><option value="vps-service" data-alert-copy="service"></option></select></label>
+<label id="alert-provider-label" class="fl" hidden><span data-alert-copy="provider"></span><select id="alert-provider" class="in"><option value="codex">Codex</option><option value="claude">Claude</option><option value="antigravity">Antigravity</option></select></label>
+<label id="alert-window-label" class="fl" hidden><span data-alert-copy="window"></span><select id="alert-window" class="in"><option value="5h" data-alert-copy="fiveHours"></option><option value="week" data-alert-copy="week"></option></select></label>
+<label id="alert-service-label" class="fl" hidden><span data-alert-copy="service"></span><select id="alert-service" class="in"><option value="nginx">nginx</option><option value="docker">Docker</option><option value="postgres">PostgreSQL</option><option value="redis">Redis</option></select></label>
+<p id="alert-ai-note" class="lbl" hidden></p>
+<label id="alert-target-label" class="fl" hidden><span data-alert-copy="target"></span><select id="alert-target" class="in"></select></label>
+<div class="alert-2">
+<label id="alert-threshold-label" class="fl"><span id="alert-threshold-text" data-alert-copy="threshold"></span><input id="alert-threshold" class="in" type="number" min="1" max="99.9" step="0.1" required></label>
+<label id="alert-hold-label" class="fl"><span data-alert-copy="hold"></span><input id="alert-hold" class="in" type="number" min="0" max="60" step="1" required></label>
+</div>
+<label class="ck"><input id="alert-enabled" type="checkbox"><span data-alert-copy="enabled"></span></label>
+<p id="alert-target-note" class="lbl" data-alert-copy="missing" hidden></p>
+<div class="source-header-actions">
+<button id="alert-save" class="btn pri" type="submit" data-alert-copy="save"></button>
+<button id="alert-test" class="btn" type="button" data-alert-copy="test"></button>
+<button id="alert-delete" class="more" type="button" data-alert-copy="remove"></button>
+</div>
+</form>
+</section>
+<section class="card alert-panel" aria-labelledby="alert-quiet-heading">
+<h2 id="alert-quiet-heading" data-alert-copy="quiet"></h2>
+<form id="alert-quiet-form" class="alert-stack">
+<label class="ck"><input id="alert-quiet" type="checkbox"><span data-alert-copy="quietOn"></span></label>
+<div class="alert-2">
+<label class="fl"><span data-alert-copy="from"></span><input id="alert-start" class="in" type="time" required></label>
+<label class="fl"><span data-alert-copy="to"></span><input id="alert-end" class="in" type="time" required></label>
+</div>
+<p class="lbl" data-alert-copy="quietNote"></p>
+<button class="btn" type="submit" data-alert-copy="saveQuiet"></button>
+</form>
+</section>
+</div>
+</div>
+</main>

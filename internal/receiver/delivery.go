@@ -44,6 +44,31 @@ func (s *Server) DeliveryStatus(id string) []RecipientDelivery {
 	return records
 }
 
+// RevokeFile removes one phone's grant while keeping the other recipients.
+func (s *Server) RevokeFile(id string, deviceID uint64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	file := s.outbound.files[id]
+	if file == nil || !time.Now().Before(file.expires) {
+		return false
+	}
+	state := s.outbound.records[id][deviceID].State
+	if state != "queued" && state != "visible" {
+		return false
+	}
+	for phone := range file.grants {
+		if phone.device.ID == deviceID {
+			s.endGrant(file, phone, "revoked")
+			phone.inboxUpdated()
+			if len(file.grants) == 0 {
+				s.removeOutboundFile(file)
+			}
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) endGrant(file *outboundFile, phone *phoneSession, state string) {
 	if cancel := file.cancel[phone]; cancel != nil {
 		cancel()

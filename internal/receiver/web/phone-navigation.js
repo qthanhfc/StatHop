@@ -1,9 +1,12 @@
 "use strict";
 
 const phoneNavigationWords = {
-  phoneTabs: ["Chức năng SyncVoice", "SyncVoice features"],
+  padSingle: ["1 ngón kéo để di chuyển · chạm để click", "Drag to move · tap to click"],
+  padDouble: ["2 ngón cuộn · chạm 2 ngón để click phải", "Scroll or right-click with two fingers"],
+  padHold: ["Giữ rồi kéo để di chuyển mục", "Hold and drag to move an item"],
+  phoneTabs: ["Chức năng StatHop", "StatHop features"],
   tabText: ["Nhập liệu", "Text"],
-  tabImages: ["Ảnh", "Photos"],
+  tabImages: ["Tệp", "Files"],
   tabMouse: ["Chuột", "Mouse"],
   phoneSettings: ["Cài đặt", "Settings"],
   trackpadFullscreen: ["Mở trackpad toàn màn hình ngang", "Open landscape fullscreen trackpad"],
@@ -11,12 +14,16 @@ const phoneNavigationWords = {
   settingsClose: ["Đóng", "Close"],
   settingsLanguage: ["Ngôn ngữ giao diện", "Interface language"],
   imagesPairFirst: ["Ghép đôi với máy tính để gửi tệp.", "Pair with your computer to send files."],
-  imagesUnavailable: ["Bản SyncVoice trên máy tính chưa hỗ trợ gửi tệp. Hãy cập nhật ứng dụng trên máy tính.", "This computer's SyncVoice version does not support file transfers. Update the computer app."],
+  imagesUnavailable: ["Bản StatHop trên máy tính chưa hỗ trợ gửi tệp. Hãy cập nhật ứng dụng trên máy tính.", "This computer's StatHop version does not support file transfers. Update the computer app."],
+  fileDirections: ["Chiều gửi tệp", "File transfer direction"],
+  filesToPC: ["Gửi lên PC", "Send to PC"],
+  filesFromPC: ["Nhận từ PC", "From PC"],
   mousePairFirst: ["Ghép đôi với máy Windows để dùng trackpad.", "Pair with a Windows computer to use the trackpad."],
-  mouseUnavailable: ["Trackpad cần máy Windows có phiên bản SyncVoice hỗ trợ điều khiển chuột.", "The trackpad requires a Windows computer with mouse control support in SyncVoice."],
+  mouseUnavailable: ["Trackpad cần máy Windows có phiên bản StatHop hỗ trợ điều khiển chuột.", "The trackpad requires a Windows computer with mouse control support in StatHop."],
+  mouseOffline: ["Kết nối lại với PC để tiếp tục dùng chuột.", "Reconnect to the PC to use the trackpad again."],
 };
 
-function phoneNavigation({ language, trackpad, media }) {
+function phoneNavigation({ language, trackpad, media, scanner, orientation, setDashboard }) {
   const names = ["text", "images", "mouse", "media"];
   const buttons = names.map((name) => document.querySelector("#tab-" + name));
   const panels = names.map((name) => document.querySelector("#panel-" + name));
@@ -26,12 +33,164 @@ function phoneNavigation({ language, trackpad, media }) {
   const closeSettings = document.querySelector("#settings-close");
   const imagesNotice = document.querySelector("#images-unavailable");
   const mouseNotice = document.querySelector("#mouse-unavailable");
+  const outgoing = document.querySelector("#file-outbound");
+  const inbox = document.querySelector("#inbox");
   const draft = document.querySelector("#draft");
   const scrollPositions = new Map();
   let current = "text";
   let state = {};
   let focusPending = false;
   const fullscreen = trackpadFullscreen({ language, trackpad });
+
+  const rail = document.querySelector("#mode-rail");
+  const shade = document.querySelector("#mode-shade");
+  const trigger = document.querySelector("#db-host-title");
+  const layoutTrigger = document.querySelector("#db-layout-mode");
+  const mode = name => document.querySelector("#mode-" + name);
+  const scanPage = document.querySelector("#panel-ocr");
+  const root = document.documentElement;
+  const tune = document.querySelector("#trackpad-tune");
+  const options = document.querySelector("#trackpad-options");
+  function tunePad(open) {
+    options.hidden = !open;
+    tune.setAttribute("aria-expanded", String(open));
+    if (open) trackpad.setVisible(false);
+  }
+  tune.addEventListener("click", () => {
+    if (!available() || !controlling() || !state.trackpad) return;
+    tunePad(options.hidden);
+    if (options.hidden) { trackpad.setVisible(true); void startMouse(); }
+  });
+  let expanded = false;
+  let settingsInvoker;
+  const controlling = () => current === "mouse" || current === "media";
+  const available = () => !state.dashboard && !state.pairingView && state.connected && !state.offline;
+  const selectedMode = () => controlling() ? "control" : current === "images" ? "files" : current;
+
+  function renderRail() {
+    const composer = available() && current === "text";
+    const workspace = !state.dashboard && !state.pairingView && state.connected;
+    root.dataset.workspace = String(Boolean(workspace));
+    root.dataset.mode = workspace ? selectedMode() : "";
+    root.dataset.pcOffline = String(Boolean(state.offline));
+    document.documentElement.dataset.composer = String(Boolean(composer));
+    if (!state.dashboard) expanded = false;
+    shade.hidden = !expanded;
+    rail.hidden = !(expanded || workspace);
+    trigger.setAttribute("aria-expanded", String(expanded));
+    layoutTrigger?.setAttribute("aria-expanded", String(expanded));
+    const active = expanded ? "dash" : selectedMode();
+    for (const [key, vi, en] of [["dash", "Bảng", "Board"], ["text", "Văn bản", "Text"],
+      ["control", "Điều khiển", "Control"], ["ocr", "OCR", "OCR"], ["files", "Tệp", "Files"]]) {
+      const item = mode(key);
+      item.querySelector("span").textContent = language.english ? en : vi;
+      if (key === active) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    }
+    mode("dash").disabled = !state.canDashboard;
+    mode("text").disabled = !state.canType;
+    mode("control").disabled = !(state.trackpad || state.media);
+    mode("files").disabled = state.offline || !(state.images || state.inbox);
+    mode("ocr").disabled = !state.documents;
+    mode("pc").setAttribute("aria-label", language.text("phoneSettings"));
+    const denied = language.english ? "Unavailable or not permitted by this computer" : "Chưa hỗ trợ hoặc PC chưa cấp quyền";
+    for (const key of ["dash", "control", "text", "ocr", "files"]) {
+      const button = mode(key);
+      button.title = button.disabled ? denied : "";
+      button.setAttribute("aria-disabled", String(button.disabled));
+    }
+    document.querySelector("#mode-permissions").textContent = ["dash","control","text","ocr","files"]
+      .filter(key => mode(key).disabled).map(key => mode(key).querySelector("span").textContent).join(", ");
+    document.querySelector("#mode-limits").hidden = !document.querySelector("#mode-permissions").textContent;
+    document.querySelector("#mode-reason").textContent = state.offline
+      ? (language.english ? "Reconnect to use" : "Kết nối lại để dùng") : denied;
+    document.querySelector("#pc-reconnect").hidden = !state.offline;
+    document.querySelector("#pc-reconnect").textContent = language.text("reconnect");
+    document.querySelector("#rights-empty").hidden = !available() || state.canType || state.images || state.inbox || state.trackpad || state.media;
+    document.querySelector("#rights-empty").textContent = language.english ? "Ask the computer to grant access in Devices." : "Mở Thiết bị trên máy tính để cấp quyền cho điện thoại.";
+  }
+
+  function closeRail() {
+    expanded = false;
+    renderRail();
+  }
+
+  function openRail() {
+    if (!state.dashboard) return;
+    expanded = true;
+    renderRail();
+    mode("dash").focus();
+  }
+
+  trigger.addEventListener("click", openRail);
+  layoutTrigger?.addEventListener("click", openRail);
+  trigger.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openRail(); }
+  });
+  shade.addEventListener("click", closeRail);
+  document.addEventListener("keydown", event => {
+    if (expanded && event.key === "Escape") { closeRail(); (layoutTrigger && !layoutTrigger.hidden ? layoutTrigger : trigger).focus(); }
+  });
+  function returnToDashboard() {
+    if (state.dashboard) return closeRail();
+    if (!state.canDashboard) return;
+    if (editing()) document.activeElement.blur();
+    fullscreen.update(false);
+    trackpad.setVisible(false);
+    media.setVisible(false);
+    setDashboard(true);
+  }
+  // Keep the bar above the keyboard until the selected action handles blur.
+  rail.addEventListener("pointerdown", event => {
+    if (root.dataset.draftKeyboard === "true" && event.target.closest("button:not(:disabled)")) {
+      event.preventDefault();
+    }
+  });
+  mode("dash").addEventListener("click", returnToDashboard);
+
+  function openMode(key) {
+    if (mode(key).disabled) return;
+    const target = key === "control" ? (state.trackpad ? "mouse" : "media") : key === "files" ? "images" : key;
+    if (state.dashboard) {
+      // Commit the destination before leaving the dashboard. Restoring a
+      // previously selected trackpad here would briefly reacquire the mouse.
+      current = target;
+      setDashboard(false);
+      window.scrollTo?.(0, scrollPositions.get(current) || 0);
+    }
+    return select(target, false);
+  }
+  for (const key of ["text", "control", "ocr", "files"]) {
+    mode(key).addEventListener("click", () => openMode(key));
+  }
+  phonePageSwipe({
+    direction() {
+      if (expanded || settings.open || state.pairingView || !state.connected ||
+          state.offline || root.dataset.trackpadExpanded === "true") return 0;
+      if (state.dashboard) return mode("control").disabled ? 0 : -1;
+      return controlling() && state.canDashboard ? 1 : 0;
+    },
+    switchPage(direction) {
+      if (direction < 0) openMode("control");
+      else returnToDashboard();
+    },
+  });
+  document.querySelector("#scan-open").addEventListener("click", () => {
+    if (state.documents && available()) select("ocr", false);
+  });
+  document.querySelector("#scan-close").addEventListener("click", () => select("images", false));
+  document.addEventListener("syncvoice-scan-queued", () => {
+    if (current === "ocr" && available()) {
+      select("images", false);
+    }
+  });
+  document.querySelector("#pc-reconnect").addEventListener("click", () => {
+    if (state.offline) document.querySelector("#reconnect").click();
+  });
+  mode("pc").addEventListener("click", () => {
+    if (state.dashboard) closeRail();
+    showSettings(mode("pc"));
+  });
 
   function editing() {
     const element = document.activeElement;
@@ -48,27 +207,61 @@ function phoneNavigation({ language, trackpad, media }) {
   }
 
   function syncViewport() {
-    document.documentElement.style.setProperty("--phone-keyboard-inset", keyboardInset() + "px");
+    const inset = keyboardInset();
+    root.dataset.modeRail = orientation.landscape() ? "side" : "bottom";
+    document.documentElement.style.setProperty("--phone-keyboard-inset", inset + "px");
+    if (inset > 0) root.style.setProperty("--sv-keyboard-height", window.visualViewport.height + "px");
+    document.documentElement.dataset.draftKeyboard = String(inset > 0 && document.activeElement === draft && current === "text" && !settings.open);
+  }
+
+  function renderFiles() {
+    const canSend = Boolean(state.connected && state.images);
+    const canReceive = Boolean(state.connected && state.inbox);
+    outgoing.hidden = !canSend;
+    document.querySelector("#upload-block").hidden = !canSend;
+    document.querySelector("#file-transfers").hidden = !(canSend || canReceive);
+    document.querySelector("#panel-images").dataset.receiveOnly = String(!canSend && canReceive);
+    inbox.hidden = !canReceive;
+    if (canReceive && current === "images" && available() && !settings.open) {
+      document.dispatchEvent?.(new Event("syncvoice-inbox-visible"));
+    }
   }
 
   function render() {
+    renderRail();
+    for (const [panel, mode] of [["draft-tools","text"], ["file-preview","images"]]) {
+      const popup = document.querySelector("#" + panel);
+      if (popup.open && (current !== mode || !available())) popup.close();
+    }
     tabs.setAttribute("aria-label", language.text("phoneTabs"));
+    tabs.hidden = true;
+    scanPage.hidden = current !== "ocr" || !available() || !state.documents;
+    const combined = controlling() && available();
+    root.dataset.control = String(Boolean(combined));
+    document.querySelector("#file-outbound").inert = Boolean(state.offline);
+    document.querySelector("#file-transfers").inert = Boolean(state.offline);
     for (let index = 0; index < names.length; index++) {
       const selected = names[index] === current;
       buttons[index].setAttribute("aria-selected", String(selected));
       buttons[index].tabIndex = selected ? 0 : -1;
-      panels[index].hidden = !selected;
+      const control = combined && (names[index] === "mouse" || names[index] === "media");
+      panels[index].hidden = (!selected && !control) || Boolean(state.pairingView || state.dashboard);
     }
     imagesNotice.hidden = Boolean(state.connected && (state.images || state.inbox));
     imagesNotice.textContent = language.text(state.connected ? "imagesUnavailable" : "imagesPairFirst");
     mouseNotice.hidden = Boolean(state.connected && state.trackpad);
-    mouseNotice.textContent = language.text(state.connected ? "mouseUnavailable" : "mousePairFirst");
-    fullscreen.update(current === "mouse" && Boolean(state.connected && state.trackpad) && !settings.open);
+    mouseNotice.textContent = language.text(state.offline ? "mouseOffline" : state.connected ? "mouseUnavailable" : "mousePairFirst");
+    renderFiles();
+    const live = combined && !settings.open;
+    fullscreen.update(live && Boolean(state.trackpad));
+    if (!live || !state.trackpad) tunePad(false);
+    trackpad.setVisible(live && options.hidden && Boolean(state.trackpad));
+    media.setVisible(live && Boolean(state.media));
   }
 
   function focusDraft(onlyIfIdle = false) {
     if (!onlyIfIdle) focusPending = current === "text" && !settings.open;
-    if (current !== "text" || settings.open || document.hidden || draft.readOnly || draft.disabled) return;
+    if (current !== "text" || state.pairingView || state.dashboard || settings.open || document.hidden || draft.readOnly || draft.disabled) return;
     if (onlyIfIdle && document.activeElement !== draft && editing()) { focusPending = false; return; }
     // Keep this synchronous on tab clicks so mobile browsers can open the
     // keyboard. Native keyboard dictation still needs its microphone button.
@@ -81,11 +274,13 @@ function phoneNavigation({ language, trackpad, media }) {
   }
 
   function startMouse() {
-    if (current === "mouse" && !settings.open && state.connected && state.trackpad) return trackpad.start();
+    if (available() && controlling() && options.hidden && !settings.open && state.trackpad) return trackpad.start();
   }
 
   function select(name, focusText = true) {
-    if (!names.includes(name)) return;
+    if (!names.includes(name) && name !== "ocr") return;
+    if (name === "ocr" && (!available() || !state.documents)) return;
+    if (name === "ocr") scanner.open();
     if (name === current) {
       if (focusText) focusDraft();
       return startMouse();
@@ -93,14 +288,11 @@ function phoneNavigation({ language, trackpad, media }) {
     focusPending = false;
     // Stop before hiding the pointer surface. This also cancels an activation
     // or motion acknowledgment that is still in flight.
-    if (current === "mouse") { fullscreen.update(false); trackpad.setVisible(false); }
+    if (controlling()) { fullscreen.update(false); trackpad.setVisible(false); media.setVisible(false); }
     scrollPositions.set(current, window.scrollY || 0);
     if (editing()) document.activeElement.blur();
     current = name;
     render();
-    if (name === "images") document.dispatchEvent?.(new Event("syncvoice-inbox-visible"));
-    trackpad.setVisible(current === "mouse" && !settings.open);
-    media.setVisible(current === "media" && !settings.open);
     window.scrollTo?.(0, scrollPositions.get(current) || 0);
     if (focusText) focusDraft();
     syncViewport();
@@ -122,7 +314,17 @@ function phoneNavigation({ language, trackpad, media }) {
     });
   }
 
-  openSettings.addEventListener("click", () => {
+  function showSettings(invoker) {
+    settingsInvoker = invoker;
+    const hint = document.querySelector("#mode-hint");
+    hint.hidden = state.dashboard;
+    const tips = {
+      control: ["Chạm Trackpad để chỉnh độ nhạy và mở toàn màn hình. Các phím mờ chưa hỗ trợ.", "Tap Trackpad for sensitivity and fullscreen. Dimmed keys are unavailable."],
+      text: ["Chọn đích gửi bên dưới bản nháp. Nếu cần dịch, bật Dịch trước khi gửi và xem bản dịch.", "Choose a destination below the draft. To translate, turn on Translate before sending and review the result."],
+      ocr: ["Chạm ảnh nhỏ để sửa trang. Đèn flash, dịch tại chỗ và xuất Word chưa được hỗ trợ.", "Tap the thumbnail to edit pages. Flash, inline translation and Word export are unavailable."],
+      files: ["Chạm đích gửi để đổi cách gửi. Trình duyệt chỉ đọc tệp bạn chọn và giữ nguyên ảnh gốc.", "Tap the destination to change it. The browser only reads selected files and keeps the originals."],
+    };
+    hint.textContent = tips[selectedMode()]?.[language.english ? 1 : 0] || "";
     focusPending = false;
     fullscreen.update(false);
     trackpad.setVisible(false);
@@ -130,18 +332,21 @@ function phoneNavigation({ language, trackpad, media }) {
     if (editing()) document.activeElement.blur();
     settings.showModal();
     syncViewport();
-  });
+  }
+  openSettings.addEventListener("click", () => showSettings(openSettings));
   closeSettings.addEventListener("click", () => settings.close());
   settings.addEventListener("close", () => {
-    trackpad.setVisible(current === "mouse");
-    media.setVisible(current === "media");
+    if (state.dashboard) {
+      trigger.focus();
+      syncViewport();
+      return;
+    }
     render();
-    if (current === "images") document.dispatchEvent?.(new Event("syncvoice-inbox-visible"));
-    openSettings.focus();
+    (settingsInvoker || openSettings).focus();
     syncViewport();
   });
   for (const event of ["resize", "scroll"]) window.visualViewport?.addEventListener(event, syncViewport);
-  window.addEventListener("resize", syncViewport);
+  orientation.onChange(syncViewport);
   for (const event of ["focus", "pageshow"]) window.addEventListener(event, retryFocus);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) retryFocus(); });
   document.addEventListener("focusin", syncViewport);
@@ -151,22 +356,98 @@ function phoneNavigation({ language, trackpad, media }) {
   render();
   syncViewport();
   return {
+    beginText() {
+      if (state.canType) select("text");
+    },
     showInbox() {
-      if (current !== "text" || settings.open || keyboardInset()) return;
+      if (!available() || current !== "text" || settings.open || document.querySelector("#draft-tools").open || keyboardInset()) return;
       if (editing() && document.activeElement !== draft) return;
       select("images", false);
     },
     update(info) {
       const justConnected = info.connected && !state.connected;
       const mouseAvailable = info.connected && info.trackpad && !(state.connected && state.trackpad);
+      const permissionChanged = info.connected && !info.offline && !info.pairingView && !info.dashboard &&
+        (justConnected || state.offline || state.dashboard || state.pairingView || state.canType !== info.canType ||
+         Boolean(state.images) !== Boolean(info.images) || state.inbox !== info.inbox ||
+         state.media !== info.media || state.documents !== info.documents || state.trackpad !== info.trackpad);
       state = info;
+      if (permissionChanged) {
+        const allowed = {text: info.canType, images: info.images || info.inbox, mouse: info.trackpad || info.media,
+          media: info.media || info.trackpad, ocr: info.documents};
+        if (!allowed[current]) {
+          current = info.canType ? "text" : info.inbox ? "images" : info.trackpad ? "mouse" : info.media ? "media" : info.images ? "images" : "text";
+          focusPending = false;
+        }
+      }
       render();
-      if (!info.connected) focusPending = false;
-      else if (justConnected) focusPending = current === "text" && !settings.open;
+      if (!info.connected || info.dashboard) focusPending = false;
+      else if (justConnected) focusPending = current === "text" && !info.pairingView && !settings.open;
       retryFocus();
-      if (mouseAvailable) void startMouse();
+      if (mouseAvailable && !info.dashboard) void startMouse();
     },
   };
+}
+
+function phonePageSwipe({ direction, switchPage }) {
+  const dashboard = document.querySelector("#phone-dashboard");
+  const workspace = document.querySelector("body > main:first-of-type");
+  const reserved = "#trackpad-area, .trackpad-buttons, #trackpad-options, #media-volume, dialog, input, textarea, select, [contenteditable]";
+  let swipe, animation;
+
+  document.addEventListener("touchstart", event => {
+    swipe = undefined;
+    const sign = direction();
+    if (!sign || event.touches.length !== 1 || event.target.closest?.(reserved)) return;
+    const { identifier, clientX, clientY } = event.touches[0];
+    swipe = { identifier, clientX, clientY, sign };
+  }, { passive: true });
+
+  document.addEventListener("touchmove", event => {
+    if (!swipe) return;
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || touch.identifier !== swipe.identifier) {
+      swipe = undefined;
+      return;
+    }
+    const x = touch.clientX - swipe.clientX;
+    const y = touch.clientY - swipe.clientY;
+    if (Math.abs(y) > 20 && Math.abs(y) > Math.abs(x)) {
+      swipe = undefined;
+      return;
+    }
+    // Claim only horizontal movement toward an available screen. Chromium can
+    // make touchend non-cancelable once it starts handling a gesture itself.
+    const forward = x * swipe.sign;
+    const horizontal = forward >= 12 && forward >= Math.abs(y) * 1.5;
+    if (event.cancelable && direction() === swipe.sign && (swipe.claimed || horizontal)) {
+      event.preventDefault();
+      swipe.claimed = true;
+    }
+  }, { passive: false });
+
+  document.addEventListener("touchcancel", () => { swipe = undefined; }, { passive: true });
+  document.addEventListener("touchend", event => {
+    const start = swipe;
+    swipe = undefined;
+    if (!start || direction() !== start.sign || event.touches.length) return;
+    if (!start.claimed && !event.cancelable) return;
+    const touch = event.changedTouches[0];
+    if (!touch || touch.identifier !== start.identifier) return;
+    const distance = (touch.clientX - start.clientX) * start.sign;
+    if (distance < 56 || distance < Math.abs(touch.clientY - start.clientY) * 1.5) return;
+
+    // The horizontal swipe owns this gesture. Do not let its final touch also tap a button.
+    if (event.cancelable) event.preventDefault();
+    switchPage(start.sign);
+    animation?.cancel();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    const nextPage = start.sign < 0 ? workspace : dashboard;
+    animation = nextPage?.animate?.([
+      { transform: `translateX(${-start.sign * 30}px)`, opacity: .85 },
+      { transform: "translateX(0)", opacity: 1 },
+    ], { duration: 190, easing: "ease-out" });
+  }, { passive: false });
 }
 
 function trackpadFullscreen({ language, trackpad }) {
@@ -176,6 +457,8 @@ function trackpadFullscreen({ language, trackpad }) {
   const root = document.documentElement;
   const historyKey = "syncvoiceTrackpadFullscreen";
   const touches = new Set();
+  const touchOrigins = new Map();
+  let threeFingerTap, threeFingerMoved = false;
   let eligible = false;
   let expanded = false;
   let generation = 0;
@@ -204,6 +487,8 @@ function trackpadFullscreen({ language, trackpad }) {
     // Stop input before resizing the surface, including a captured drag.
     trackpad.setVisible(false);
     touches.clear();
+    touchOrigins.clear();
+    threeFingerTap = undefined;
     root.dataset.trackpadExpanded = "false";
     panel.tabIndex = panelTabIndex;
     if (locked) { window.screen?.orientation?.unlock?.(); locked = false; }
@@ -221,6 +506,8 @@ function trackpadFullscreen({ language, trackpad }) {
   async function open() {
     if (!eligible || expanded || entering || backPending || document.hidden) return;
     trackpad.setVisible(false);
+    document.querySelector("#trackpad-options").hidden = true;
+    document.querySelector("#trackpad-tune").setAttribute("aria-expanded", "false");
     expanded = true;
     entering = true;
     const epoch = ++generation;
@@ -260,10 +547,23 @@ function trackpadFullscreen({ language, trackpad }) {
   pad.addEventListener("pointerdown", (event) => {
     if (!expanded || event.pointerType !== "touch") return;
     touches.add(event.pointerId);
-    if (touches.size >= 3) { event.preventDefault(); close(); }
+    touchOrigins.set(event.pointerId, {x:event.clientX,y:event.clientY});
+    if (touches.size === 3) { threeFingerTap = true; threeFingerMoved = false; }
+  });
+  pad.addEventListener("pointermove", event => {
+    const origin = touchOrigins.get(event.pointerId);
+    if (threeFingerTap && origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 12) threeFingerMoved = true;
   });
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    pad.addEventListener(event, (e) => touches.delete(e.pointerId));
+    pad.addEventListener(event, (e) => {
+      touches.delete(e.pointerId);
+      touchOrigins.delete(e.pointerId);
+      if (!touches.size && threeFingerTap) {
+        const shouldClose = event === "pointerup" && !threeFingerMoved;
+        threeFingerTap = undefined;
+        if (shouldClose) close();
+      }
+    });
   }
   document.addEventListener("keydown", (event) => {
     if (expanded && event.key === "Escape") { event.preventDefault(); close(); }

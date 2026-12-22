@@ -81,6 +81,7 @@ type fileOptions struct {
 }
 
 func (s *Server) fileOptions(kind fileKind) fileOptions {
+	picker := s.options.FilePicker.Received != nil || (s.options.ReceivedFile != nil && s.options.FilePicker.Capture != nil)
 	switch kind {
 	case scanTextFile:
 		return fileOptions{
@@ -90,8 +91,8 @@ func (s *Server) fileOptions(kind fileKind) fileOptions {
 	case documentFile:
 		options := s.options.Documents
 		return fileOptions{
-			folder: options.Folder, chat: options.Folder != nil && options.Received != nil,
-			picker:  options.Folder != nil && s.options.FilePicker.Received != nil,
+			folder: options.Folder, chat: options.Folder != nil && (options.Received != nil || s.options.ReceivedFile != nil),
+			picker:  options.Folder != nil && picker,
 			formats: documentExtensions(), maxBytes: maxDocumentBytes, readTimeout: 120 * time.Second,
 			invalid: documentInvalid, tooLarge: documentTooLarge,
 		}
@@ -99,7 +100,7 @@ func (s *Server) fileOptions(kind fileKind) fileOptions {
 	options := s.options.Images
 	return fileOptions{
 		folder: options.Folder, chat: options.CapturePaste != nil,
-		picker:  options.Folder != nil && s.options.FilePicker.Received != nil,
+		picker:  options.Folder != nil && picker,
 		formats: []string{"image/jpeg", "image/png"}, maxBytes: maxImageBytes, readTimeout: 75 * time.Second,
 		invalid: imageInvalid, tooLarge: imageTooLarge,
 	}
@@ -492,9 +493,13 @@ func (s *Server) saveFile(ctx context.Context, phone *phoneSession, kind fileKin
 			return fileResponse{Result: imageFolderUnavailable}
 		}
 		phone.receivedBytes += info.Size()
+		path := filepath.Join(folder.Path, name)
 		result := ImageSaved
 		if afterPublish != nil {
-			result = afterPublish(filepath.Join(folder.Path, name))
+			result = afterPublish(path)
+		}
+		if s.options.ReceivedFile != nil {
+			s.options.ReceivedFile(path, phone.device, info.Size())
 		}
 		return fileResponse{Result: result, Filename: name, Folder: folder.Label()}
 	})

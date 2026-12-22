@@ -9,8 +9,8 @@ const trackpadWords = {
     "Rê một ngón để di chuyển; chạm để bấm, chạm hai lần để mở. Rê hai ngón để cuộn, chạm hai ngón để bấm chuột phải. Giữ rồi rê để kéo thả.",
     "Move one finger to point; tap to click, double-tap to open. Move two fingers to scroll, tap two fingers to right-click. Hold then move to drag.",
   ],
-  trackpadLeft: ["Trái", "Left"],
-  trackpadRight: ["Phải", "Right"],
+  trackpadLeft: ["Click trái", "Left"],
+  trackpadRight: ["Click phải", "Right"],
   trackpadDrag: ["Giữ chuột trái để kéo", "Hold left button to drag"],
   trackpadDrop: ["Thả chuột trái", "Release left button"],
   trackpadWheelHint: ["Vuốt lên/xuống để cuộn; chạm để giữ/thả chuột trái.", "Swipe up/down to scroll; tap to hold or release the left button."],
@@ -23,6 +23,9 @@ const trackpadWords = {
   trackpadLost: ["Mất liên lạc với trackpad. Kiểm tra màn hình máy tính rồi chọn lại tab Chuột; thao tác chưa xác nhận sẽ không tự gửi lại.", "Trackpad connection lost. Check your computer, then select Mouse again; unconfirmed actions are not replayed."],
   trackpadBlocked: ["Windows chưa nhận được thao tác chuột. Kiểm tra cửa sổ đang mở rồi chọn lại tab Chuột.", "Windows could not accept the mouse action. Check the open window, then select Mouse again."],
   trackpadExpired: ["Phiên điều khiển đã dừng. Chọn lại tab Chuột để tiếp tục.", "Mouse control has stopped. Select Mouse again to continue."],
+  trackpadIdle: ["Trackpad đã tự ngắt vì không hoạt động. Chọn lại tab Chuột để tiếp tục.", "The trackpad stopped due to inactivity. Select Mouse again to continue."],
+  trackpadStoppedByPC: ["Điều khiển đã dừng trên PC. Bấm Cho phép lại trên PC rồi chọn lại tab Chuột.", "Control was stopped on the PC. Allow it again on the PC, then select Mouse again."],
+  trackpadLAN: ["Kết nối cùng mạng LAN với PC để dùng trackpad.", "Connect to the same LAN as the PC to use the trackpad."],
   trackpadLagged: ["Kết nối đang chậm. Trackpad đã dừng; chọn lại tab Chuột để tiếp tục.", "The connection is slow. Trackpad stopped; select Mouse again to continue."],
 };
 
@@ -33,6 +36,9 @@ function trackpadController({ language, token, unauthorized }) {
   const right = document.querySelector("#trackpad-right");
   const drag = document.querySelector("#trackpad-drag");
   const speed = document.querySelector("#trackpad-speed");
+  const modifiers = ["ctrl", "alt", "shift", "win"].map(key => [key, document.querySelector("#trackpad-key-" + key)]);
+  const heldKeys = new Set();
+  let canUseModifiers = false;
   const speedValue = document.querySelector("#trackpad-speed-value");
   const status = document.querySelector("#trackpad-status");
   const points = new Map();
@@ -63,6 +69,23 @@ function trackpadController({ language, token, unauthorized }) {
   let remainderY = 0;
   let messageKey = "trackpadOff";
   let sensitivity = 2;
+  let settings = { acceleration:false, naturalScroll:true, vibrate:false, twoFinger:"right", swipeHorizontal:"off", swipeUp:"off", holdDrag:true };
+  const speedRevisionKey = "syncvoice-trackpad-speed-revision:" + (typeof location === "undefined" ? "" : location.origin);
+  function applyPreferences(next) {
+    if (!next || typeof next !== "object") return;
+    settings = {...settings, ...next};
+    if (!settings.holdDrag && heldByGesture) releaseDrag();
+    if (Number.isSafeInteger(next.speedRevision) && next.speedRevision > 0 && Number.isFinite(next.speed) && next.speed >= 0.5 && next.speed <= 3) {
+      let previous = 0;
+      try { previous = Number(localStorage.getItem(speedRevisionKey)) || 0; } catch { /* Apply the current PC value. */ }
+      if (previous !== next.speedRevision) {
+        sensitivity = next.speed;
+        speed.value = String(sensitivity);
+        try { localStorage.setItem(speedKey, String(sensitivity)); localStorage.setItem(speedRevisionKey, String(next.speedRevision)); } catch { /* Keep the value for this page. */ }
+      }
+    }
+    render();
+  }
   try {
     const saved = Number(localStorage.getItem(speedKey));
     if (saved >= 0.5 && saved <= 3) sensitivity = saved;
@@ -71,10 +94,15 @@ function trackpadController({ language, token, unauthorized }) {
 
   function render() {
     panel.hidden = !supported;
+    if (!active) touchPoint.hidden = true;
     pad.setAttribute("aria-label", language.text("trackpadArea"));
     pad.setAttribute("aria-disabled", String(!active));
     pad.dataset.active = String(active);
     left.disabled = right.disabled = drag.disabled = !active;
+    for (const [key, button] of modifiers) {
+      button.disabled = !active || !canUseModifiers;
+      button.setAttribute("aria-pressed", String(heldKeys.has(key)));
+    }
     const dragAction = language.text(dragLocked || heldByGesture ? "trackpadDrop" : "trackpadDrag");
     drag.setAttribute("aria-label", dragAction);
     drag.setAttribute("title", dragAction);
@@ -115,6 +143,8 @@ function trackpadController({ language, token, unauthorized }) {
     gesture = undefined;
     wheelGesture = undefined;
     heldByGesture = dragLocked = false;
+    canUseModifiers = false;
+    heldKeys.clear();
     remainderX = remainderY = 0;
     messageKey = key;
     render();
@@ -144,9 +174,9 @@ function trackpadController({ language, token, unauthorized }) {
       unauthorized();
       return;
     }
-    const key = response.data.result === "busy" ? "trackpadBusy" :
-      ["blocked", "uncertain"].includes(response.data.result) ? "trackpadBlocked" : "trackpadExpired";
-    deactivate(key);
+    const outcomes = { busy: "trackpadBusy", blocked: "trackpadBlocked", uncertain: "trackpadBlocked",
+      idle: "trackpadIdle", control_paused: "trackpadStoppedByPC", lan_required: "trackpadLAN" };
+    deactivate(Object.hasOwn(outcomes, response.data.result) ? outcomes[response.data.result] : "trackpadExpired");
   }
 
   async function activate() {
@@ -179,6 +209,8 @@ function trackpadController({ language, token, unauthorized }) {
         return;
       }
       active = true;
+      canUseModifiers = response.data.modifiers === true;
+      applyPreferences(response.data.preferences);
       sequence = response.data.next;
       leaseMs = response.data.leaseMs;
       lastAck = Date.now();
@@ -232,6 +264,7 @@ function trackpadController({ language, token, unauthorized }) {
       }
       sequence = response.data.next;
       lastAck = Date.now();
+      applyPreferences(response.data.preferences);
     } catch {
       if (generation === epoch) deactivate("trackpadLost");
     } finally {
@@ -245,6 +278,17 @@ function trackpadController({ language, token, unauthorized }) {
     if (Number.isFinite(dx) && Number.isFinite(dy) && (dx || dy)) enqueue({ kind, dx, dy });
   }
 
+  for (const [key, button] of modifiers) {
+    button.addEventListener("click", () => {
+      if (!active || !canUseModifiers) return;
+      const down = !heldKeys.has(key);
+      if (down) heldKeys.add(key);
+      else heldKeys.delete(key);
+      enqueue({ kind: down ? "keyDown" : "keyUp", key }, true);
+      render();
+    });
+  }
+
   function releaseDrag() {
     if (!heldByGesture && !dragLocked) return;
     heldByGesture = dragLocked = false;
@@ -256,7 +300,12 @@ function trackpadController({ language, token, unauthorized }) {
 
   function click(button) {
     if (dragLocked || heldByGesture) releaseDrag();
-    else enqueue({ kind: "click", button }, true);
+    else {
+      enqueue({ kind: "click", button }, true);
+      if (settings.vibrate && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        try { navigator.vibrate(10); } catch { /* The browser can decline vibration. */ }
+      }
+    }
   }
 
   function toggleDrag() {
@@ -271,6 +320,8 @@ function trackpadController({ language, token, unauthorized }) {
     }
   }
 
+  const scrollStrip = document.querySelector("#trackpad-scroll");
+  const touchPoint = document.querySelector("#trackpad-touch");
   function wheelDown(event) {
     if (!active || (event.button !== undefined && event.button !== 0)) return;
     event.preventDefault();
@@ -278,7 +329,7 @@ function trackpadController({ language, token, unauthorized }) {
       if (wheelGesture) wheelGesture.cancelled = true;
       return;
     }
-    try { drag.setPointerCapture(event.pointerId); } catch { /* Cancellation still stops control. */ }
+    try { (event.currentTarget || drag).setPointerCapture(event.pointerId); } catch { /* Cancellation still stops control. */ }
     wheelGesture = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
       y: event.clientY, start: Date.now(), moved: false, cancelled: false, remainder: 0 };
   }
@@ -315,7 +366,13 @@ function trackpadController({ language, token, unauthorized }) {
     wheelMove(event);
     if (wheelGesture !== current) return;
     wheelGesture = undefined;
-    if (!current.cancelled && !current.moved && Date.now() - current.start < 300) toggleDrag();
+    if (!current.cancelled && !current.moved && Date.now() - current.start < 300) {
+      if (event.currentTarget === scrollStrip) {
+        releaseDrag();
+        const rect = scrollStrip.getBoundingClientRect();
+        motion("scroll", 0, event.clientY - rect.top < rect.height / 2 ? 120 : -120);
+      } else toggleDrag();
+    }
   }
 
   function pointerDown(event) {
@@ -327,9 +384,9 @@ function trackpadController({ language, token, unauthorized }) {
     clearTimeout(holdTimer);
     if (points.size === 1) {
       remainderX = remainderY = 0;
-      gesture = { start: Date.now(), moved: false, fingers: 1 };
+      gesture = { start: Date.now(), moved: false, fingers: 1, dx:0, dy:0 };
       holdTimer = setTimeout(() => {
-        if (active && points.size === 1 && gesture && !gesture.moved && !dragLocked) {
+        if (active && settings.holdDrag && points.size === 1 && gesture && !gesture.moved && !dragLocked) {
           heldByGesture = true;
           enqueue({ kind: "down", button: "left" }, true);
           if (!active) return;
@@ -340,7 +397,7 @@ function trackpadController({ language, token, unauthorized }) {
     } else {
       gesture.fingers = Math.max(gesture.fingers, points.size);
       if (heldByGesture || dragLocked) releaseDrag();
-      if (points.size > 2) gesture.cancelled = true;
+      if (points.size > 3) gesture.cancelled = true;
     }
   }
 
@@ -358,8 +415,9 @@ function trackpadController({ language, token, unauthorized }) {
     }
     if (gesture.cancelled) return;
     if (gesture.fingers === 1) {
-      remainderX += dx * sensitivity;
-      remainderY += dy * sensitivity;
+      const boost = settings.acceleration ? 1 + Math.min(1, Math.hypot(dx, dy) / 30) : 1;
+      remainderX += dx * sensitivity * boost;
+      remainderY += dy * sensitivity * boost;
       const x = Math.trunc(remainderX), y = Math.trunc(remainderY);
       remainderX -= x;
       remainderY -= y;
@@ -367,7 +425,11 @@ function trackpadController({ language, token, unauthorized }) {
     } else if (points.size === 2) {
       // Each pointer event contributes half the two-finger centroid movement.
       // Natural scrolling follows the fingers; horizontal wheel sign differs.
-      motion("scroll", -dx * 1.5, dy * 1.5);
+      const direction = settings.naturalScroll ? 1 : -1;
+      motion("scroll", -dx * 1.5 * direction, dy * 1.5 * direction);
+    } else if (gesture.fingers === 3 && points.size === 3) {
+      gesture.dx += dx / 3;
+      gesture.dy += dy / 3;
     }
   }
 
@@ -379,7 +441,13 @@ function trackpadController({ language, token, unauthorized }) {
     points.delete(event.pointerId);
     if (points.size) return;
     if (heldByGesture) releaseDrag();
-    else if (!gesture.cancelled && !gesture.moved && Date.now() - gesture.start < 300) click(gesture.fingers === 2 ? "right" : "left");
+    else if (!gesture.cancelled && gesture.fingers === 3 && canUseModifiers) {
+      if (settings.swipeHorizontal === "switch" && Math.abs(gesture.dx) >= 40 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5) enqueue({kind:"gesture", key:gesture.dx < 0 ? "previous-window" : "next-window"}, true);
+      else if (settings.swipeUp === "task-view" && gesture.dy <= -40 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.5) enqueue({kind:"gesture", key:"task-view"}, true);
+    } else if (!gesture.cancelled && !gesture.moved && Date.now() - gesture.start < 300) {
+      if (gesture.fingers === 1) click("left");
+      else if (gesture.fingers === 2 && settings.twoFinger !== "off") click(settings.twoFinger);
+    }
     gesture = undefined;
   }
 
@@ -405,6 +473,32 @@ function trackpadController({ language, token, unauthorized }) {
     try { localStorage.setItem(speedKey, String(value)); } catch { /* Keep it for this page. */ }
     render();
   });
+  // Swiping the dedicated strip must never turn into a click on the pad.
+  for (const [name, run] of [["pointerdown", wheelDown], ["pointermove", wheelMove], ["pointerup", wheelUp]]) {
+    scrollStrip.addEventListener(name, event => { event.stopPropagation(); run(event); });
+  }
+  for (const name of ["pointercancel", "lostpointercapture"]) {
+    scrollStrip.addEventListener(name, event => {
+      if (wheelGesture?.pointerId === event.pointerId) deactivate();
+    });
+  }
+  let touchID;
+  for (const name of ["pointerdown", "pointermove"]) {
+    pad.addEventListener(name, event => {
+      if (!active || !pad.getBoundingClientRect || !event.isPrimary) return;
+      if (name === "pointerdown") touchID = event.pointerId;
+      if (touchID !== event.pointerId) return;
+      const bounds = pad.getBoundingClientRect();
+      touchPoint.style.left = (event.clientX - bounds.left) + "px";
+      touchPoint.style.top = (event.clientY - bounds.top) + "px";
+      touchPoint.hidden = false;
+    });
+  }
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    pad.addEventListener(name, event => {
+      if (event.pointerId === touchID) { touchPoint.hidden = true; touchID = undefined; }
+    });
+  }
   pad.addEventListener("pointerdown", pointerDown);
   pad.addEventListener("pointermove", pointerMove);
   pad.addEventListener("pointerup", pointerUp);

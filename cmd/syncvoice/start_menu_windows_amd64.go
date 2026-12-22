@@ -13,7 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const shortcutName = "SyncVoice.lnk"
+const shortcutName = "StatHop.lnk"
 
 var (
 	shellLinkClass = win.CLSID{Data1: 0x00021401, Data4: [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}
@@ -50,12 +50,12 @@ func (d *desktop) addToStartMenu() {
 		err = addStartShortcut(executable)
 	}
 	if err != nil {
-		walk.MsgBox(d.window, "SyncVoice", d.text("Không thêm được SyncVoice vào menu Start.",
-			"Could not add SyncVoice to the Start menu.")+"\n\n"+err.Error(), walk.MsgBoxOK|walk.MsgBoxIconError)
+		walk.MsgBox(d.window, "StatHop", d.text("Không thêm được StatHop vào menu Start.",
+			"Could not add StatHop to the Start menu.")+"\n\n"+err.Error(), walk.MsgBoxOK|walk.MsgBoxIconError)
 		return
 	}
-	walk.MsgBox(d.window, "SyncVoice", d.text("Đã thêm lối tắt. Nhấn phím Windows, gõ SyncVoice rồi nhấn Enter.",
-		"Shortcut added. Press the Windows key, type SyncVoice, then press Enter."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
+	walk.MsgBox(d.window, "StatHop", d.text("Đã thêm lối tắt. Nhấn phím Windows, gõ StatHop rồi nhấn Enter.",
+		"Shortcut added. Press the Windows key, type StatHop, then press Enter."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
 }
 
 func addStartShortcut(executable string) error {

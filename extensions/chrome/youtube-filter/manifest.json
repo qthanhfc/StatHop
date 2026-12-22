@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "SyncVoice – Lọc quảng cáo YouTube",
+  "version": "0.1.0",
+  "minimum_chrome_version": "121",
+  "description": "Ẩn video tài trợ và giảm gián đoạn do quảng cáo khi xem YouTube.",
+  "permissions": ["declarativeNetRequestWithHostAccess"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://*.doubleclick.net/*",
+    "https://*.googleadservices.com/*",
+    "https://*.googlesyndication.com/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "youtube_ad_requests", "enabled": true, "path": "ad-rules.json" }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "css": ["youtube.css"],
+      "js": ["player.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

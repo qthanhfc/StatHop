@@ -1,0 +1,24 @@
+/* Hide dedicated ad renderers and the feed tile containing an ad slot. */
+ad-slot-renderer,
+ytd-ad-slot-renderer,
+ytd-in-feed-ad-layout-renderer,
+ytd-display-ad-renderer,
+ytd-promoted-sparkles-web-renderer,
+ytd-promoted-sparkles-text-search-renderer,
+ytd-video-masthead-ad-v3-renderer,
+ytd-action-companion-ad-renderer,
+ytd-companion-slot-renderer,
+ytd-rich-item-renderer:has(> #content :is(
+  ad-slot-renderer,
+  ytd-ad-slot-renderer,
+  ytd-in-feed-ad-layout-renderer,
+  ytd-promoted-sparkles-web-renderer,
+  .badge-style-type-ad
+)) {
+  display: none !important;
+}
+
+/* Keep the player's controls available while concealing its ad video. */
+#movie_player:is(.ad-showing, .ad-interrupting) video.html5-main-video {
+  opacity: 0 !important;
+}

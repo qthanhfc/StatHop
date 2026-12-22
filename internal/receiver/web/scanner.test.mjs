@@ -183,3 +183,34 @@ test("leaves faint detail on a page without clearly darker reference print", () 
   const before = source.data.slice();
   assert.deepEqual(suppressScanShowThrough(source).data, before);
 });
+
+test("PDF keeps visual pages in order and layers OCR only on pages with text", async () => {
+  const calls = [];
+  const fakePDF = {
+    setCreator() {},
+    async embedJpg(bytes) { return { width: 200, height: 100, id: bytes[0] }; },
+    addPage() {
+      let id;
+      return {
+        drawImage(image) { id = image.id; calls.push(["image", id]); },
+        drawPage(layer) { calls.push(["text", id, layer]); },
+      };
+    },
+    async embedPdf(input) { return [input]; },
+    async save() { return new Uint8Array([42]); },
+  };
+  const photos = [new Blob([Uint8Array.of(1)]), new Blob([Uint8Array.of(2)])];
+  const result = await scanner.createScanPDF({ create: async () => fakePDF }, photos,
+    (_, index) => index === 1 ? { text: "Trang hai", pdf: "layer-of-two" } : { text: " " });
+  assert.deepEqual(calls, [["image", 1], ["image", 2], ["text", 2, "layer-of-two"]]);
+  assert.equal(result.textPages, 1);
+  assert.equal(result.recognizedText, "Trang hai");
+});
+
+test("OCR reports original blank-page positions without adding fake text", () => {
+  assert.deepEqual(scanner.summarizeScanRecognition([
+    { text: "  Chữ thứ nhất\f\n" }, null, { text: "  Trang ba  " }, { text: "  " }
+  ]), { recognizedText: "Chữ thứ nhất\n\nTrang ba", missingPages: [2, 4] });
+  assert.deepEqual(scanner.summarizeScanRecognition([{ text: "" }]),
+    { recognizedText: "", missingPages: [1] });
+});

@@ -3,9 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#eff5f3">
-  <title>SyncVoice</title>
+  <meta name="theme-color" content="#f5f6f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/syncvoice.webmanifest">
+  <link rel="icon" type="image/png" sizes="64x64" href="/stathop-icon-64.png">
+  <link rel="apple-touch-icon" href="/stathop-icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="StatHop">
+  <title>StatHop</title>
   <link rel="stylesheet" href="/phone.css">
+  <link rel="stylesheet" href="/dashboard.css">
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/composer.css">
+  <link rel="stylesheet" href="/workspace.css">
   <script src="/language.js" defer></script>
   <script src="/vocabulary.js" defer></script>
   <script src="/cleanup.js" defer></script>
@@ -18,32 +27,123 @@
   <script src="/trackpad.js" defer></script>
   <script src="/media.js" defer></script>
   <script src="/phone-navigation.js" defer></script>
+  <script src="/dashboard.js" defer></script>
   <script src="/screen-awake.js" defer></script>
   <script src="/phone-signing.js" defer></script>
   <script src="/remember-phone.js" defer></script>
+  <script src="/phone-presentation.js" defer></script>
   <script src="/phone.js" defer></script>
 </head>
 <body>
   <video id="screen-awake-video" class="screen-awake-video" aria-hidden="true" tabindex="-1"
     preload="none" muted playsinline disablepictureinpicture disableremoteplayback hidden></video>
+  <button class="phone-awake-notice" id="page-screen-awake" type="button" hidden></button>
   <main>
-    <header class="phone-header">
+    <header class="phone-header" id="phone-header">
       <div class="title-row">
-        <h1>SyncVoice</h1>
+        <img class="brand-mark" src="/stathop-icon-64.png" width="36" height="36" alt="">
+        <div class="header-identity">
+          <div class="header-meta"><h1>StatHop</h1><span id="connection-badge" aria-hidden="true"></span></div>
+          <strong id="computer-name" class="computer-name" dir="auto" hidden></strong>
+        </div>
         <button id="settings-open" class="settings-open" type="button" aria-haspopup="dialog" aria-controls="phone-settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 3-1 3-3 1-2 4 2 2v3l3 2 1 3h6l1-3 3-2v-3l2-2-2-4-3-1-1-3Z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span data-text="phoneSettings">Cài đặt</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8h7m4 0h5M4 16h3m4 0h9"/><circle cx="13" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>
+          <span class="visually-hidden" data-text="phoneSettings">Cài đặt</span>
         </button>
       </div>
-      <p class="connection" id="connection" role="status">Đang kết nối…</p>
-      <p class="hint" id="remembered-hint" hidden></p>
-      <button class="reconnect" id="reconnect" type="button" data-text="reconnect" hidden>Thử kết nối lại</button>
+      <p class="visually-hidden" id="connection" role="status">Đang kết nối…</p>
     </header>
+    <section id="connection-card" class="connection-card" aria-labelledby="connection-title" hidden>
+      <h2 id="connection-title"></h2>
+      <p id="connection-detail"></p>
+      <ol id="pairing-steps" class="pairing-steps" hidden>
+        <li data-text="pairStepOpen">Mở StatHop trên máy tính và tạo mã QR.</li>
+        <li data-text="pairStepScan">Dùng Camera trên điện thoại để quét mã.</li>
+        <li data-text="pairStepLink">Chạm liên kết để kết nối.</li>
+      </ol>
+      <form id="app-pair" hidden>
+        <label for="app-pair-link" data-text="appPairLabel">Liên kết ghép đôi</label>
+        <p class="hint" id="app-pair-help" data-text="appPairHelp">Ứng dụng màn hình chính cần ghép đôi một lần riêng với Safari.</p>
+        <p class="hint"><span data-text="appPairCurrent">Địa chỉ biểu tượng đang mở:</span> <b id="app-pair-origin"></b></p>
+        <input id="app-pair-link" type="url" aria-describedby="app-pair-help" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <button class="reconnect" type="submit" data-text="appPairConnect">Kết nối</button>
+        <p id="app-pair-error" class="message" role="status"></p>
+      </form>
+      <dl id="paired-devices" class="paired-devices" hidden>
+        <div><dt data-text="pairComputer">Máy tính</dt><dd id="paired-computer"></dd></div>
+        <div><dt data-text="pairPhone">Điện thoại này</dt><dd id="paired-phone"></dd></div>
+      </dl>
+      <button class="reconnect" id="reconnect" type="button" data-text="reconnect" hidden>Thử kết nối lại</button>
+      <button id="begin-input" type="button" data-text="beginInput" hidden>Bắt đầu nhập liệu</button>
+    </section>
+    <p id="rights-empty" class="empty-state" hidden></p>
     <div id="panel-text" class="tab-panel" role="tabpanel" aria-labelledby="tab-text" tabindex="0">
-      <section aria-labelledby="content-label">
-        <label id="content-label" for="draft" data-text="content">Nội dung</label>
-        <p class="hint" id="dictation-help" data-text="dictation">Chạm micro trên bàn phím để đọc. Nếu bàn phím chưa mở, chạm ô Nội dung.</p>
-        <textarea id="draft" rows="4" maxlength="2000" autocomplete="off" aria-describedby="dictation-help"></textarea>
+      <section class="sv-card sv-editor" aria-labelledby="content-label">
+        <div class="sv-row">
+          <label id="content-label" for="draft">Gửi văn bản</label>
+          <span id="sv-target"></span>
+          <button type="button" id="sv-input" class="sv-key" aria-haspopup="dialog" aria-controls="draft-tools" aria-expanded="false">
+            <svg aria-hidden="true" fill="none" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10m4 0h2M4 12h3m4 0h9M4 17h10m4 0h2M14 5v4M7 10v4m7 1v4"/></svg>
+            <span id="sv-tools-label">Công cụ bản nháp</span>
+          </button>
+        </div>
+        <span class="visually-hidden" id="dictation-help" data-text="dictation">Gõ, dán hoặc chạm micro trên bàn phím để đọc.</span>
+        <textarea id="draft" rows="6" maxlength="2000" autocomplete="off" aria-describedby="dictation-help"></textarea>
+        <div class="sv-tools">
+          <button type="button" id="sv-paste" class="sv-key"><svg aria-hidden="true" fill="none" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="16"><rect height="4" rx="1" width="8" x="8" y="3"></rect><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path></svg><span>Dán</span></button>
+          <button type="button" id="sv-talk" class="sv-key" aria-pressed="false" aria-describedby="sv-speech-status"><svg aria-hidden="true" fill="none" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="16"><rect height="11" rx="3" width="6" x="9" y="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg><span>Nói</span></button>
+          <button type="button" id="sv-ocr" class="sv-key"><svg aria-hidden="true" fill="none" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="16"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"></path></svg><span>Từ OCR</span></button>
+          <button type="button" id="sv-clear" class="sv-key"><svg aria-hidden="true" fill="none" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="16"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg><span></span></button>
+          <span id="draft-count" aria-hidden="true"></span>
+        </div>
+        <div id="sv-tip" role="status" hidden></div>
+        <div id="sv-speech-feedback" hidden>
+          <p id="sv-speech-status" role="status"></p>
+          <a id="sv-speech-app" class="sv-key" href="svmic://dictate" hidden>Mở StatHop Mic</a>
+          <button id="sv-speech-keyboard" class="sv-key" type="button" hidden>Dùng bàn phím</button>
+        </div>
+      </section>
+      <section class="sv-card sv-delivery" aria-label="Dịch và gửi">
+        <label><span id="sv-translate">Dịch trước khi gửi</span><input id="sv-toggle" class="sv-toggle" type="checkbox" disabled></label>
+        <div class="sv-langs">
+          <button class="sv-key" id="sv-legacy-source" type="button" disabled><span id="sv-source">Tự động</span><svg aria-hidden="true" fill="none" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="14"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <select class="sv-key" id="sv-source-choice" aria-label="Ngôn ngữ nguồn" hidden disabled></select>
+          <button class="sv-key" id="sv-swap" type="button" disabled aria-label="Đổi chiều dịch"><svg aria-hidden="true" fill="none" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="16"><path d="M7 7h13l-3-3M17 17H4l3 3"></path></svg></button>
+          <button class="sv-key" id="sv-legacy-output" type="button" disabled><span id="sv-output">Giữ nguyên</span><svg aria-hidden="true" fill="none" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="14"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <select class="sv-key" id="sv-output-choice" aria-label="Ngôn ngữ đích" hidden disabled></select>
+        </div>
+        <div class="sv-preview">
+          <div class="sv-row"><span id="sv-preview-title">Bản dịch · xem trước</span><span id="sv-provider" class="sv-chip">Dịch trên máy tính</span></div>
+        <p id="sv-translation-hint" class="message" hidden></p>
+        <button id="sv-preview-button" type="button" class="sv-key" hidden disabled>Xem bản dịch</button>
+        <p id="sv-preview-result" dir="auto" aria-live="polite" hidden></p>
+            <p class="target-note" id="typing-target"><span aria-hidden="true">Ⅰ</span><span data-text="target">Bấm vào ô cần nhập trên máy tính, rồi gõ ở đây.</span></p>
+        <p id="permission-notice" class="message" data-state="warning" data-text="inputDenied" hidden></p>
+        <div id="text-feedback" class="text-feedback" role="status" hidden>
+          <strong id="feedback-title"></strong>
+          <p class="message" id="message"></p>
+          <p id="sent-preview" class="sent-preview" dir="auto" hidden></p>
+        </div>
+        </div>
+        <div class="sv-destinations" role="group" aria-label="Khi tới máy tính">
+          <button id="sv-focus" type="button" aria-pressed="true">Gõ vào ô đang trỏ</button>
+          <button id="sv-clipboard" type="button" aria-pressed="false" disabled>Clipboard</button>
+          <button id="sv-inbox" type="button" aria-pressed="false" disabled>Hộp nhận</button>
+        </div>
+        <div class="sv-action"><button id="send" type="button" disabled>Gửi</button><svg aria-hidden="true" fill="none" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="18"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"></path></svg></div>
+      </section>
+      <dialog class="phone-settings" id="draft-tools" aria-labelledby="draft-tools-label">
+        <div class="settings-heading">
+          <h2 id="draft-tools-label" data-text="speechTools">Công cụ sửa bản nháp</h2>
+          <button id="draft-tools-close" class="reconnect" type="button" data-text="settingsClose" autofocus>Đóng</button>
+        </div>
+      <label class="cleanup-option" for="draft-tools-enable">
+        <input id="draft-tools-enable" type="checkbox" aria-describedby="draft-tools-enable-hint">
+        <span data-text="draftToolsEnable">Làm sạch và sửa nhanh</span>
+      </label>
+      <p id="draft-tools-enable-hint" class="hint" data-text="draftToolsEnableHint">Bật để dùng gợi ý làm sạch lời nói và lệnh sửa nhanh. Bạn xem trước rồi mới áp dụng.</p>
+      <p id="draft-tools-empty" class="hint" data-text="draftToolsEmpty" hidden>Chưa có gợi ý chỉnh sửa cho bản nháp này.</p>
+      <section class="sv-extras">
         <div id="cleanup-settings" hidden>
           <label class="cleanup-option" for="cleanup-enabled">
             <input id="cleanup-enabled" type="checkbox" aria-describedby="cleanup-help">
@@ -58,12 +158,9 @@
           <button id="vocabulary-apply" class="reconnect" type="button" data-text="vocabularyApply">Áp dụng gợi ý</button>
         </div>
         <button id="vocabulary-undo" class="reconnect" type="button" data-text="vocabularyUndo" hidden>Hoàn tác chỉnh sửa</button>
-        <button id="send" type="button" disabled>Gửi</button>
-        <p class="hint target" data-text="target">Đặt con trỏ vào ô bạn muốn nhập trên máy tính trước khi gửi.</p>
-        <p class="message" id="message" role="status"></p>
       </section>
       <details id="quickedit-settings" class="share-setup quickedit-settings" hidden>
-        <summary data-edit-text="title">Sửa nhanh đoạn vừa nói</summary>
+        <summary data-edit-text="title">Sửa nhanh bản nháp</summary>
         <p class="hint" id="quickedit-help" data-edit-text="help">Đọc hoặc gõ lệnh vào ô bên dưới, ví dụ: đổi hai giây thành năm giây. Lệnh chỉ tạo bản xem trước.</p>
         <label for="quickedit-command" data-edit-text="command">Lệnh sửa</label>
         <textarea id="quickedit-command" rows="2" maxlength="500" autocomplete="off" aria-describedby="quickedit-help"></textarea>
@@ -88,37 +185,29 @@
         <button id="recent-retry" class="reconnect" type="button" data-edit-text="retry" hidden>Kiểm tra / thử lại thao tác</button>
         <p id="quickedit-status" class="message" role="status"></p>
       </div>
+    </dialog>
     </div>
-    <div id="panel-images" class="tab-panel" role="tabpanel" aria-labelledby="tab-images" tabindex="0" hidden>
-      <section class="share-setup inbox" id="inbox" aria-labelledby="inbox-title" hidden>
-        <h2 id="inbox-title" data-text="inboxTitle">Tệp nhận từ PC</h2>
-        <p id="inbox-status" class="hint" role="status"></p>
-        <ul id="inbox-files"></ul>
-      </section>
-      <p id="images-unavailable" class="empty-state" data-text="imagesPairFirst">Ghép đôi với máy tính để gửi tệp.</p>
-      <section class="share-setup image-settings" id="image-settings" hidden>
-        <h2 data-text="imageTitle">Gửi tệp</h2>
-        <label for="image-file" data-text="imagePicker">Chọn ảnh (có thể chọn nhiều)</label>
-        <input id="image-file" type="file" accept="image/*,.jpg,.jpeg,.png" multiple aria-describedby="image-limit">
-        <p id="image-limit" class="hint"></p>
-        <div id="image-document-settings" hidden>
-          <label for="image-document-file" data-text="documentPicker">Chọn tài liệu</label>
-          <input id="image-document-file" type="file" accept=".pdf,.docx,.xlsx,.pptx,.csv,.txt,.md" multiple aria-describedby="image-document-limit">
-          <p id="image-document-limit" class="hint"></p>
-          <button id="scan-open" type="button" class="reconnect" data-text="scanTitle">Quét tài liệu</button>
-        </div>
+    <div id="panel-ocr" class="tab-panel" aria-labelledby="mode-ocr" hidden>
         <section id="scan-panel" class="scan-panel" aria-labelledby="scan-title" hidden>
+          <div class="scan-source">
           <div class="scan-heading">
-            <h3 id="scan-title" data-text="scanTitle">Quét tài liệu</h3>
-            <button id="scan-close" type="button" class="reconnect" data-text="scanClose">Đóng</button>
+            <span id="scan-edge-status" class="sv-chip"></span>
+            <button type="button" id="scan-current" aria-controls="scan-tools" aria-expanded="false" hidden></button>
+            <button class="flash" type="button" disabled aria-label="Đèn flash"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"></path></svg></button>
+            <h3 class="visually-hidden" id="scan-title" data-text="scanTitle">Quét tài liệu</h3>
           </div>
           <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
           <input id="scan-file" type="file" accept="image/*,.jpg,.jpeg,.png,.heic,.heif" multiple hidden>
-          <div class="scan-actions">
+          <div id="scan-idle" aria-hidden="true"><svg viewBox="0 0 64 64" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21V8h13m22 0h13v13M8 43v13h13m22 0h13V43M18 22h28M18 32h28M18 42h16"/></svg></div>
+          <div class="scan-capture">
+            <button id="scan-thumb" type="button" aria-controls="scan-tools" aria-label="Chỉnh các trang" hidden><img id="scan-thumb-image" alt=""></button>
             <button id="scan-take" type="button" data-text="scanTake">Chụp trang</button>
             <button id="scan-import" type="button" class="reconnect" data-text="scanImport">Chọn ảnh có sẵn</button>
+            <div class="work-segment scan-types">
+              <button type="button" aria-pressed="true" id="scan-document" data-text="scanDoc">Tài liệu</button>
+              <button disabled data-text="scanBoard">Bảng</button><button disabled data-text="scanCard">Thẻ</button>
+            </div>
           </div>
-          <ol id="scan-pages" class="scan-pages" hidden></ol>
           <div id="scan-editor" hidden>
             <img id="scan-preview" class="scan-preview" alt="">
             <div id="scan-crop" class="scan-crop" hidden>
@@ -129,6 +218,14 @@
               <button id="scan-corner-2" type="button" class="scan-corner" aria-label="Góc dưới phải"></button>
               <button id="scan-corner-3" type="button" class="scan-corner" aria-label="Góc dưới trái"></button>
             </div>
+            <div id="scan-crop-actions" class="scan-actions" hidden>
+              <button id="scan-apply" type="button" data-text="scanApply">Áp dụng khung</button>
+              <button id="scan-cancel" type="button" class="reconnect" data-text="scanCancel">Hủy chỉnh mép</button>
+            </div>
+          </div>
+          <div id="scan-tools" hidden>
+            <div class="work-title"><b data-text="scanTitle">Quét tài liệu</b><button type="button" id="scan-done" data-text="scanDone">Xong</button></div>
+          <ol id="scan-pages" class="scan-pages" hidden></ol>
             <div id="scan-page-actions" class="scan-actions">
               <button id="scan-edge" type="button" class="reconnect" data-text="scanEdge">Chỉnh mép</button>
               <button id="scan-rotate" type="button" class="reconnect" data-text="scanRotate">Xoay 90°</button>
@@ -137,117 +234,450 @@
               <button id="scan-down" type="button" class="reconnect" data-text="scanDown">Xuống</button>
               <button id="scan-remove" type="button" class="reconnect" data-text="scanRemove">Bỏ trang</button>
             </div>
-            <div id="scan-crop-actions" class="scan-actions" hidden>
-              <button id="scan-apply" type="button" data-text="scanApply">Áp dụng khung</button>
-              <button id="scan-cancel" type="button" class="reconnect" data-text="scanCancel">Hủy chỉnh mép</button>
-            </div>
+            <button id="scan-close" type="button" class="reconnect" data-text="scanClose">Đóng</button>
           </div>
-          <label id="scan-ocr-option" class="scan-ocr-option" hidden>
-            <input id="scan-ocr" type="checkbox" checked>
-            <span data-text="scanOCR">Nhận dạng chữ tiếng Việt</span>
-          </label>
-          <p id="scan-status" class="message" role="status"></p>
+          </div>
+          <div class="scan-result">
+          <div id="ocr-steps" class="work-steps"><span>1 · Chụp</span><span>2 · Cắt</span><span>3 · Nhận dạng</span></div>
+          <div class="work-title"><h3 id="scan-result-label"></h3></div>
+          <p id="scan-awake-status" class="hint" role="status" hidden></p>
+          <div class="scan-output">
+            <p id="scan-ocr-note" class="hint" role="status" hidden></p>
+            <p id="scan-status" class="message" role="status"></p>
+          <progress id="scan-progress" aria-labelledby="scan-status" hidden></progress>
           <p id="scan-summary" class="hint" hidden></p>
-          <div id="scan-pdf-actions" class="scan-actions" hidden>
-            <button id="scan-create" type="button" data-text="scanCreate">Tạo PDF</button>
-            <button id="scan-queue" type="button" data-text="scanQueue" hidden>Đưa PDF vào danh sách gửi</button>
-          </div>
-          <details id="scan-text-panel" class="scan-text-panel" hidden>
-            <summary id="scan-text-heading" data-text="scanTextShow">Xem chữ OCR</summary>
-            <textarea id="scan-text" aria-labelledby="scan-text-heading" rows="7" readonly></textarea>
+          <div id="scan-text-panel" class="scan-text-panel" hidden>
+            <span class="visually-hidden" id="scan-text-heading" data-text="scanTextShow">Xem chữ OCR</span>
+            <textarea id="scan-text" aria-labelledby="scan-text-heading" aria-describedby="scan-text-edit-hint" rows="7"></textarea>
+            <p id="scan-text-edit-hint" class="hint" data-text="scanTextEditHint">Có thể sửa chữ trước khi sao chép hoặc gửi. Bản sửa không đổi lớp chữ trong PDF.</p>
             <div class="scan-actions">
+              <button id="scan-clear-text" type="button" class="reconnect" data-text="scanTextClear">Xóa chữ OCR</button>
               <button id="scan-copy-text" type="button" class="reconnect" data-text="scanTextCopy">Sao chép chữ</button>
               <button id="scan-send-text" type="button" aria-describedby="scan-text-hint">Gắn chữ vào ô chat</button>
             </div>
             <p id="scan-text-hint" class="hint" data-text="scanTextHint">Đặt con trỏ trong ô chat trên PC trước khi gắn chữ.</p>
             <p id="scan-text-status" class="message" role="status" hidden></p>
-          </details>
+          </div>
+          </div>
+          <label id="scan-ocr-option" class="scan-ocr-option" hidden>
+            <input id="scan-ocr" type="checkbox" checked>
+            <span data-text="scanOCR">Thêm lớp chữ tiếng Việt khi tạo PDF</span>
+          </label>
+          <div class="scan-shortcuts">
+            <button id="scan-edit" type="button" data-text="scanEdit" disabled>Sửa</button>
+            <button data-text="scanTranslate" disabled>Dịch</button>
+            <button id="scan-add" data-text="scanAdd" type="button">+ Trang</button>
+          </div>
+          <div class="work-segment scan-formats">
+            <button id="ocr-to-text" type="button" aria-pressed="false" disabled>Văn bản</button>
+            <button id="scan-format" type="button" aria-pressed="true">PDF có chữ</button>
+            <button type="button" disabled>Word</button>
+          </div>
+          <div id="scan-pdf-actions" class="scan-actions" hidden>
+            <button id="scan-recognize" type="button" data-text="scanRecognize">Nhận dạng chữ</button>
+            <button id="scan-cancel-ocr" type="button" class="reconnect" data-text="scanCancelOCR" hidden>Dừng nhận dạng</button>
+            <button id="scan-create" type="button" data-text="scanCreate">Tạo PDF</button>
+            <button id="scan-skip-ocr" class="reconnect" type="button" data-text="scanSkipOCR" hidden>Tạo PDF từ ảnh</button>
+            <button id="scan-queue" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"></path></svg><span data-text="scanQueue">Đưa PDF vào danh sách gửi</span></button>
+          </div>
+          </div>
         </section>
-        <img id="image-preview" alt="" hidden>
-        <p id="image-count" class="hint" role="status" hidden></p>
-        <ol id="image-queue" aria-describedby="image-count" hidden></ol>
-        <div class="image-actions">
-          <button id="image-chat" type="button" data-text="imageChat" hidden>Gắn vào ô chat</button>
-          <button id="image-picker-send" class="reconnect" type="button" data-text="pickerSend" aria-describedby="image-picker-hint" hidden>Gắn qua bộ chọn tệp</button>
-          <button id="image-save" class="reconnect" type="button" hidden>Lưu vào thư mục</button>
+    </div>
+    <div id="panel-images" class="tab-panel" role="tabpanel" aria-labelledby="tab-images" tabindex="0" hidden>
+      <p id="images-unavailable" class="empty-state" data-text="imagesPairFirst">Ghép đôi với máy tính để gửi tệp.</p>
+      <div id="file-outbound">
+      <section class="share-setup image-settings" id="image-settings" hidden>
+        <div class="work-file-pick">
+        <div class="work-title"><div class="work-file-tabs"><button type="button" id="pick-photos">Ảnh</button><button type="button" id="pick-documents">Tệp</button></div>
+        <button id="file-source-toggle" class="reconnect" type="button" aria-controls="file-add" data-text="fileNewBatch">+ Thêm tệp</button></div>
+        <input id="file-add" type="file" multiple hidden>
+        <div class="file-sources" id="file-sources">
+          <label id="image-source" class="file-source" for="image-file">
+            <input id="image-file" type="file" accept="image/*,.jpg,.jpeg,.png" multiple aria-describedby="image-limit">
+            <span class="source-icon" aria-hidden="true">▧</span>
+            <span><strong data-text="imagePicker">Chọn ảnh</strong><small id="image-limit"></small></span>
+          </label>
+        <div id="image-document-settings" hidden>
+          <label class="file-source" for="image-document-file">
+            <input id="image-document-file" type="file" accept=".pdf,.docx,.xlsx,.pptx,.csv,.txt,.md" multiple aria-describedby="image-document-limit">
+            <span class="source-icon" aria-hidden="true">▤</span>
+            <span><strong data-text="documentPicker">Chọn tài liệu</strong><small id="image-document-limit"></small></span>
+          </label>
+          <button id="scan-open" type="button" class="file-source">
+            <span class="source-icon" aria-hidden="true">▣</span>
+            <span><strong data-text="scanTitle">Quét tài liệu</strong><small data-text="scanSource">Chụp nhiều trang và tạo PDF</small></span>
+          </button>
         </div>
-        <p id="image-chat-hint" class="hint" data-text="imageChatHint" hidden>Đặt con trỏ trong ô chat trên PC. Ảnh được gắn lần lượt; mỗi lần sẽ thay clipboard. Giữ ô chat đó cho đến khi gửi xong.</p>
-        <p id="image-picker-hint" class="hint" data-text="pickerHint" hidden>Mở bộ chọn đính kèm trên PC và giữ hộp thoại ở trước. Xác nhận trên PC sau khi SyncVoice điền ô Tên tệp.</p>
-        <button id="image-copy" class="reconnect" type="button" data-text="imageCopy" hidden>Sao chép ảnh để tự dán</button>
+        </div>
+        <div id="file-grid"></div>
+        <dialog id="file-preview" aria-labelledby="file-preview-name">
+          <div class="work-title"><strong id="file-preview-name"></strong><button id="file-preview-close" type="button" data-text="fileClose">Đóng</button></div>
+          <img id="image-preview" alt="" hidden>
+        </dialog>
+        <div class="file-footer">
+          <div class="file-picked"><strong id="file-selected"></strong><span id="file-total"></span></div>
+          <div class="file-send-control" id="file-send-control" hidden>
+        <button id="file-target" aria-controls="file-destinations" aria-expanded="false" type="button" hidden></button>
+          <div class="image-actions" id="image-actions" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+          <button id="image-chat" type="button" data-text="imageChat" hidden>Gắn vào ô chat</button>
+          <button id="image-picker-send" type="button" data-text="pickerSend" aria-describedby="image-picker-hint" hidden>Gắn qua bộ chọn tệp</button>
+          <button id="image-save" type="button" hidden>Lưu vào thư mục</button>
+          <button id="image-copy" type="button" data-text="imageCopy" hidden>Sao chép ảnh để tự dán</button>
+          </div>
+          <fieldset hidden id="file-destinations" class="file-destinations">
+            <legend data-text="fileDestination">Gửi đến</legend>
+            <label id="destination-folder-card"><input id="destination-folder" name="file-destination" type="radio" value="folder"><span><strong id="destination-folder-name" data-text="fileSaveFolder">Lưu vào thư mục</strong><small data-text="fileSaveHint">Xem tệp trong thư mục nhận trên PC.</small></span></label>
+            <label id="destination-chat-card"><input id="destination-chat" name="file-destination" type="radio" value="chat"><span><strong data-text="imageChat">Gắn vào ô chat</strong><small id="image-chat-hint" data-text="imageChatHint"></small></span></label>
+            <label id="destination-picker-card"><input id="destination-picker" name="file-destination" type="radio" value="picker"><span><strong data-text="pickerSend">Gắn qua bộ chọn tệp</strong><small id="image-picker-hint" data-text="pickerHint"></small></span></label>
+            <label id="destination-copy-card"><input id="destination-copy" name="file-destination" type="radio" value="copy"><span><strong data-text="imageCopy">Sao chép ảnh để tự dán</strong><small data-text="fileCopyHint">Dán ảnh bằng Ctrl+V trên PC.</small></span></label>
+          </fieldset>
+        </div>
+        </div>
+        </div>
+      </section>
+      </div>
+      <section id="file-transfers" class="work-file-send">
+        <div id="upload-block">
+        <div class="work-title"><h2 id="sending-heading">Hàng chờ gửi</h2><span id="file-speed" class="sv-chip" hidden></span></div>
+        <p id="file-queue-help" class="hint" data-text="fileUploadHelp">Chọn ảnh hoặc tài liệu để gửi lên máy tính.</p>
+        <p id="image-count" class="visually-hidden" role="status" hidden></p>
+        <ol id="image-queue" aria-describedby="image-count" hidden></ol>
         <button id="image-check" class="reconnect" type="button" data-text="imageCheck" hidden>Kiểm tra lần gửi</button>
         <button id="image-stop" class="reconnect" type="button" data-text="imageStop" hidden>Dừng sau tệp này</button>
         <button id="image-continue" class="reconnect" type="button" data-text="imageContinue" hidden>Đã kiểm tra, tiếp tục</button>
         <p id="image-status" class="message" role="status"></p>
+        </div>
+      <section class="share-setup inbox" id="inbox" aria-labelledby="inbox-title" hidden>
+        <h2 id="inbox-title" data-text="inboxTitle">Tệp nhận từ PC</h2>
+        <span id="inbox-section-count" class="visually-hidden" hidden></span>
+        <p id="inbox-status" class="hint" role="status"></p>
+        <ul id="inbox-files"></ul>
+      </section>
       </section>
     </div>
     <div id="panel-mouse" class="tab-panel" role="tabpanel" aria-labelledby="tab-mouse" tabindex="0" hidden>
       <p id="mouse-unavailable" class="empty-state" data-text="mousePairFirst">Ghép đôi với máy Windows để dùng trackpad.</p>
       <section class="share-setup trackpad-settings" id="trackpad-settings" hidden>
         <div class="trackpad-heading">
-          <h2 data-text="trackpadTitle">Trackpad · Điều khiển chuột</h2>
+          <button id="trackpad-tune" aria-expanded="false" aria-controls="trackpad-options" type="button"><b>Trackpad</b></button>
+          <div class="work-keys" role="group" aria-label="Ctrl, Alt, Shift, Win">
+            <button id="trackpad-key-ctrl" type="button" aria-pressed="false" disabled>Ctrl</button>
+            <button id="trackpad-key-alt" type="button" aria-pressed="false" disabled>Alt</button>
+            <button id="trackpad-key-shift" type="button" aria-pressed="false" disabled>Shift</button>
+            <button id="trackpad-key-win" type="button" aria-pressed="false" disabled>Win</button>
+            <button disabled aria-label="Mở bàn phím"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+          </div>
+        </div>
+        <div id="trackpad-options" hidden>
           <button id="trackpad-fullscreen" class="settings-open" type="button" aria-label="Mở trackpad toàn màn hình ngang" title="Toàn màn hình ngang. Chạm ba ngón hoặc dùng Quay lại/Esc để thoát." hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M3 3l6 6m12-6-6 6M3 21l6-6m12 6-6-6"/></svg>
           </button>
-        </div>
-        <p id="trackpad-help" class="hint" data-text="trackpadHelp">Rê một ngón để di chuyển; chạm để bấm, chạm hai lần để mở. Rê hai ngón để cuộn, chạm hai ngón để bấm chuột phải. Giữ rồi rê để kéo thả.</p>
-        <div id="trackpad-area" class="trackpad-area" role="group" tabindex="0" aria-label="Bàn rê chuột" aria-describedby="trackpad-help" aria-disabled="true">
-          <span data-text="trackpadTouch">Rê ngón tay tại đây</span>
-        </div>
-        <div class="trackpad-buttons">
-          <button id="trackpad-left" class="reconnect" type="button" data-text="trackpadLeft" disabled>Trái</button>
-          <button id="trackpad-drag" class="reconnect" type="button" aria-label="Giữ chuột trái để kéo" title="Giữ chuột trái để kéo" aria-describedby="trackpad-buttons-help" aria-pressed="false" disabled>
-            <svg viewBox="0 0 24 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
-              <rect x="5" y="3" width="14" height="30" rx="7"/>
-              <path d="M9 10h6M9 15h6M9 20h6M9 25h6"/>
-            </svg>
-          </button>
-          <button id="trackpad-right" class="reconnect" type="button" data-text="trackpadRight" disabled>Phải</button>
-        </div>
+          <p id="trackpad-help" class="hint" data-text="trackpadHelp">Rê một ngón để di chuyển; chạm để bấm, chạm hai lần để mở. Rê hai ngón để cuộn, chạm hai ngón để bấm chuột phải. Giữ rồi rê để kéo thả.</p>
         <p id="trackpad-buttons-help" class="hint trackpad-buttons-hint" data-text="trackpadWheelHint">Vuốt lên/xuống để cuộn; chạm để giữ/thả chuột trái.</p>
         <label class="trackpad-speed" for="trackpad-speed"><span data-text="trackpadSpeed">Độ nhạy</span>
           <input id="trackpad-speed" type="range" min="0.5" max="3" step="0.1" value="2">
           <output id="trackpad-speed-value" for="trackpad-speed">2.0×</output>
         </label>
+        </div>
+        <div id="trackpad-area" class="trackpad-area" role="group" tabindex="0" aria-label="Bàn rê chuột" aria-describedby="trackpad-help" aria-disabled="true">
+          <div class="pad-help">
+            <span data-text="padSingle">1 ngón kéo để di chuyển · chạm để click</span>
+            <span data-text="padDouble">2 ngón cuộn · chạm 2 ngón để click phải</span>
+            <span data-text="padHold">Giữ rồi kéo để di chuyển mục</span>
+          </div>
+          <span id="trackpad-touch" hidden aria-hidden="true"></span>
+          <div id="trackpad-scroll" aria-label="Thanh cuộn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B939E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg><i></i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B939E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></div>
+        </div>
+        <div class="trackpad-buttons">
+          <button id="trackpad-left" class="reconnect" type="button" data-text="trackpadLeft" disabled>Trái</button>
+          <button id="trackpad-drag" class="reconnect" type="button" aria-label="Giữ chuột trái để kéo" title="Giữ chuột trái để kéo" aria-describedby="trackpad-buttons-help" aria-pressed="false" disabled>
+            <i aria-hidden="true"></i>
+          </button>
+          <button id="trackpad-right" class="reconnect" type="button" data-text="trackpadRight" disabled>Phải</button>
+        </div>
         <p id="trackpad-status" class="message" role="status"></p>
       </section>
     </div>
     <div id="panel-media" class="tab-panel" role="tabpanel" aria-labelledby="tab-media" tabindex="0" hidden>
       <p id="media-notice" class="empty-state">Ghép đôi với máy Windows để điều khiển media.</p>
       <section id="media-controls" class="media-card" aria-labelledby="media-title" hidden>
-        <h2 id="media-title" data-text="mediaTitle">Điều khiển media</h2>
+        <div class="media-info">
+          <span class="media-icon"><svg id="media-cover-fallback" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="17" cy="16" r="3"></circle></svg><img id="media-cover" alt="" hidden/></span>
+          <div><h2 id="media-title" data-text="mediaTitle">Điều khiển media</h2><span class="work-sub" id="media-host"></span></div>
+        </div>
+        <p id="media-now-playing" class="media-now-playing" dir="auto" aria-live="polite" hidden></p>
+        <div class="media-time"><span id="media-position">–:––</span><input id="media-seek" type="range" min="0" max="0" value="0" step="1" aria-label="Tua bài" disabled/><span id="media-duration">–:––</span></div>
+        <div class="media-row">
         <div id="media-playback" class="media-playback" role="group" aria-labelledby="media-title" hidden>
           <button type="button" class="reconnect" id="media-previous" disabled>
-            <span aria-hidden="true">⏮</span><span data-text="mediaPrevious">Bài trước</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#E8EBEF" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"></path></svg><span data-text="mediaPrevious">Bài trước</span>
           </button>
           <button type="button" id="media-play-pause" disabled>
-            <span aria-hidden="true">⏯</span><span data-text="mediaPlayPause">Phát / Tạm dừng</span>
+            <svg id="media-pause-icon" width="18" height="18" viewBox="0 0 24 24" fill="#07090C" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg><svg id="media-play-icon" width="18" height="18" viewBox="0 0 24 24" fill="#07090C" aria-hidden="true" hidden><path d="M7 4v16l13-8z"></path></svg><span data-text="mediaPlayPause">Phát / Tạm dừng</span>
           </button>
           <button type="button" class="reconnect" id="media-next" disabled>
-            <span aria-hidden="true">⏭</span><span data-text="mediaNext">Bài sau</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#E8EBEF" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"></path></svg><span data-text="mediaNext">Bài sau</span>
           </button>
         </div>
         <div id="media-volume" class="media-volume" role="group" aria-labelledby="media-volume-label" hidden>
           <button id="media-volume-down" type="button" class="reconnect" aria-label="Giảm âm lượng" disabled>−</button>
+          <button id="media-speaker" class="media-speaker" type="button" aria-expanded="false" aria-label="Âm lượng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA2AD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"></path></svg></button>
           <div id="media-volume-swipe" class="media-volume-swipe">
             <span id="media-volume-label" data-text="mediaVolume">Âm lượng PC</span>
             <output id="media-volume-level" aria-labelledby="media-volume-label"></output>
+            <progress id="media-volume-progress" max="100" aria-labelledby="media-volume-label" hidden></progress>
             <span class="media-swipe-hint" data-text="mediaVolumeSwipe">Vuốt ← / →</span>
           </div>
           <button id="media-volume-up" type="button" class="reconnect" aria-label="Tăng âm lượng" disabled>+</button>
           <button id="media-mute" type="button" class="reconnect media-mute" data-muted="false" hidden disabled>Tắt tiếng</button>
         </div>
+        </div>
       </section>
       <section id="media-apps-card" class="media-card media-apps-card" aria-labelledby="media-apps-title" hidden>
-        <h2 id="media-apps-title" data-text="mediaAppsTitle">Ứng dụng trên PC</h2>
-        <p id="media-apps-empty" class="hint" data-text="mediaAppsEmpty">Chọn ứng dụng trong SyncVoice trên PC để hiển thị ở đây.</p>
-        <ul id="media-apps" class="media-apps"></ul>
+        <div class="apps-title"><h2 id="media-apps-title" data-text="mediaAppsTitle">Mở nhanh</h2>
+          <button type="button" id="media-guide" class="work-sub" data-text="mediaGuide">Sửa trong StatHop</button></div>
+        <p id="media-apps-empty" class="hint" data-text="mediaAppsEmpty"></p>
+        <template id="media-icon-terminal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 4 4-4 4M12 17h7"></path></svg></template>
+        <template id="media-icon-browser"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></template>
+        <template id="media-icon-folder"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2 2h10v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></template>
+        <template id="media-icon-notes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"></path></svg></template>
+        <ul id="media-apps" class="media-apps">
+        <li id="media-add" hidden><button type="button" class="media-app"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></span><span data-text="mediaAdd">Thêm</span></button></li></ul>
+        <div class="work-system"><button id="sys-lock" disabled>Khóa máy</button><button id="sys-capture" disabled>Chụp MH</button><button id="media-mute-shortcut" disabled>Tắt tiếng</button><button id="sys-desktop" disabled>Desktop</button><button id="sys-sleep" disabled>Ngủ</button><button id="sys-shutdown" disabled>Tắt máy</button></div><a id="sys-capture-save" hidden download="StatHop-screenshot.png">Lưu ảnh chụp</a>
       </section>
       <p id="media-status" class="message" role="status" hidden></p>
       <button id="media-check" class="reconnect" type="button" data-text="mediaCheck" hidden>Kiểm tra lần thao tác</button>
     </div>
     <noscript>Hãy bật JavaScript để ghép đôi và gửi chữ. / Enable JavaScript to pair and send text.</noscript>
   </main>
-  <nav id="phone-tabs" class="phone-tabs" role="tablist" aria-label="Chức năng SyncVoice">
+  <main class="dashboard" id="phone-dashboard" aria-label="Tổng quan" lang="vi" hidden>
+    <button class="dash-background" id="db-background" type="button" aria-label="Nền sáng của Tổng quan" aria-pressed="false"></button>
+    <button class="dash-layout-mode" id="db-layout-mode" type="button" aria-controls="mode-rail" aria-expanded="false" hidden>Chức năng StatHop</button>
+    <div class="dash-column dash-left">
+      <section class="dash-card dash-clock" aria-label="Đồng hồ">
+        <div class="dash-clock-location dash-label">
+          <div class="dash-between"><span id="db-clock-location">Hà Nội · GMT+7</span><span class="dash-chip dash-mono" id="db-period">—</span></div>
+        </div>
+        <time class="dash-clock-time dash-mono"><span id="db-clock">—:—</span><span id="db-seconds">:—</span></time>
+        <div><strong class="dash-weekday" id="db-weekday">—</strong><div class="dash-label dash-date" id="db-date">—</div></div>
+        <div class="dash-day">
+          <div class="dash-between dash-label"><span>Tiến độ ngày</span><span class="dash-mono" id="db-day-percent">—</span></div>
+          <progress id="db-day" max="100" value="0" aria-label="Tiến độ ngày"></progress>
+        </div>
+      </section>
+      <section class="dash-card dash-weather" id="db-weather-card" aria-label="Thời tiết Hà Nội">
+        <div class="dash-row">
+          <svg class="dash-weather-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path id="db-weather-sun" d="M8 3v1.5M3.6 7.1l1 .9M13 7l-.9.9M2 11.5h1.5 M5.6 12.4A4 4 0 1 1 11.8 8" stroke="#FBBF24"/>
+            <path d="M9.5 20h8a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8.4 14a3 3 0 0 0 1.1 6z" stroke="#C3C9D2"/>
+          </svg>
+          <strong class="dash-mono dash-temperature" id="db-weather-temperature">—</strong>
+          <a class="dash-trailing dash-weather-info" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" title="Dữ liệu thời tiết từ Open-Meteo">
+            <strong id="db-weather-status">Thời tiết</strong>
+            <span class="dash-label dash-mono" id="db-weather-range">C— · T—</span>
+          </a>
+        </div>
+        <div class="dash-between dash-label">
+          <span>Ẩm <b id="db-humidity">—</b></span><span>Gió <b id="db-wind">—</b></span><span>UV <b id="db-uv">—</b></span>
+        </div>
+      </section>
+      <section class="dash-card dash-pomodoro" aria-label="Pomodoro">
+        <audio id="db-pomodoro-bell" src="/pomodoro-bell.wav" preload="none" hidden></audio>
+        <div class="dash-between dash-label">
+          <span>Pomodoro</span><div class="dash-pomodoro-steps"><span class="dash-dot" id="db-step-1"></span><span class="dash-dot" id="db-step-2"></span><span class="dash-dot" id="db-step-3"></span><span class="dash-dot" id="db-step-4"></span><span id="db-completed">0/4</span></div>
+        </div>
+        <div class="dash-between">
+          <div><strong class="dash-pomodoro-time dash-mono" id="db-timer">25:00</strong><div class="dash-label" id="db-timer-status" role="status">Tập trung · còn lại</div></div>
+          <button class="dash-pomodoro-action" id="db-pomodoro" type="button" aria-label="Bắt đầu">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path id="db-play" d="M8 5v14l11-7z"/><path id="db-pause" d="M7 5h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm8 0h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" hidden/>
+            </svg>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <section class="dash-card dash-ai" aria-labelledby="db-ai-title">
+      <div class="dash-between">
+        <h2 id="db-ai-title">Mức sử dụng AI</h2>
+        <div class="dash-row dash-updated">
+          <span class="dash-label">Cập nhật <time id="db-ai-updated">—</time></span>
+          <button id="db-refresh" class="dash-refresh" type="button" aria-label="Làm mới tổng quan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="dash-providers">
+        <article class="dash-provider dash-claude" aria-label="Claude">
+          <div class="dash-row dash-provider-heading">
+            <img class="dash-provider-icon" src="/dashboard-logos/claude.png" alt=""><h3>Claude</h3><span class="dash-chip" id="db-claude-plan">—</span>
+            <span class="dash-trailing dash-label" title="Token Claude ghi nhận trên máy tính hôm nay">Token PC <b class="dash-mono" id="db-claude-today">—</b></span>
+          </div>
+          <div class="dash-limit" id="db-claude-short">
+            <div class="dash-between"><span>Hạn mức 5h</span><span>Còn <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span></div>
+            <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức 5h còn lại của Claude"></progress></div>
+          </div>
+          <div class="dash-limit" id="db-claude-week">
+            <div class="dash-between"><span>Hạn mức tuần</span><span>Còn <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span></div>
+            <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức tuần còn lại của Claude"></progress></div>
+          </div>
+          <div class="dash-between dash-label">
+            <span>Tuần này <span class="dash-mono dash-total" id="db-claude-tokens">—</span></span>
+            <span>Yêu cầu <span class="dash-mono dash-total" id="db-claude-requests">—</span></span>
+          </div>
+        </article>
+        <article class="dash-provider dash-codex" aria-label="Codex">
+          <div class="dash-row dash-provider-heading">
+            <img class="dash-provider-icon" src="/dashboard-logos/codex.png" alt=""><h3>Codex</h3><span class="dash-chip" id="db-codex-plan">—</span>
+            <span class="dash-trailing dash-label">Token <b class="dash-mono" id="db-codex-today">—</b></span>
+          </div>
+          <div class="dash-limit" id="db-codex-short">
+            <div class="dash-between"><span>Hạn mức 5h</span><span>Còn <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span></div>
+            <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức 5h còn lại của Codex"></progress></div>
+          </div>
+          <div class="dash-limit" id="db-codex-week">
+            <div class="dash-between"><span>Hạn mức tuần</span><span>Còn <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span></div>
+            <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức tuần còn lại của Codex"></progress></div>
+          </div>
+          <div class="dash-between dash-label">
+            <span>Tuần này <span class="dash-mono dash-total" id="db-codex-tokens">—</span></span>
+            <span>Yêu cầu <span class="dash-mono dash-total" id="db-codex-requests">—</span></span>
+          </div>
+        </article>
+        <article class="dash-provider dash-antigravity" aria-label="Antigravity">
+          <div class="dash-row dash-provider-heading">
+            <img class="dash-provider-icon" src="/dashboard-logos/antigravity.png" alt=""><h3>Antigravity</h3><span class="dash-chip" id="db-antigravity-plan">—</span>
+            <span class="dash-trailing dash-label">Token <b class="dash-mono" id="db-antigravity-today">—</b></span>
+          </div>
+          <div class="dash-limit" id="db-antigravity-short">
+            <div class="dash-between"><span>Hạn mức 5h</span><span class="dash-quota-details">Còn <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span><span class="dash-quota-unavailable">Không áp dụng</span></div>
+            <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức 5h còn lại của Antigravity"></progress></div>
+          </div>
+          <div class="dash-limit" id="db-antigravity-week">
+            <div class="dash-between"><span>Hạn mức tuần</span><span class="dash-quota-details">Còn <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span><span class="dash-quota-unavailable">Không áp dụng</span></div>
+            <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức tuần còn lại của Antigravity"></progress></div>
+          </div>
+          <div class="dash-between dash-label">
+            <span>Tuần này <span class="dash-mono dash-total" id="db-antigravity-tokens">—</span></span>
+            <span>Yêu cầu <span class="dash-mono dash-total" id="db-antigravity-requests">—</span></span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <div class="dash-column dash-right">
+      <section class="dash-card dash-computer" aria-labelledby="db-host-title">
+        <header class="dash-row dash-heading">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+          <h2 id="db-host-title" role="button" tabindex="0" aria-label="Máy tính · Mở chế độ StatHop" aria-controls="mode-rail" aria-expanded="false">Máy tính</h2>
+          <span class="dash-label dash-machine" id="db-host-name">—</span>
+          <span class="dash-trailing dash-health dash-label"><span class="dash-dot" id="db-host-dot"></span><span id="db-host-status">Đang kết nối</span></span>
+        </header>
+        <div class="dash-gauges">
+          <div class="dash-gauge dash-cpu">
+            <div class="dash-ring">
+              <svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="24"/><circle id="db-cpu-arc" cx="29" cy="29" r="24" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 29 29)" hidden/></svg>
+              <span class="dash-mono" id="db-cpu">—</span>
+            </div>
+            <strong>CPU</strong><span class="dash-label dash-mono dash-gauge-detail" id="db-cpu-detail">—</span>
+          </div>
+          <div class="dash-gauge dash-ram">
+            <div class="dash-ring">
+              <svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="24"/><circle id="db-ram-arc" cx="29" cy="29" r="24" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 29 29)" hidden/></svg>
+              <span class="dash-mono" id="db-ram">—</span>
+            </div>
+            <strong>RAM</strong><span class="dash-label dash-mono dash-gauge-detail" id="db-ram-detail">—</span>
+          </div>
+          <div class="dash-gauge dash-gpu">
+            <div class="dash-ring">
+              <svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="24"/><circle id="db-gpu-arc" cx="29" cy="29" r="24" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 29 29)" hidden/></svg>
+              <span class="dash-mono" id="db-gpu">—</span>
+            </div>
+            <strong>GPU</strong><span class="dash-label dash-mono dash-gauge-detail" id="db-gpu-detail">—</span>
+          </div>
+          <div class="dash-gauge dash-heat">
+            <div class="dash-ring">
+              <svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="24"/><circle id="db-heat-arc" cx="29" cy="29" r="24" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 29 29)" hidden/></svg>
+              <span class="dash-mono" id="db-heat">—</span>
+            </div>
+            <strong>Nhiệt độ</strong><span class="dash-label dash-mono dash-gauge-detail" id="db-heat-detail">CPU pkg</span>
+          </div>
+        </div>
+        <div class="dash-host-details">
+          <div class="dash-capacity dash-drive">
+            <div class="dash-between"><span id="db-drive-name">Ổ C:</span><span class="dash-mono" id="db-drive-volume">—</span></div>
+            <progress id="db-drive-bar" max="100" value="0" aria-label="Ổ C:"></progress>
+          </div>
+          <div class="dash-detail"><span>Mạng</span><span class="dash-mono dash-net"><span class="dash-rate"><span class="dash-download" aria-label="Tải xuống">↓</span> <span id="db-host-down">—</span></span> <span class="dash-rate"><span class="dash-upload" aria-label="Tải lên">↑</span> <span id="db-host-up">—</span></span></span></div>
+          <div class="dash-detail"><span>Uptime · <span id="db-fan-label">Quạt</span></span><span class="dash-mono dash-net"><span id="db-host-uptime">—</span> · <span id="db-fan">—</span></span></div>
+        </div>
+      </section>
+
+      <div id="db-vps-stack" class="dash-vps-stack">
+      <section id="db-vps-card" class="dash-card dash-vps" aria-labelledby="db-vps-title">
+        <header class="dash-row dash-heading">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+          <h2 id="db-vps-title">VPS</h2><span class="dash-label dash-machine" id="db-vps-name">—</span>
+          <span class="dash-trailing dash-health dash-label"><span class="dash-dot" id="db-vps-dot"></span><span class="dash-mono" id="db-vps-status">Chưa cấu hình</span></span>
+          <div id="db-vps-nav" class="dash-vps-nav" role="group" aria-label="Chuyển VPS" hidden>
+            <button id="db-vps-prev" type="button" aria-label="VPS trước" title="VPS trước"><span aria-hidden="true">⌃</span></button>
+            <span id="db-vps-index" class="dash-mono"></span>
+            <button id="db-vps-next" type="button" aria-label="VPS tiếp theo" title="VPS tiếp theo"><span aria-hidden="true">⌄</span></button>
+          </div>
+        </header>
+        <div class="dash-vps-metrics">
+          <div class="dash-vps-body">
+            <div class="dash-vps-cpu">
+              <div class="dash-between dash-label"><span>CPU<span id="db-vcpus"></span></span><strong class="dash-mono" id="db-vps-cpu">—</strong></div>
+              <svg viewBox="0 0 170 40" preserveAspectRatio="none" role="img" aria-label="Lịch sử CPU VPS">
+                <polygon id="db-cpu-area" fill="currentColor" fill-opacity=".12"/>
+                <polyline id="db-cpu-line" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                <circle id="db-cpu-point" fill="currentColor" cx="167" r="0"/>
+              </svg>
+            </div>
+            <div class="dash-vps-details">
+              <div class="dash-capacity dash-vps-ram">
+                <div class="dash-between"><span>RAM</span><span class="dash-mono" id="db-vps-ram-volume">—</span></div>
+                <progress id="db-vps-ram-bar" max="100" value="0" aria-label="RAM"></progress>
+              </div>
+              <div class="dash-capacity dash-vps-disk">
+                <div class="dash-between"><span>Disk</span><span class="dash-mono" id="db-vps-disk-volume">—</span></div>
+                <progress id="db-vps-disk-bar" max="100" value="0" aria-label="Disk"></progress>
+              </div>
+            </div>
+            <span class="dash-label dash-mono dash-load" id="db-vps-load">load — · — · —</span>
+          </div>
+          <div class="dash-between dash-ping">
+            <span class="dash-mono dash-net">
+              <span class="dash-rate"><span class="dash-download" aria-label="Tải xuống">↓</span> <span id="db-vps-down">—</span></span>
+              <span class="dash-rate"><span class="dash-upload" aria-label="Tải lên">↑</span> <span id="db-vps-up">—</span></span>
+            </span>
+            <span class="dash-label" id="db-ping-label">Ping <b class="dash-mono" id="db-ping">—</b></span>
+          </div>
+        </div>
+        <div class="dash-services" aria-label="Dịch vụ VPS">
+          <span class="dash-chip"><span class="dash-dot" id="db-nginx-dot"></span><span id="db-nginx-service">nginx</span></span>
+          <span class="dash-chip"><span class="dash-dot" id="db-docker-dot"></span><span id="db-docker-service">docker</span></span>
+          <span class="dash-chip"><span class="dash-dot" id="db-postgres-dot"></span><span id="db-postgres-service">postgres</span></span>
+          <span class="dash-chip"><span class="dash-dot" id="db-redis-dot"></span><span id="db-redis-service">redis</span></span>
+          <span class="dash-chip"><span class="dash-dot" id="db-ssl-dot"></span><span id="db-ssl-service">SSL</span></span>
+        </div>
+      </section>
+      <span id="db-vps-announcement" class="visually-hidden" role="status"></span>
+      </div>
+    </div>
+  </main>
+  <div id="mode-shade" hidden></div>
+  <nav id="mode-rail" aria-label="Chế độ" hidden>
+    <button type="button" id="mode-dash"><svg aria-hidden="true" fill="none" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" width="20"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg><span>Bảng</span></button>
+    <button type="button" id="mode-control"><svg aria-hidden="true" fill="none" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" width="20"><rect height="16" rx="2.5" width="18" x="3" y="4"></rect><path d="M3 14h18M12 14v6"></path></svg><span>Điều khiển</span></button>
+    <button type="button" id="mode-text"><svg aria-hidden="true" fill="none" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" width="20"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 9h8M8 12h5"></path></svg><span>Văn bản</span></button>
+    <button type="button" id="mode-ocr"><svg aria-hidden="true" fill="none" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" width="20"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 9h10M7 12h10M7 15h6"></path></svg><span>OCR</span></button>
+    <button type="button" id="mode-files"><svg aria-hidden="true" fill="none" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" width="20"><path d="M3 5h6l2 2h10v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M12 16v-5M9.5 13.5 12 11l2.5 2.5"></path></svg><span>Tệp</span></button>
+    <button id="mode-pc" type="button" aria-controls="phone-settings" aria-haspopup="dialog"><i></i>PC</button>
+  </nav>
+  <nav id="phone-tabs" hidden class="phone-tabs" role="tablist" aria-label="Chức năng StatHop">
     <button id="tab-text" type="button" role="tab" aria-controls="panel-text" aria-selected="true" tabindex="0">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 3V6a2 2 0 0 1 1-2Z"/><path d="M8 9h9M8 13h6"/></svg>
       <span data-text="tabText">Nhập liệu</span>
@@ -266,11 +696,20 @@
       <span data-text="tabMedia">Media</span>
     </button>
   </nav>
+  <button id="phone-fullscreen-open" class="reconnect" type="button" hidden></button>
   <dialog id="phone-settings" class="phone-settings" aria-labelledby="settings-title">
     <div class="settings-heading">
       <h2 id="settings-title" data-text="phoneSettings">Cài đặt</h2>
       <button id="settings-close" class="reconnect" type="button" data-text="settingsClose" autofocus>Đóng</button>
     </div>
+    <p id="mode-hint" class="hint" hidden></p>
+    <p id="mode-limits" hidden><span id="mode-reason"></span> · <span id="mode-permissions"></span></p>
+    <button type="button" id="pc-reconnect" hidden>Thử kết nối lại</button>
+    <p id="settings-connection" class="hint" hidden></p>
+    <details id="bookmark-settings" class="share-setup" hidden>
+      <summary data-text="bookmarkTitle">Lưu để kết nối lại</summary>
+      <p class="hint" id="remembered-hint"></p>
+    </details>
     <div class="settings-language">
       <span data-text="settingsLanguage">Ngôn ngữ giao diện</span>
       <button id="language" class="language" type="button" lang="en">English</button>
@@ -280,13 +719,31 @@
       <input id="screen-awake" type="checkbox" aria-describedby="screen-awake-status" checked>
     </label>
     <p id="screen-awake-status" class="hint" role="status" hidden></p>
+    <details id="phone-display-settings" class="share-setup" hidden>
+      <summary data-text="phoneDisplayTitle">Toàn màn hình và thanh địa chỉ</summary>
+      <p id="phone-fullscreen-tip" class="hint"></p>
+      <button id="phone-fullscreen-settings-action" class="reconnect" type="button" data-text="phoneFullscreenOpen" hidden>Toàn màn hình</button>
+      <div id="phone-browser-address" hidden>
+        <p class="hint" data-text="phoneBrowserHelp">Sao chép địa chỉ rồi mở trong Safari hoặc Chrome để dùng thanh địa chỉ.</p>
+        <div class="share-copy">
+          <input id="phone-address" type="text" aria-label="StatHop URL" readonly>
+          <button id="phone-address-copy" type="button" data-text="shareCopy">Sao chép</button>
+        </div>
+        <p id="phone-address-status" class="hint" role="status"></p>
+      </div>
+    </details>
+    <label class="screen-awake-setting speech-setting" for="speech-tools">
+      <span data-text="speechTools">Công cụ sửa bản nháp</span>
+      <input id="speech-tools" type="checkbox" aria-describedby="speech-tools-hint">
+    </label>
+    <p id="speech-tools-hint" class="hint" data-text="speechToolsHint">Hiện tùy chọn làm sạch lời nói và sửa nhanh trong Nhập liệu.</p>
     <details class="share-setup vocabulary-settings">
       <summary data-text="vocabularyTitle">Từ điển Việt–Anh</summary>
       <p class="hint" data-text="vocabularyHint">Thêm cách bàn phím thường nhận sai và cách viết đúng để gợi ý sửa trước khi gửi. Ví dụ: type script => TypeScript. Mỗi dòng một cặp; để trống để tắt gợi ý.</p>
       <label for="vocabulary-entries" data-text="vocabularyEntries">Chữ nhận được => Chữ mong muốn</label>
       <textarea id="vocabulary-entries" rows="6" maxlength="8192" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <button id="vocabulary-save" class="reconnect" type="button" data-text="vocabularySave">Lưu từ điển</button>
-      <p class="hint" data-text="vocabularyStorage">Từ điển được lưu trong trình duyệt cho địa chỉ SyncVoice hiện tại. Việc nhận dạng giọng nói vẫn do bàn phím điện thoại thực hiện.</p>
+      <p class="hint" data-text="vocabularyStorage">Từ điển được lưu trong trình duyệt cho địa chỉ StatHop hiện tại. Việc nhận dạng giọng nói vẫn do bàn phím điện thoại thực hiện.</p>
       <p id="vocabulary-status" class="message" role="status"></p>
     </details>
     <details class="share-setup" id="share-setup" hidden>
@@ -295,13 +752,15 @@
       <button class="reconnect" id="share-prepare" type="button" data-text="sharePrepare">Hiện thông tin kết nối</button>
       <div class="share-settings" id="share-settings" hidden>
         <div id="share-android">
+          <p class="hint" data-text="shareAndroidGuide">Dán liên kết vào ứng dụng StatHop trên Android và chọn Lưu kết nối. Bôi đen chữ trong ứng dụng khác, chọn Chia sẻ rồi chọn Gửi tới StatHop.</p>
           <label for="share-link" data-text="shareAndroid">Android · Liên kết kết nối</label>
           <div class="share-copy">
-            <input id="share-link" type="text" readonly>
+            <input id="share-link" type="text" autocomplete="off" spellcheck="false" readonly>
             <button type="button" data-copy="share-link" data-text="shareCopy">Sao chép</button>
           </div>
         </div>
         <div id="share-iphone">
+          <p class="hint" data-text="shareAppleGuide">Giữ trang này mở khi chuyển sang Phím tắt. Sao chép lần lượt hai giá trị dưới đây vào bước 2.</p>
           <label for="share-url" data-text="shareURL">iPhone · URL cho Phím tắt</label>
           <div class="share-copy">
             <input id="share-url" type="text" readonly>
@@ -309,20 +768,20 @@
           </div>
           <label for="share-auth">iPhone · Authorization</label>
           <div class="share-copy">
-            <input id="share-auth" type="text" readonly>
+            <input id="share-auth" type="text" autocomplete="off" spellcheck="false" readonly>
             <button type="button" data-copy="share-auth" data-text="shareCopy">Sao chép</button>
           </div>
           <div class="shortcut-guide" aria-labelledby="shortcut-title">
             <h2 id="shortcut-title" data-text="shortcutTitle">Tạo Phím tắt trên iPhone</h2>
             <ol>
-              <li data-text="shortcutCreate">Mở ứng dụng Phím tắt, bấm + và đặt tên “Gửi tới SyncVoice”. Bật Hiển thị trong bảng chia sẻ và chỉ giữ loại đầu vào Văn bản.</li>
-              <li data-text="shortcutValues">Thêm hai tác vụ Văn bản. Dán URL cho Phím tắt ở trên vào tác vụ đầu; dán toàn bộ Authorization, gồm cả Bearer, vào tác vụ thứ hai. Dùng đầu ra của hai tác vụ làm biến URL và Authorization cho các bước sau.</li>
+              <li data-text="shortcutCreate">Mở ứng dụng Phím tắt, bấm + và đặt tên “Gửi tới StatHop”. Bật Hiển thị trong bảng chia sẻ và chỉ giữ loại đầu vào Văn bản.</li>
+              <li data-text="shortcutValues">Thêm hai tác vụ Văn bản. Dán URL cho Phím tắt ở trên vào tác vụ đầu. Dán toàn bộ Authorization, gồm cả Bearer, vào tác vụ thứ hai. Dùng đầu ra của hai tác vụ làm biến URL và Authorization cho các bước sau.</li>
               <li data-text="shortcutRequest">Thêm Lấy nội dung của URL, chọn biến URL và phương thức POST. Trong Hiển thị thêm, thêm header Authorization với biến Authorization. Chọn nội dung yêu cầu JSON, thêm trường văn bản text với giá trị Đầu vào Phím tắt.</li>
               <li data-text="shortcutMessage">Thêm Lấy giá trị từ từ điển để đọc khóa message từ kết quả POST ở bước 3, rồi đưa giá trị vào Hiển thị thông báo.</li>
-              <li data-text="shortcutConfirm">Đọc thêm khóa receipt từ chính kết quả POST ở bước 3. Thêm Nếu receipt có giá trị; bên trong, thêm Lấy nội dung của URL với cùng URL, POST và header Authorization. Chọn JSON, thêm trường văn bản confirm với giá trị receipt để xác nhận đã nhận kết quả.</li>
+              <li data-text="shortcutConfirm">Đọc thêm khóa receipt từ chính kết quả POST ở bước 3. Thêm Nếu receipt có giá trị. Trong nhánh này, thêm Lấy nội dung của URL với cùng URL, POST và header Authorization. Chọn JSON, thêm trường văn bản confirm với giá trị receipt để xác nhận đã nhận kết quả.</li>
             </ol>
-            <p class="hint" data-text="shortcutUse">Để dùng: đặt con trỏ vào ô đích trên máy tính; trên iPhone, bôi đen chữ trong ứng dụng rồi chọn Chia sẻ → Gửi tới SyncVoice.</p>
-            <p class="hint" data-text="shortcutSession">Sau khi ngắt ghép đôi hoặc khởi động lại SyncVoice trên máy tính, quét QR mới và cập nhật hai tác vụ Văn bản trong Phím tắt. Nếu chưa có xác nhận gửi, thử lại cùng đoạn chữ trong cùng phiên ghép đôi.</p>
+            <p class="hint" data-text="shortcutUse">Đặt con trỏ vào ô đích trên máy tính. Trên iPhone, bôi đen chữ trong ứng dụng rồi chọn Chia sẻ → Gửi tới StatHop.</p>
+            <p class="hint" data-text="shortcutSession">Sau khi ngắt ghép đôi hoặc khởi động lại StatHop trên máy tính, quét QR mới và cập nhật hai tác vụ Văn bản trong Phím tắt. Nếu chưa có xác nhận gửi, thử lại cùng đoạn chữ trong cùng phiên ghép đôi.</p>
           </div>
         </div>
       </div>

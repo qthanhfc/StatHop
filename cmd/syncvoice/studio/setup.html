@@ -1,0 +1,154 @@
+<div hidden="" id="setup" style="min-height: 100vh; background: rgb(7, 9, 12); color: rgb(232, 235, 239); font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 28px 24px 40px; box-sizing: border-box; gap: 28px;">
+<div style="width: 100%; max-width: 1040px; display: flex; align-items: center; gap: 10px;">
+<img src="__APP_ICON__" width="32" height="32" alt="" style="flex: none">
+<span style="font-size: 15px; font-weight: 700;">StatHop</span>
+<button class="link" data-exit-setup="" style="margin-left: auto; font-size: 13px; text-decoration: none; min-height: 40px; display: flex; align-items: center;">Bỏ qua, thiết lập sau</button>
+</div>
+<div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 6px;">
+<h1 style="margin: 0px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em;">Thiết lập dashboard cho điện thoại</h1>
+<p style="margin: 0px; font-size: 14px; color: rgb(154, 162, 173);">Bốn bước, khoảng 3 phút. Mọi thứ đều sửa lại được sau trong StatHop.</p>
+</div>
+<ol aria-label="Các bước" style="width: 100%; max-width: 1040px; margin: 0px; padding: 0px; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0px, 1fr)); gap: 10px;">
+<li>
+<button data-step="1" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0px 0px; border-width: 3px medium medium; border-style: solid none none; border-image: initial; background: transparent;  font: 500 13.5px Inter, sans-serif; cursor: pointer; text-align: left; min-height: 44px;">
+<span class="mono" style="width: 26px; height: 26px; border-radius: 50%;   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">1</span>
+Ghép đôi điện thoại
+</button>
+</li>
+<li>
+<button data-step="2" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0px 0px; border-width: 3px medium medium; border-style: solid none none; border-image: initial; background: transparent;  font: 500 13.5px Inter, sans-serif; cursor: pointer; text-align: left; min-height: 44px;">
+<span class="mono" style="width: 26px; height: 26px; border-radius: 50%;   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">2</span>
+Kết nối nguồn dữ liệu
+</button>
+</li>
+<li>
+<button data-step="3" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0px 0px; border-width: 3px medium medium; border-style: solid none none; border-image: initial; background: transparent;  font: 500 13.5px Inter, sans-serif; cursor: pointer; text-align: left; min-height: 44px;">
+<span class="mono" style="width: 26px; height: 26px; border-radius: 50%;   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">3</span>
+Chọn mẫu bố cục
+</button>
+</li>
+<li>
+<button data-step="4" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0px 0px; border-width: 3px medium medium; border-style: solid none none; border-image: initial; background: transparent;  font: 500 13.5px Inter, sans-serif; cursor: pointer; text-align: left; min-height: 44px;">
+<span class="mono" style="width: 26px; height: 26px; border-radius: 50%;   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">4</span>
+Hoàn tất
+</button>
+</li>
+</ol>
+<section class="card" data-stage="1" style="width: 100%; max-width: 1040px; padding: 28px; display: flex; flex-direction: column; gap: 22px;">
+<div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: center;">
+<div class="qr" style="width: 220px; height: 220px; padding: 16px; box-sizing: border-box; background: rgb(244, 246, 248); border-radius: 16px; flex: 0 0 auto;"><img alt="Mã QR ghép đôi" height="188" hidden="" id="setup-qr" width="188"/><span id="setup-hint"></span></div>
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px;">
+<h2 style="margin: 0px; font-size: 20px; font-weight: 600;">Ghép đôi điện thoại</h2>
+<ol style="margin: 0px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: rgb(195, 201, 210);">
+<li>Kết nối điện thoại cùng mạng với máy tính</li>
+<li>Mở Camera và quét mã QR</li>
+<li>Chạm vào liên kết để mở StatHop</li>
+</ol>
+<div class="row" style="min-height: 56px; flex-wrap:wrap;">
+<span class="lbl" aria-disabled="true" title="Chưa hỗ trợ xác nhận bằng 6 số">Mã xác nhận</span>
+<span class="mono" style="font-size: 24px; font-weight: 700; letter-spacing: 0.12em;">—</span>
+<div class="setup-regenerate"><button class="link" data-act="pair">Tạo mã mới</button><span class="mono" id="setup-clock"></span></div>
+<span class="lbl" data-field="pairing" style="margin-left: auto; display: flex; align-items: center; gap: 8px;">—</span>
+</div>
+<span class="lbl" data-field="notice" role="status"></span>
+</div>
+</div>
+</section><section class="card" data-stage="2" hidden="" style="width: 100%; max-width: 1040px; padding: 28px; display: flex; flex-direction: column; gap: 22px;">
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<h2 style="margin: 0px; font-size: 20px; font-weight: 600;">Kết nối nguồn dữ liệu</h2>
+<p class="lbl" style="margin: 0px 0px 6px; font-size: 13.5px;">Trạng thái các nguồn StatHop đã đọc trên máy tính. Bạn có thể xem và cấu hình từng nguồn sau.</p>
+<div class="row">
+<span style="width: 32px; height: 32px; border-radius: 8px; background: rgb(229, 134, 92); color: rgb(7, 9, 12); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">C</span>
+<div style="display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0px;"><span style="font-size: 14px; font-weight: 600;">Claude</span><span class="lbl">Hạn mức và token từ máy tính</span></div>
+<span class="status" data-field="claudeStatus" style="font-size: 12.5px; color: rgb(110, 231, 183);">—</span>
+<button class="btn" data-dialog="claude" style="height: 38px; background: rgb(23, 27, 33); border-color: rgb(23, 27, 33); color: rgb(232, 235, 239);">Chi tiết</button>
+</div>
+<div class="row">
+<span style="width: 32px; height: 32px; border-radius: 8px; background: rgb(61, 214, 163); color: rgb(7, 9, 12); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">X</span>
+<div style="display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0px;"><span style="font-size: 14px; font-weight: 600;">Codex</span><span class="lbl">Hạn mức và token từ máy tính</span></div>
+<span class="status" data-field="codexStatus" style="font-size: 12.5px; color: rgb(110, 231, 183);">—</span>
+<button class="btn" data-dialog="codex" style="height: 38px; background: rgb(23, 27, 33); border-color: rgb(23, 27, 33); color: rgb(232, 235, 239);">Chi tiết</button>
+</div>
+<div class="row">
+<span style="width: 32px; height: 32px; border-radius: 8px; background: rgb(142, 168, 255); color: rgb(7, 9, 12); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">A</span>
+<div style="display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0px;"><span style="font-size: 14px; font-weight: 600;">Antigravity</span><span class="lbl">Hạn mức và token từ máy tính</span></div>
+<span class="status" data-field="antigravityStatus" style="font-size: 12.5px; color: rgb(251, 191, 36);">—</span>
+<button class="btn" data-dialog="antigravity" style="height: 38px; background: rgb(125, 211, 252); border-color: rgb(125, 211, 252); color: rgb(7, 9, 12);">Chi tiết</button>
+</div>
+<div class="row">
+<span style="width: 32px; height: 32px; border-radius: 8px; background: rgb(125, 211, 252); color: rgb(7, 9, 12); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">M</span>
+<div style="display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0px;"><span style="font-size: 14px; font-weight: 600;">Máy tính này</span><span class="lbl">CPU, RAM, GPU, nhiệt độ, ổ đĩa, mạng</span></div>
+<span class="status" data-field="hostStatus" style="font-size: 12.5px; color: rgb(110, 231, 183);">—</span>
+<button class="btn" data-dialog="pc" style="height: 38px; background: rgb(23, 27, 33); border-color: rgb(23, 27, 33); color: rgb(232, 235, 239);">Chi tiết</button>
+</div>
+<div class="row">
+<span style="width: 32px; height: 32px; border-radius: 8px; background: rgb(167, 139, 250); color: rgb(7, 9, 12); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">V</span>
+<div style="display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0px;"><span style="font-size: 14px; font-weight: 600;">VPS từ xa</span><span class="lbl">Kết nối SSH đã lưu trên PC</span></div>
+<span class="status" data-field="vpsStatus" style="font-size: 12.5px; color: rgb(154, 162, 173);">—</span>
+<button class="btn" data-page-link="sources" style="height: 38px; background: rgb(23, 27, 33); border-color: rgb(23, 27, 33); color: rgb(232, 235, 239);">Chi tiết</button>
+</div>
+</div>
+</section><section class="card" data-stage="3" hidden="" style="width: 100%; max-width: 1040px; padding: 28px; display: flex; flex-direction: column; gap: 22px;">
+<div style="display: flex; flex-direction: column; gap: 16px;">
+<div>
+<h2 style="margin: 0px; font-size: 20px; font-weight: 600;">Chọn mẫu bố cục</h2>
+<p class="lbl" style="margin: 4px 0px 0px; font-size: 13.5px;">Tổng quan hiện dùng mẫu Nhà phát triển AI. Các mẫu còn lại chưa được hỗ trợ.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;">
+<button aria-pressed="true" disabled style="display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 14px; border: 2px solid rgb(125, 211, 252); background: rgb(15, 18, 22); color: rgb(232, 235, 239); font: 13px Inter, sans-serif; text-align: left; cursor: pointer;" title="Bố cục đang dùng">
+<div style="width: 100%; aspect-ratio: 932 / 430; background: rgb(0, 0, 0); border-radius: 10px; padding: 6px; box-sizing: border-box; display: grid; grid-template-columns: repeat(12, minmax(0px, 1fr)); grid-template-rows: repeat(4, minmax(0px, 1fr)); gap: 3px;">
+<div style="grid-area: 1 / 1 / span 2 / span 3; background: rgb(42, 48, 58); border-radius: 4px;"></div><div style="grid-area: 3 / 1 / auto / span 3; background: rgb(251, 191, 36); border-radius: 4px;"></div><div style="grid-area: 4 / 1 / auto / span 3; background: rgb(42, 48, 58); border-radius: 4px;"></div><div style="grid-area: 1 / 4 / span 4 / span 4; background: rgb(229, 134, 92); border-radius: 4px;"></div><div style="grid-area: 1 / 8 / span 2 / span 5; background: rgb(125, 211, 252); border-radius: 4px;"></div><div style="grid-area: 3 / 8 / span 2 / span 5; background: rgb(167, 139, 250); border-radius: 4px;"></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">Nhà phát triển AI</span>
+<span style="margin-left: auto; font-size: 11.5px; color: rgb(154, 162, 173);">6 widget</span>
+</div>
+<span class="lbl" style="margin-top: -6px;">Đồng hồ, mức dùng AI, máy tính, VPS</span>
+</button>
+<button aria-pressed="false" disabled style="display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 14px; border: 2px solid rgb(30, 35, 43); background: rgb(15, 18, 22); color: rgb(232, 235, 239); font: 13px Inter, sans-serif; text-align: left; cursor: pointer;" title="Chưa hỗ trợ">
+<div style="width: 100%; aspect-ratio: 932 / 430; background: rgb(0, 0, 0); border-radius: 10px; padding: 6px; box-sizing: border-box; display: grid; grid-template-columns: repeat(12, minmax(0px, 1fr)); grid-template-rows: repeat(4, minmax(0px, 1fr)); gap: 3px;">
+<div style="grid-area: 1 / 1 / span 2 / span 6; background: rgb(167, 139, 250); border-radius: 4px;"></div><div style="grid-area: 1 / 7 / span 2 / span 6; background: rgb(167, 139, 250); border-radius: 4px;"></div><div style="grid-area: 3 / 1 / span 2 / span 4; background: rgb(74, 222, 128); border-radius: 4px;"></div><div style="grid-area: 3 / 5 / span 2 / span 4; background: rgb(125, 211, 252); border-radius: 4px;"></div><div style="grid-area: 3 / 9 / span 2 / span 4; background: rgb(42, 48, 58); border-radius: 4px;"></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">Giám sát máy chủ</span>
+<span style="margin-left: auto; font-size: 11.5px; color: rgb(154, 162, 173);">5 widget</span>
+</div>
+<span class="lbl" style="margin-top: -6px;">Nhiều VPS, mạng, Docker, cảnh báo</span>
+</button>
+<button aria-pressed="false" disabled style="display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 14px; border: 2px solid rgb(30, 35, 43); background: rgb(15, 18, 22); color: rgb(232, 235, 239); font: 13px Inter, sans-serif; text-align: left; cursor: pointer;" title="Chưa hỗ trợ">
+<div style="width: 100%; aspect-ratio: 932 / 430; background: rgb(0, 0, 0); border-radius: 10px; padding: 6px; box-sizing: border-box; display: grid; grid-template-columns: repeat(12, minmax(0px, 1fr)); grid-template-rows: repeat(4, minmax(0px, 1fr)); gap: 3px;">
+<div style="grid-area: 1 / 1 / span 3 / span 7; background: rgb(42, 48, 58); border-radius: 4px;"></div><div style="grid-area: 4 / 1 / auto / span 7; background: rgb(125, 211, 252); border-radius: 4px;"></div><div style="grid-area: 1 / 8 / span 3 / span 5; background: rgb(251, 191, 36); border-radius: 4px;"></div><div style="grid-area: 4 / 8 / auto / span 5; background: rgb(74, 222, 128); border-radius: 4px;"></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">Tập trung</span>
+<span style="margin-left: auto; font-size: 11.5px; color: rgb(154, 162, 173);">4 widget</span>
+</div>
+<span class="lbl" style="margin-top: -6px;">Đồng hồ lớn, Pomodoro, lịch, nhạc</span>
+</button>
+<button aria-pressed="false" disabled style="display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 14px; border: 2px solid rgb(30, 35, 43); background: rgb(15, 18, 22); color: rgb(232, 235, 239); font: 13px Inter, sans-serif; text-align: left; cursor: pointer;" title="Chưa hỗ trợ">
+<div style="width: 100%; aspect-ratio: 932 / 430; background: rgb(0, 0, 0); border-radius: 10px; padding: 6px; box-sizing: border-box; display: grid; grid-template-columns: repeat(12, minmax(0px, 1fr)); grid-template-rows: repeat(4, minmax(0px, 1fr)); gap: 3px;">
+<div style="grid-area: 1 / 1 / span 4 / span 8; background: rgb(42, 48, 58); border-radius: 4px;"></div><div style="grid-area: 1 / 9 / span 2 / span 4; background: rgb(251, 191, 36); border-radius: 4px;"></div><div style="grid-area: 3 / 9 / span 2 / span 4; background: rgb(125, 211, 252); border-radius: 4px;"></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">Tối giản</span>
+<span style="margin-left: auto; font-size: 11.5px; color: rgb(154, 162, 173);">3 widget</span>
+</div>
+<span class="lbl" style="margin-top: -6px;">Chỉ đồng hồ, thời tiết và lịch</span>
+</button>
+</div>
+</div>
+</section><section class="card" data-stage="4" hidden="" style="width: 100%; max-width: 1040px; padding: 28px; display: flex; flex-direction: column; gap: 22px;">
+<div style="display: flex; flex-direction: column; gap: 10px; align-items: flex-start;">
+<h2 style="margin: 0px; font-size: 20px; font-weight: 600;">Sẵn sàng</h2>
+<p class="lbl" style="margin: 0px 0px 6px; font-size: 13.5px;">Kiểm tra thiết bị và nguồn dữ liệu. Tổng quan trên điện thoại giữ nguyên bố cục hiện tại.</p>
+<div class="row" style="align-self: stretch;"><span data-field="pairing" style="font-size: 14px;">—</span></div>
+<div class="row" style="align-self: stretch;"><span data-field="summary" style="font-size: 14px;">—</span></div>
+<div class="row" style="align-self: stretch;"><svg aria-hidden="true" fill="none" height="20" stroke="#4ADE80" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24" width="20"><path d="M20 6 9 17l-5-5"></path></svg><span style="font-size: 14px;">Mẫu Nhà phát triển AI</span></div>
+</div>
+</section>
+<div style="width: 100%; max-width: 1040px; display: flex; align-items: center; gap: 10px;">
+<button class="btn" data-prev="">Quay lại</button>
+<span class="lbl" id="step-label" style="margin-left: auto;">Bước 1 / 4</span>
+<button class="btn" id="setup-push" hidden disabled title="Chưa hỗ trợ">Đẩy lên điện thoại</button>
+<button class="btn pri" data-next="">Tiếp tục</button>
+</div></div>

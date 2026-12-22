@@ -44,6 +44,70 @@ func TestOriginalOutputSkipsTranslation(t *testing.T) {
 	}
 }
 
+func TestPhonePreviewRequiresAnInstalledPairAndSendsOnlyOnConfirmation(t *testing.T) {
+	var pasted []string
+	server := pairedTranslationServer(t, func(string) Delivery {
+		t.Fatal("formatted preview must be pasted only on send")
+		return Blocked
+	})
+	defer server.Close()
+	server.options.TranslationStatus = func() translation.OutputStatus {
+		english := translation.LanguageOption{Code: translation.English, Name: "English"}
+		vietnamese := translation.LanguageOption{Code: translation.Vietnamese, Name: "Vietnamese"}
+		return translation.OutputStatus{Online: true, Options: []translation.LanguageOption{english, vietnamese},
+			Routes: []translation.LanguageRoute{{LanguageOption: vietnamese, Targets: []translation.Language{translation.English}}}}
+	}
+	server.options.PasteFormatted = func(text string) Delivery {
+		pasted = append(pasted, text)
+		return Sent
+	}
+	server.preview = func(_ context.Context, source, target translation.Language, text string) (string, error) {
+		if source != translation.Vietnamese || target != translation.English || text != "Xin chào\n\tCảm ơn" {
+			t.Fatalf("unexpected preview request %q -> %q: %q", source, target, text)
+		}
+		return "Hello\n\tThank you", nil
+	}
+	server.translate = func(context.Context, translation.Language, string) (string, error) {
+		t.Fatal("approved text must bypass the PC's automatic translation")
+		return "", nil
+	}
+	const body = `{"text":"Xin chào\r\n\tCảm ơn","source":"vi","target":"en"}`
+	assertStatus(t, request(server, "POST", "/api/text/preview", "", body), http.StatusUnauthorized)
+	assertStatus(t, request(server, "POST", "/api/text/preview", phoneToken, `{"text":"hello","source":"en","target":"vi"}`), http.StatusBadRequest)
+	res := request(server, "POST", "/api/text/preview", phoneToken, body)
+	assertStatus(t, res, http.StatusOK)
+	got := decodeJSON[map[string]string](t, res)["text"]
+	if got != "Hello\n\tThank you" || len(pasted) != 0 {
+		t.Fatalf("preview = %q, paste = %q", got, pasted)
+	}
+	for range 2 {
+		const approved = `{"sequence":1,"text":"Hello\n\tThank you","preserveWhitespace":true,"explicitText":true}`
+		reply := request(server, "POST", "/api/send", phoneToken, approved)
+		assertStatus(t, reply, http.StatusOK)
+		if result := decodeJSON[sendInfo](t, reply); result != (sendInfo{Sent, 2}) {
+			t.Fatalf("send receipt = %+v", result)
+		}
+	}
+	if !slices.Equal(pasted, []string{got}) {
+		t.Fatalf("pasted once want %q, got %q", got, pasted)
+	}
+}
+
+func TestFormattedTextDoesNotLoseFormattingInTranslation(t *testing.T) {
+	server := pairedTranslationServer(t, func(string) Delivery { t.Fatal("must not insert before disabling translation"); return Blocked })
+	defer server.Close()
+	server.options.PasteFormatted = func(string) Delivery { t.Fatal("must not paste before disabling translation"); return Blocked }
+	server.translate = func(context.Context, translation.Language, string) (string, error) {
+		t.Fatal("must not translate formatted text")
+		return "", nil
+	}
+	response := request(server, "POST", "/api/send", phoneToken, `{"sequence":1,"text":"Một\n\tHai","preserveWhitespace":true}`)
+	assertStatus(t, response, http.StatusOK)
+	if got := decodeJSON[sendInfo](t, response); got != (sendInfo{FormattedTranslationUnavailable, 1}) {
+		t.Fatalf("receipt %+v", got)
+	}
+}
+
 func TestRetryAfterTranslationFailureInsertsOnce(t *testing.T) {
 	var inserted []string
 	server := pairedTranslationServer(t, func(text string) Delivery {

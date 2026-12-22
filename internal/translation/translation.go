@@ -43,43 +43,54 @@ func Translate(ctx context.Context, language Language, text string) (string, err
 
 func translate(ctx context.Context, address string, language Language, text string) (string, error) {
 	bodyText := strings.TrimSpace(text)
-	if bodyText == "" || !providerCode(language) {
+	if bodyText == "" {
 		return "", errors.New("invalid translation request")
 	}
-	payload, err := json.Marshal(struct {
-		Text   string   `json:"q"`
-		Source string   `json:"source"`
-		Target Language `json:"target"`
-		Format string   `json:"format"`
-	}{bodyText, "auto", language, "text"})
+	result, err := requestTranslation[string](ctx, address, "auto", language, bodyText)
 	if err != nil {
 		return "", err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(payload))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	res, err := localClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("LibreTranslate returned HTTP %d", res.StatusCode)
-	}
-	var result struct {
-		Text string `json:"translatedText"`
-	}
-	decoder := json.NewDecoder(io.LimitReader(res.Body, 64<<10))
-	if err := decoder.Decode(&result); err != nil {
-		return "", err
-	}
-	translated := strings.TrimSpace(result.Text)
+	translated := strings.TrimSpace(result)
 	if translated == "" {
 		return "", errors.New("LibreTranslate returned empty text")
 	}
 	start := strings.Index(text, bodyText)
 	return text[:start] + translated + text[start+len(bodyText):], nil
+}
+
+func requestTranslation[T string | []string](ctx context.Context, address string, source, target Language, text T) (T, error) {
+	var result struct {
+		Text T `json:"translatedText"`
+	}
+	if (source != "auto" && !providerCode(source)) || !providerCode(target) || source == target {
+		return result.Text, errors.New("invalid translation languages")
+	}
+	payload, err := json.Marshal(struct {
+		Text   T        `json:"q"`
+		Source Language `json:"source"`
+		Target Language `json:"target"`
+		Format string   `json:"format"`
+	}{text, source, target, "text"})
+	if err != nil {
+		return result.Text, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(payload))
+	if err != nil {
+		return result.Text, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	res, err := localClient.Do(req)
+	if err != nil {
+		return result.Text, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return result.Text, fmt.Errorf("LibreTranslate returned HTTP %d", res.StatusCode)
+	}
+	decoder := json.NewDecoder(io.LimitReader(res.Body, 64<<10))
+	if err := decoder.Decode(&result); err != nil {
+		return result.Text, err
+	}
+	return result.Text, nil
 }

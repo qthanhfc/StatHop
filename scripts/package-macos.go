@@ -64,7 +64,7 @@ func archiveSource(archive *zip.Writer, source string) error {
 		case entry.IsDir():
 			header.Name += "/"
 			header.SetMode(fs.ModeDir | 0o755)
-		case header.Name == "SyncVoice.app/Contents/MacOS/syncvoice":
+		case header.Name == "StatHop.app/Contents/MacOS/syncvoice":
 			// Finder needs the executable bit, including for ZIPs created on Windows.
 			header.SetMode(0o755)
 			header.Method = zip.Deflate

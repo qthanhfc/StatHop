@@ -4,24 +4,35 @@ import (
 	"encoding/hex"
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 )
 
 type MediaAction string
 
 const (
-	MediaPrevious   MediaAction = "previous"
-	MediaPlayPause  MediaAction = "play_pause"
-	MediaNext       MediaAction = "next"
-	MediaVolumeUp   MediaAction = "volume_up"
-	MediaVolumeDown MediaAction = "volume_down"
-	MediaMute       MediaAction = "mute"
-	MediaUnmute     MediaAction = "unmute"
-	MediaLaunchApp  MediaAction = "launch_app"
+	MediaPrevious       MediaAction = "previous"
+	MediaPlayPause      MediaAction = "play_pause"
+	MediaNext           MediaAction = "next"
+	MediaVolumeUp       MediaAction = "volume_up"
+	MediaVolumeDown     MediaAction = "volume_down"
+	MediaMute           MediaAction = "mute"
+	MediaUnmute         MediaAction = "unmute"
+	MediaLaunchApp      MediaAction = "launch_app"
+	MediaSeek           MediaAction = "seek"
+	MediaSystemLock     MediaAction = "system_lock"
+	MediaSystemDesktop  MediaAction = "system_desktop"
+	MediaSystemSleep    MediaAction = "system_sleep"
+	MediaSystemShutdown MediaAction = "system_shutdown"
+	MediaSystemCapture  MediaAction = "system_capture"
+	MediaSystemMute     MediaAction = "system_mute"
 )
 
 type MediaApp struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Color   string `json:"color,omitempty"`
+	Confirm bool   `json:"confirm,omitempty"`
 }
 
 type MediaLaunchResult string
@@ -33,7 +44,14 @@ const (
 )
 
 type MediaOptions struct {
-	Playback func(MediaAction) bool
+	Playback        func(MediaAction) bool
+	NowPlayingTitle func() string
+	NowPlaying      func() MediaTrack
+	Seek            func(int64) bool
+	Cover           func() ([]byte, string)
+	SystemAvailable func(MediaAction) bool
+	System          func(MediaAction) bool
+	Capture         func() []byte
 	// Audio reads the default output for an empty action. Volume and mute actions return the resulting state.
 	Audio  func(MediaAction) (MediaAudioState, bool)
 	Apps   func() []MediaApp
@@ -41,19 +59,34 @@ type MediaOptions struct {
 	Launch func(id string) MediaLaunchResult
 }
 
+type MediaTrack struct {
+	Title             string `json:"title,omitempty"`
+	Artist            string `json:"artist,omitempty"`
+	Playback          string `json:"playbackState,omitempty"`
+	Position          int64  `json:"position,omitempty"`
+	HasPosition       bool   `json:"-"`
+	Duration          int64  `json:"duration,omitempty"`
+	CanSeek           bool   `json:"canSeek,omitempty"`
+	PlaybackAvailable bool   `json:"playbackAvailable"`
+}
+
 type MediaAudioState struct {
 	Volume int  `json:"volume"`
 	Muted  bool `json:"muted"`
 }
 
-func (o MediaOptions) available() bool { return o.Playback != nil || o.Audio != nil || o.canLaunch() }
+func (o MediaOptions) available() bool {
+	return o.Playback != nil || o.NowPlayingTitle != nil || o.NowPlaying != nil || o.Audio != nil || o.canLaunch()
+}
 
 func (o MediaOptions) canLaunch() bool { return o.Apps != nil && o.Launch != nil }
 
 type mediaCommand struct {
-	Sequence uint64      `json:"sequence"`
-	Action   MediaAction `json:"action"`
-	AppID    string      `json:"appId,omitempty"`
+	Sequence  uint64      `json:"sequence"`
+	Action    MediaAction `json:"action"`
+	AppID     string      `json:"appId,omitempty"`
+	Confirmed bool        `json:"confirmed,omitempty"`
+	Position  int64       `json:"position,omitempty"`
 }
 
 type mediaResponse struct {
@@ -63,9 +96,11 @@ type mediaResponse struct {
 }
 
 type mediaState struct {
-	last     mediaCommand
-	receipt  mediaResponse
-	inFlight *mediaCommand
+	last            mediaCommand
+	receipt         mediaResponse
+	inFlight        *mediaCommand
+	capture         []byte
+	captureSequence uint64
 }
 
 // lockMedia returns a paired phone with s.mu held when the feature is available.
@@ -82,6 +117,11 @@ func (s *Server) lockMedia(w http.ResponseWriter, r *http.Request) *phoneSession
 		writeJSON(w, http.StatusForbidden, errorInfo{"permission_denied"})
 		return nil
 	}
+	if !s.remoteRequestInLAN(r) {
+		s.mu.Unlock()
+		writeJSON(w, http.StatusForbidden, errorInfo{"lan_required"})
+		return nil
+	}
 	if !s.options.Media.available() {
 		s.mu.Unlock()
 		writeJSON(w, http.StatusNotFound, errorInfo{"media_unavailable"})
@@ -96,15 +136,61 @@ func (s *Server) mediaInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	allowMedia, allowApps := phone.access.Has(UseMedia), phone.access.Has(OpenApps)
+	allowInput := phone.access.Has(UseInput)
+	paused := phone.controlPaused
 	next := phone.media.last.Sequence + 1
 	s.mu.Unlock()
 	options := s.options.Media
 	info := struct {
-		Playback bool `json:"playback"`
+		Playback      bool                 `json:"playback"`
+		Title         string               `json:"title,omitempty"`
+		Artist        string               `json:"artist,omitempty"`
+		PlaybackState string               `json:"playbackState,omitempty"`
+		Position      *int64               `json:"position,omitempty"`
+		Duration      int64                `json:"duration,omitempty"`
+		CanSeek       bool                 `json:"canSeek,omitempty"`
+		System        map[MediaAction]bool `json:"system,omitempty"`
+		MuteShortcut  *bool                `json:"muteShortcut,omitempty"`
+		Paused        bool                 `json:"paused,omitempty"`
 		*MediaAudioState
 		Next uint64      `json:"next"`
 		Apps *[]MediaApp `json:"apps,omitempty"`
-	}{Playback: allowMedia && options.Playback != nil, Next: next}
+	}{Playback: allowMedia && options.Playback != nil, Paused: paused, Next: next}
+	if allowMedia && options.SystemAvailable != nil {
+		value := options.SystemAvailable(MediaSystemMute)
+		info.MuteShortcut = &value
+	}
+	if allowInput && options.SystemAvailable != nil && options.System != nil {
+		info.System = make(map[MediaAction]bool)
+		for _, action := range []MediaAction{MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCapture} {
+			info.System[action] = options.SystemAvailable(action)
+		}
+	}
+	if allowMedia && options.NowPlaying != nil {
+		track := options.NowPlaying()
+		s.mu.Lock()
+		if !s.closed && !phone.disconnected && phone.access.Has(UseMedia) {
+			info.Title, info.Artist, info.PlaybackState = track.Title, track.Artist, track.Playback
+			if track.HasPosition || track.Position > 0 {
+				value := track.Position
+				info.Position = &value
+			}
+			info.Duration, info.CanSeek = track.Duration, track.CanSeek && options.Seek != nil
+			info.Playback = info.Playback && track.PlaybackAvailable
+		}
+		s.mu.Unlock()
+	}
+	if allowMedia && options.NowPlayingTitle != nil {
+		title := strings.Join(strings.Fields(options.NowPlayingTitle()), " ")
+		if chars := []rune(title); len(chars) > 512 {
+			title = string(chars[:511]) + "\u2026"
+		}
+		s.mu.Lock()
+		if !s.closed && !phone.disconnected && phone.access.Has(UseMedia) {
+			info.Title = title
+		}
+		s.mu.Unlock()
+	}
 	if allowMedia && options.Audio != nil {
 		if audio, ok := options.Audio(""); ok {
 			info.MediaAudioState = &audio
@@ -133,10 +219,7 @@ func (s *Server) mediaAction(w http.ResponseWriter, r *http.Request) {
 	if phone == nil {
 		return
 	}
-	required := Access(UseMedia)
-	if command.Action == MediaLaunchApp {
-		required = OpenApps
-	}
+	required := mediaActionAccess(command.Action)
 	if !phone.access.Has(required) {
 		s.mu.Unlock()
 		writeJSON(w, http.StatusForbidden, errorInfo{"permission_denied"})
@@ -148,6 +231,36 @@ func (s *Server) mediaAction(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		writeJSON(w, http.StatusOK, receipt)
 		return
+	}
+	if phone.controlPaused {
+		next := state.last.Sequence + 1
+		s.mu.Unlock()
+		writeJSON(w, http.StatusForbidden, mediaResponse{Result: "control_paused", Next: next})
+		return
+	}
+	if command.Action == MediaSystemSleep || command.Action == MediaSystemShutdown || command.Action == MediaSystemCapture {
+		if !command.Confirmed {
+			next := state.last.Sequence + 1
+			s.mu.Unlock()
+			writeJSON(w, http.StatusForbidden, mediaResponse{Result: "confirmation_required", Next: next})
+			return
+		}
+	}
+	if isSystemAction(command.Action) && (s.options.Media.SystemAvailable == nil || !s.options.Media.SystemAvailable(command.Action)) {
+		next := state.last.Sequence + 1
+		s.mu.Unlock()
+		writeJSON(w, http.StatusForbidden, mediaResponse{Result: "unavailable", Next: next})
+		return
+	}
+	if command.Action == MediaLaunchApp && !command.Confirmed && s.options.Media.Apps != nil {
+		for _, app := range s.options.Media.Apps() {
+			if app.ID == command.AppID && app.Confirm {
+				next := state.last.Sequence + 1
+				s.mu.Unlock()
+				writeJSON(w, http.StatusForbidden, mediaResponse{Result: "confirmation_required", Next: next})
+				return
+			}
+		}
 	}
 	if command.Sequence == state.last.Sequence || state.inFlight != nil && command.Sequence == state.inFlight.Sequence && command != *state.inFlight {
 		next := state.last.Sequence + 1
@@ -169,12 +282,51 @@ func (s *Server) mediaAction(w http.ResponseWriter, r *http.Request) {
 	state.inFlight = &command
 	s.mu.Unlock()
 
-	response := s.options.Media.apply(command)
+	var captured []byte
+	response := mediaResponse{}
+	if command.Action == MediaSystemCapture && s.options.Media.Capture != nil {
+		captured = s.options.Media.Capture()
+		if len(captured) > 0 && len(captured) <= 32*1024*1024 {
+			response.Result = "captured"
+		} else {
+			captured = nil
+			response.Result = "unavailable"
+		}
+	} else {
+		response = s.options.Media.apply(command)
+	}
 	response.Next = command.Sequence + 1
 	s.mu.Lock()
 	state.last, state.receipt, state.inFlight = command, response, nil
+	if command.Action == MediaSystemCapture {
+		state.capture, state.captureSequence = captured, command.Sequence
+	}
+	switch response.Result {
+	case "requested", "captured", "volume_changed", "mute_changed", string(MediaLaunchRequested):
+		if !phone.controlPaused && !phone.disconnected && phone.access.Has(required) {
+			phone.controlUntil = time.Now().Add(1500 * time.Millisecond)
+		}
+	}
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, response)
+}
+
+func mediaActionAccess(action MediaAction) Access {
+	if isSystemAction(action) {
+		return UseInput
+	}
+	if action == MediaLaunchApp {
+		return OpenApps
+	}
+	return UseMedia
+}
+
+func isSystemAction(action MediaAction) bool {
+	switch action {
+	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCapture:
+		return true
+	}
+	return false
 }
 
 func validMediaID(id string) bool {
@@ -189,12 +341,38 @@ func validMediaID(id string) bool {
 func validMediaCommand(command mediaCommand) bool {
 	switch command.Action {
 	case MediaPrevious, MediaPlayPause, MediaNext, MediaVolumeUp, MediaVolumeDown, MediaMute, MediaUnmute:
-		return command.AppID == ""
+		return command.AppID == "" && command.Position == 0
 	case MediaLaunchApp:
-		return validMediaID(command.AppID)
+		return validMediaID(command.AppID) && command.Position == 0
+	case MediaSeek:
+		return command.AppID == "" && command.Position >= 0 && command.Position <= 7*24*3600
+	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCapture:
+		return command.AppID == "" && command.Position == 0
 	default:
 		return false
 	}
+}
+
+func (s *Server) mediaCapture(w http.ResponseWriter, r *http.Request) {
+	phone := s.lockMedia(w, r)
+	if phone == nil {
+		return
+	}
+	sequence, err := strconv.ParseUint(r.PathValue("sequence"), 10, 64)
+	if err != nil || !phone.access.Has(UseInput) || phone.controlPaused || sequence == 0 || sequence != phone.media.captureSequence || s.options.Media.SystemAvailable == nil || !s.options.Media.SystemAvailable(MediaSystemCapture) {
+		s.mu.Unlock()
+		http.NotFound(w, r)
+		return
+	}
+	data := phone.media.capture
+	s.mu.Unlock()
+	if len(data) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Disposition", `attachment; filename="StatHop-screenshot.png"`)
+	w.Write(data)
 }
 
 func (o MediaOptions) apply(command mediaCommand) mediaResponse {
@@ -216,6 +394,14 @@ func (o MediaOptions) apply(command mediaCommand) mediaResponse {
 	case MediaLaunchApp:
 		if o.canLaunch() {
 			return mediaResponse{Result: string(o.Launch(command.AppID))}
+		}
+	case MediaSeek:
+		if o.Seek != nil && o.Seek(command.Position) {
+			return mediaResponse{Result: "requested"}
+		}
+	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown:
+		if o.System != nil && o.System(command.Action) {
+			return mediaResponse{Result: "requested"}
 		}
 	}
 	return mediaResponse{Result: "unavailable"}
@@ -241,6 +427,37 @@ func (s *Server) mediaAppIcon(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.NotFound(w, r)
+}
+
+func (s *Server) mediaCover(w http.ResponseWriter, r *http.Request) {
+	phone := s.lockMedia(w, r)
+	if phone == nil {
+		return
+	}
+	allowed := phone.access.Has(UseMedia)
+	s.mu.Unlock()
+	if !allowed {
+		writeJSON(w, http.StatusForbidden, errorInfo{"permission_denied"})
+		return
+	}
+	if s.options.Media.Cover == nil {
+		http.NotFound(w, r)
+		return
+	}
+	data, contentType := s.options.Media.Cover()
+	s.mu.Lock()
+	allowed = !s.closed && !phone.disconnected && phone.access.Has(UseMedia)
+	s.mu.Unlock()
+	if !allowed {
+		writeJSON(w, http.StatusForbidden, errorInfo{"permission_denied"})
+		return
+	}
+	if len(data) == 0 || len(data) > 2*1024*1024 || (contentType != "image/png" && contentType != "image/jpeg" && contentType != "image/gif" && contentType != "image/webp") {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Write(data)
 }
 
 func (s *Server) mediaActionStatus(w http.ResponseWriter, r *http.Request) {

@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="share_action">Gửi tới SyncVoice</string>
-    <string name="setup_hint">Quét mã QR trên máy tính. Trên trang đã ghép đôi, mở Gửi từ ứng dụng khác và sao chép liên kết Android vào đây.</string>
+    <string name="mic_copy_draft">Sao chép bản nháp</string>
+    <string name="mic_draft_copied">Đã sao chép. Dán vào StatHop để sửa hoặc gửi.</string>
+    <string name="share_action">Gửi tới StatHop</string>
+    <string name="setup_hint">Quét mã QR trên máy tính. Trên điện thoại, mở PC → Thiết lập gửi từ ứng dụng khác → Hiện thông tin kết nối. Dán liên kết Android vào ô bên dưới.</string>
     <string name="setup_link">Liên kết kết nối Android</string>
     <string name="save_connection">Lưu kết nối</string>
     <string name="connecting">Đang kiểm tra kết nối…</string>
     <string name="connected">Đã kết nối với %1$s</string>
-    <string name="invalid_link">Dán liên kết kết nối Android từ SyncVoice.</string>
-    <string name="setup_required">Kết nối ứng dụng này với SyncVoice trên máy tính.</string>
+    <string name="saved_connection">Kết nối đã lưu · %1$s</string>
+    <string name="invalid_link">Dán liên kết kết nối Android từ StatHop.</string>
+    <string name="setup_required">Kết nối ứng dụng này với StatHop trên máy tính.</string>
     <string name="setup">Thiết lập kết nối</string>
     <string name="restore_pending">Mở đoạn chữ đang chờ</string>
     <string name="target">Máy tính đích: %1$s</string>
@@ -17,7 +20,22 @@
     <string name="retry">Gửi lại</string>
     <string name="close">Đóng</string>
     <string name="unknown_send">Chưa xác nhận được lần gửi. Kiểm tra ô nhập rồi chạm Gửi lại.</string>
-    <string name="offline">Chưa liên lạc được với máy tính. Kiểm tra Wi-Fi và SyncVoice trên máy tính.</string>
+    <string name="offline">Chưa liên lạc được với máy tính. Kiểm tra Wi-Fi và StatHop trên máy tính.</string>
     <string name="local_save_failed">Chưa lưu được đoạn chữ trên điện thoại. Hãy thử lại.</string>
     <string name="message_key">message</string>
+    <string name="mic_title">Mic SyncVoice</string>
+    <string name="mic_pc">Mic cho Windows</string>
+    <string name="mic_link">Dán liên kết mic từ Windows</string>
+    <string name="mic_start">Bật mic cho PC</string>
+    <string name="mic_stop">Dừng mic</string>
+    <string name="mic_text">Văn bản</string>
+    <string name="mic_dictate">Nói tiếng Việt ngoại tuyến</string>
+    <string name="mic_review">Xem lại chữ trước khi gửi</string>
+    <string name="mic_permission">Hãy cấp quyền micro.</string>
+    <string name="mic_offline">Không dùng được nhận dạng tiếng Việt ngoại tuyến. Kiểm tra gói tiếng Việt trên điện thoại.</string>
+    <string name="mic_listening">Đang nghe…</string>
+    <string name="mic_no_words">Chưa nhận được chữ.</string>
+    <string name="mic_connecting">Đang kết nối mic…</string>
+    <string name="mic_live">Đang truyền mic trong mạng nội bộ.</string>
+    <string name="mic_failed">Không kết nối được. Kiểm tra mã mới, cùng Wi-Fi, Android 10 trở lên và VB-CABLE trên PC.</string>
 </resources>

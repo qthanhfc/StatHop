@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+ <key>CFBundleDisplayName</key><string>StatHop Mic</string>
+ <key>NSCameraUsageDescription</key><string>Quét mã Mic do bạn tạo trên máy tính để kết nối.</string>
+ <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+ <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+ <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+ <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+ <key>CFBundlePackageType</key><string>APPL</string>
+ <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+ <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+ <key>NSMicrophoneUsageDescription</key><string>Thu mic khi bạn chủ động bật truyền sang PC hoặc đọc thành văn bản.</string>
+ <key>NSSpeechRecognitionUsageDescription</key><string>Nhận dạng tiếng Việt trên thiết bị để tạo bản nháp.</string>
+ <key>NSLocalNetworkUsageDescription</key><string>Kết nối trực tiếp với máy Windows SyncVoice trong cùng mạng.</string>
+ <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>svmic</string></array></dict></array>
+ <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/>
+  <key>NSExceptionDomains</key><dict>
+   <key>10.0.0.0/8</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+   <key>172.16.0.0/12</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+   <key>192.168.0.0/16</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+  </dict>
+ </dict>
+ <key>UILaunchScreen</key><dict/>
+</dict>
+</plist>

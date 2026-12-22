@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Insets;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
@@ -45,16 +46,31 @@ public final class MainActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText(R.string.app_name);
-        title.setTextSize(28);
+        title.setTextSize(22);
+        title.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.stathop_mark, 0, 0, 0);
+        title.setCompoundDrawablePadding(space / 2);
+        title.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        title.setTextColor(getColor(R.color.ink));
+        title.setTypeface(null, Typeface.BOLD);
         content.addView(title);
 
         TextView hint = new TextView(this);
         hint.setText(R.string.setup_hint);
+        hint.setTextSize(15);
+        hint.setLineSpacing(0, 1.15f);
+        hint.setTextColor(getColor(R.color.muted));
         hint.setPadding(0, space, 0, space / 2);
         content.addView(hint);
 
         link = new EditText(this);
         link.setHint(R.string.setup_link);
+        link.setTextColor(getColor(R.color.ink));
+        link.setHintTextColor(getColor(R.color.muted));
+        link.setTextSize(16);
+        link.setBackgroundResource(R.drawable.sv_preview);
+        link.setPadding(space * 3 / 4, space / 2, space * 3 / 4, space / 2);
+        link.setMinHeight(space * 5 / 2);
         link.setSingleLine(true);
         link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -65,17 +81,35 @@ public final class MainActivity extends Activity {
 
         save = new Button(this);
         save.setText(R.string.save_connection);
+        save.setAllCaps(false);
+        save.setTextColor(getColor(R.color.canvas));
+        save.setTextSize(16);
+        save.setMinHeight(space * 5 / 2);
+        save.setTypeface(null, Typeface.BOLD);
+        save.setBackgroundResource(R.drawable.sv_primary);
         save.setOnClickListener(view -> saveConnection());
-        content.addView(save);
+        LinearLayout.LayoutParams buttonLayout = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        buttonLayout.topMargin = space * 3 / 4;
+        content.addView(save, buttonLayout);
 
         status = new TextView(this);
+        status.setPadding(0, space / 2, 0, space / 2);
+        status.setTextColor(getColor(R.color.muted));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         String name = settings.getString(Receiver.NAME, "");
-        if (!name.isEmpty()) status.setText(getString(R.string.connected, name));
+        if (!name.isEmpty()) status.setText(getString(R.string.saved_connection, name));
         content.addView(status);
+        Button microphone = new Button(this);
+        microphone.setText(R.string.mic_title);
+        microphone.setOnClickListener(view -> startActivity(new Intent(this, MicActivity.class)));
+        content.addView(microphone);
 
         pending = new Button(this);
         pending.setText(R.string.restore_pending);
+        pending.setAllCaps(false);
+        pending.setTextColor(getColor(R.color.ink));
+        pending.setBackgroundResource(R.drawable.sv_preview);
         pending.setOnClickListener(view -> startActivity(new Intent(this, ShareActivity.class)));
         content.addView(pending);
         content.setFocusableInTouchMode(true);
@@ -93,10 +127,12 @@ public final class MainActivity extends Activity {
         String value = link.getText().toString().trim();
         Receiver receiver = Receiver.fromLink(value);
         if (receiver == null) {
+            status.setTextColor(getColor(R.color.warning));
             status.setText(R.string.invalid_link);
             return;
         }
         save.setEnabled(false);
+        status.setTextColor(getColor(R.color.muted));
         status.setText(R.string.connecting);
         Receiver.NETWORK.execute(() -> {
             String name = "";
@@ -120,6 +156,7 @@ public final class MainActivity extends Activity {
             boolean connected = !name.isEmpty();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
+                status.setTextColor(getColor(connected ? R.color.success : R.color.warning));
                 status.setText(feedback);
                 save.setEnabled(true);
                 if (connected) link.setText("");
