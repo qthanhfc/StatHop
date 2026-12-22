@@ -343,12 +343,22 @@ func (s *studioView) action(r studioAction) {
 			s.page = r.Page
 			s.feedback = ""
 			s.remoteFeedback = ""
+			if r.Page == "setup" {
+				// First setup is for the owner's phone.
+				d.setPairFilesOnly(false)
+			}
 			if r.Page != "setup" {
 				_ = os.WriteFile(s.pageFile, []byte(r.Page), 0600)
 			}
 		}
 	case "pair":
 		d.reloadNetworks()
+	case "pair-access":
+		if r.Value == "full" || r.Value == "files" {
+			d.setPairFilesOnly(r.Value == "files")
+		}
+	case "revoke-all":
+		d.revokeAllPhones()
 	case "remote":
 		d.chooseMediaApps()
 	case "remote-pause", "remote-resume", "remote-border", "remote-idle", "trackpad-setting", "media-setting", "system-setting",
@@ -399,6 +409,7 @@ type studioState struct {
 	Expired                  bool
 	Page, Name, Version      string
 	English, Startup         bool
+	PairFilesOnly            bool
 	Apps                     []string
 	Snapshot                 *overview.PhoneDashboard
 	Remote                   studioRemoteControl
@@ -420,6 +431,7 @@ func (s *studioView) refresh() {
 	}
 	state := studioState{Generation: s.generation, Phones: []studioDevice{}, Notice: d.statusText.In(d.english), Expired: d.dashboard.qrExpired}
 	state.Page, state.Name, state.Version = s.page, d.name, d.updateView.state.CurrentVersion
+	state.PairFilesOnly = d.pairFilesOnly
 	state.English, state.Startup = d.english, d.startupAction != nil && d.startupAction.Checked()
 	if d.mediaApps != nil {
 		d.mediaApps.mu.RLock()
@@ -463,6 +475,8 @@ func (s *studioView) refresh() {
 			}
 			if info.Access == receiver.FullAccess {
 				phone.Profile = d.text("Đầy đủ", "Full access")
+			} else if info.Access == receiver.FilesOnly {
+				phone.Profile = d.text("Chỉ gửi nhận tệp", "Files only")
 			} else if info.Access == 0 {
 				phone.Profile = d.text("Tạm khóa", "Paused")
 			}

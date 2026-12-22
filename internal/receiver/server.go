@@ -458,6 +458,25 @@ func (s *Server) Disconnect(id uint64) {
 	}
 }
 
+// RevokeAll ends every session, forgets every remembered phone and cancels the
+// current QR code. When the list cannot be saved, phones still lose access
+// until the receiver restarts.
+func (s *Server) RevokeAll() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.code = ""
+	var err error
+	if store := s.options.Remembered; store != nil {
+		err = store.ForgetAll()
+	}
+	clear(s.pausedPhones)
+	clear(s.proofs)
+	for token, phone := range s.sessions {
+		s.revokeLocked(token, phone)
+	}
+	return err
+}
+
 func (s *Server) Close() {
 	s.mu.Lock()
 	s.closed = true
@@ -559,7 +578,7 @@ func (s *Server) claimPairing(code, token, userAgent, rememberKey string) (sessi
 	}
 	s.code = ""
 	var remembered RememberedPhone
-	if store := s.options.Remembered; store != nil && rememberKey != "" {
+	if store := s.options.Remembered; store != nil && rememberKey != "" && (s.pairAccess != FilesOnly || store.has(rememberKey)) {
 		if phone, err := store.remember(rememberKey, userAgent, s.options.RememberedInterface, s.pairAccess, s.pairLifetime); err == nil {
 			remembered = phone
 			delete(s.pausedPhones, rememberKey)

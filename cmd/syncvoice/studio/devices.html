@@ -119,6 +119,9 @@ __PAGES__
 <div class="pairing" style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
 <section aria-label="Ghép đôi thiết bị mới" class="sv-card" style="padding: 20px; display: flex; flex-direction: column; gap: 14px; align-items: center">
 <div style="align-self: stretch; display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Ghép đôi bằng mã QR</h2><span class="sv-chip mono" id="clock">—</span></div>
+<div class="pair-access"><span class="lbl" id="pair-access-label">Quyền cho mã này</span>
+<div class="seg" role="group" aria-labelledby="pair-access-label"><button data-pair-access="full" aria-pressed="true">Đầy đủ</button><button data-pair-access="files" aria-pressed="false">Chỉ gửi nhận tệp</button></div>
+<p class="lbl" id="pair-access-hint"></p></div>
 <div class="qr" style="width: 200px; height: 200px; padding: 14px; box-sizing: border-box; background: #F4F6F8; border-radius: 14px">
 <img alt="Mã QR ghép đôi" height="172" hidden="" id="qr" width="172"/><span id="qr-hint">Tạo mã mới</span>
 </div>

@@ -70,6 +70,7 @@ type desktop struct {
 	networkLabel        *walk.Label
 	useLocalCertificate bool
 	nextLifetime        time.Duration
+	pairFilesOnly       bool
 	newCodeButton       *walk.PushButton
 	networkChoice       *walk.ComboBox
 	outputChoice        *walk.ComboBox
@@ -355,6 +356,27 @@ func (d *desktop) disconnect(server *receiver.Server, deviceID uint64) {
 	d.updateTray()
 }
 
+func (d *desktop) revokeAllPhones() {
+	if !d.confirmRevokeAll() {
+		return
+	}
+	var err error
+	if d.server != nil {
+		err = d.server.RevokeAll()
+	} else if d.remembered != nil {
+		err = d.remembered.ForgetAll()
+	}
+	d.phoneMic.stop()
+	d.clearQR()
+	if err != nil {
+		d.setStatus("Đã ngắt các điện thoại nhưng chưa xóa được danh sách ghi nhớ. Hãy thử lại trước khi thoát StatHop.",
+			"Phones were disconnected, but the remembered list could not be cleared. Try again before you quit StatHop.")
+	} else {
+		d.setStatus("Đã thu hồi mọi thiết bị. Tạo mã QR mới để ghép lại.", "All devices were revoked. Create a new QR code to pair again.")
+	}
+	d.updateTray()
+}
+
 func (d *desktop) openPairing() {
 	defer d.renderDashboard()
 	if d.qr == nil && (d.server == nil || !d.server.HasDevices()) {
@@ -433,6 +455,24 @@ func (d *desktop) setNetworks(networks []localnet.Candidate, selected netip.Addr
 	d.refreshing = false
 }
 
+func (d *desktop) pairingAccess() receiver.Access {
+	if d.pairFilesOnly {
+		return receiver.FilesOnly
+	}
+	return receiver.DefaultAccess
+}
+
+// setPairFilesOnly applies to the next code, so a visible code is replaced.
+func (d *desktop) setPairFilesOnly(filesOnly bool) {
+	if d.pairFilesOnly == filesOnly {
+		return
+	}
+	d.pairFilesOnly = filesOnly
+	if d.qr != nil {
+		d.showQR()
+	}
+}
+
 func (d *desktop) showQR() {
 	index := d.networkChoice.CurrentIndex()
 	if index < 0 || index >= len(d.networks) {
@@ -457,7 +497,7 @@ func (d *desktop) showQR() {
 		return
 	}
 
-	address, expires := d.server.NewPairingFor(receiver.DefaultAccess, d.nextLifetime)
+	address, expires := d.server.NewPairingFor(d.pairingAccess(), d.nextLifetime)
 	if address == "" {
 		d.qrError()
 		return

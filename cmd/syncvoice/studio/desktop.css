@@ -281,3 +281,8 @@ body:has(#received-notice:not([hidden])) #desktop-toast { bottom:172px }
 .alert-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #alert-filters [aria-pressed=true]{border-color:#557188;background:#1a2330}
 @media(max-width:1050px){.alert-columns{grid-template-columns:minmax(0,1fr)}}
+
+.pair-access { align-self:stretch; display:grid; gap:8px; }
+.pair-access .seg { display:grid; grid-template-columns:1fr 1fr; }
+.pair-access p { margin:0; min-height:34px; }
+.btn.danger { color:#fca5a5; border-color:#4a2626; }

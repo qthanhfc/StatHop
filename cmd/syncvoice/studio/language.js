@@ -1,6 +1,14 @@
 "use strict";
 
 const studioEnglishLabels = {
+  "Quyền cho mã này": "Access for this code",
+  "Chỉ gửi nhận tệp": "Files only",
+  "Đầy đủ": "Full access",
+  "Cho điện thoại của người khác. Không gõ chữ, điều khiển hay xem Tổng quan, và không được ghi nhớ.": "For someone else's phone. No typing, control or Overview, and it is not remembered.",
+  "Cho điện thoại của bạn: gõ chữ, điều khiển, xem Tổng quan và gửi nhận tệp.": "For your phone: typing, control, Overview and file transfers.",
+  "Thu hồi mọi thiết bị": "Revoke all devices",
+  "Ngắt và quên tất cả điện thoại. Muốn dùng lại phải quét mã QR mới.": "Disconnect and forget every phone. Each one must scan a new QR code.",
+  "Thu hồi…": "Revoke…",
   "Máy tính sẽ tắt sau": "This PC will shut down in",
   "Hủy tắt máy": "Cancel shutdown",
   "Điện thoại đã ghép đôi và mã QR để ghép thêm.": "Paired phones and the QR code for pairing more.",
@@ -513,7 +521,6 @@ const studioEnglishLabels = {
   "Che email tài khoản": "Hide email",
   "Khoá ứng dụng khi rời máy": "Lock app when away",
   "Yêu cầu mật khẩu hệ điều hành sau 15 phút": "Require the system password after 15 minutes",
-  "Thu hồi mọi thiết bị": "Revoke all devices",
   "Điện thoại phải ghép đôi lại từ đầu": "All phones will need to pair again",
   "Thu hồi": "Revoke",
   "Giao diện điện thoại": "Phone appearance",

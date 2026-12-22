@@ -173,19 +173,32 @@ func (d *desktop) manageRememberedPhones(owner walk.Form) {
 }
 
 func (d *desktop) confirmForgetPhone(owner walk.Form, phoneName string) bool {
+	return d.confirmRemoval(owner, d.text("Quên thiết bị?", "Forget this phone?"), phoneName,
+		d.text("Điện thoại sẽ cần quét mã QR mới để kết nối lại.", "This phone will need to scan a new QR code to reconnect."),
+		d.text("Quên thiết bị", "Forget device"))
+}
+
+func (d *desktop) confirmRevokeAll() bool {
+	return d.confirmRemoval(d.window, d.text("Thu hồi mọi thiết bị?", "Revoke all devices?"),
+		d.text("Mọi điện thoại đang kết nối và đã ghi nhớ", "Every connected and remembered phone"),
+		d.text("Các điện thoại bị ngắt ngay và phải quét mã QR mới. Tên và bố cục riêng của từng điện thoại cũng bị xóa.",
+			"Phones disconnect now and must scan a new QR code. Their names and individual layouts are also removed."),
+		d.text("Thu hồi tất cả", "Revoke all"))
+}
+
+func (d *desktop) confirmRemoval(owner walk.Form, title, subject, notice, accept string) bool {
 	var dialog *walk.Dialog
 	var cancel *walk.PushButton
 	settings := settingsDialog{
-		window: &dialog, title: d.text("Quên thiết bị?", "Forget this phone?"),
-		subtitle: phoneName, width: 460, height: 300, save: &cancel, cancel: &cancel,
+		window: &dialog, title: title,
+		subtitle: subject, width: 460, height: 300, save: &cancel, cancel: &cancel,
 		body: []declarative.Widget{
-			settingsNotice(d.text("Điện thoại sẽ cần quét mã QR mới để kết nối lại.",
-				"This phone will need to scan a new QR code to reconnect.")),
+			settingsNotice(notice),
 		},
 		footer: []declarative.Widget{
 			declarative.HSpacer{},
 			settingsButton(&cancel, d.text("Hủy", "Cancel"), func() { dialog.Cancel() }),
-			settingsButton(nil, d.text("Quên thiết bị", "Forget device"), func() { dialog.Accept() }),
+			settingsButton(nil, accept, func() { dialog.Accept() }),
 		},
 	}
 	if err := settings.create(owner); err != nil {

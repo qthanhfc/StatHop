@@ -92,6 +92,12 @@ webview.addEventListener("message", ({data}) => {
   byID("notice").hidden = !data.Notice;
   byID("port").value = data.Port || "—";
   expires = data.Expires;
+  for (const button of document.querySelectorAll("[data-pair-access]")) {
+    button.setAttribute("aria-pressed", String((button.dataset.pairAccess === "files") === !!data.PairFilesOnly));
+  }
+  byID("pair-access-hint").textContent = studioText(data.PairFilesOnly
+    ? "Cho điện thoại của người khác. Không gõ chữ, điều khiển hay xem Tổng quan, và không được ghi nhớ."
+    : "Cho điện thoại của bạn: gõ chữ, điều khiển, xem Tổng quan và gửi nhận tệp.");
   for (const image of [byID("qr"), byID("setup-qr")]) {
     const value = data.QR && "data:image/png;base64," + data.QR;
     if (value && image.getAttribute("src") !== value) image.src = value;
@@ -111,6 +117,8 @@ byID("picked").addEventListener("change", () => { selectedDevice(); resetTargets
 document.addEventListener("click", event => {
   const card = event.target.closest(".device");
   if (card) { byID("picked").value = card.dataset.id; selectedDevice(); resetTargets(); }
+  const access = event.target.closest("button[data-pair-access]");
+  if (access) return action("pair-access", 0, "", {Value:access.dataset.pairAccess});
   const button = event.target.closest("button[data-act]");
   if (!button || button.disabled) return;
   if (button.id === "source-media-access") return action("access", Number(byID("picked").value));

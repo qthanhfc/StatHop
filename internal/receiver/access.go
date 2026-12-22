@@ -17,9 +17,12 @@ const (
 	UseMedia
 	OpenApps
 	ViewDashboard
-	legacyFullAccess    = ReceiveFiles | SendFiles | UseInput | UsePointer | UseMedia | OpenApps
-	FullAccess          = legacyFullAccess | ViewDashboard
-	DefaultAccess       = FullAccess
+	legacyFullAccess = ReceiveFiles | SendFiles | UseInput | UsePointer | UseMedia | OpenApps
+	FullAccess       = legacyFullAccess | ViewDashboard
+	DefaultAccess    = FullAccess
+	// FilesOnly suits a phone that belongs to someone else. A phone paired
+	// this way is not remembered after its session ends.
+	FilesOnly           = ReceiveFiles | SendFiles
 	RemoteControlAccess = UsePointer | UseMedia | OpenApps
 )
 
