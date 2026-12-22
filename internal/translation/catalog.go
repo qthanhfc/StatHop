@@ -32,6 +32,12 @@ type OutputStatus struct {
 	Selected Language
 	Options  []LanguageOption
 	Online   bool
+	Routes   []LanguageRoute
+}
+
+type LanguageRoute struct {
+	LanguageOption
+	Targets []Language `json:"targets"`
 }
 
 type Settings struct {
@@ -39,6 +45,7 @@ type Settings struct {
 	current LanguageOption
 	options []LanguageOption
 	online  bool
+	routes  []LanguageRoute
 }
 
 func (s *Settings) Selected() Language {
@@ -73,7 +80,7 @@ func (s *Settings) Select(language Language) bool {
 func (s *Settings) Status() OutputStatus {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	status := OutputStatus{Selected: s.selectedCode(), Options: slices.Clone(s.options), Online: s.online}
+	status := OutputStatus{Selected: s.selectedCode(), Options: slices.Clone(s.options), Online: s.online, Routes: s.routes}
 	if s.current.Code != "" && !slices.ContainsFunc(s.options, func(option LanguageOption) bool {
 		return option.Code == s.current.Code
 	}) {
@@ -103,12 +110,15 @@ func (s *Settings) Watch(ctx context.Context, changed func()) {
 }
 
 func (s *Settings) refresh(ctx context.Context, endpoint string) bool {
-	options, err := readOptions(ctx, endpoint)
+	options, routes, err := readOptions(ctx, endpoint)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	online := err == nil
 	changed := s.online != online
 	s.online = online
+	if online {
+		s.routes = routes
+	}
 	if online && !slices.Equal(s.options, options) {
 		s.options = options
 		changed = true
@@ -116,20 +126,20 @@ func (s *Settings) refresh(ctx context.Context, endpoint string) bool {
 	return changed
 }
 
-func readOptions(ctx context.Context, endpoint string) ([]LanguageOption, error) {
+func readOptions(ctx context.Context, endpoint string) ([]LanguageOption, []LanguageRoute, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	res, err := localClient.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("LibreTranslate languages returned HTTP %d", res.StatusCode)
+		return nil, nil, fmt.Errorf("LibreTranslate languages returned HTTP %d", res.StatusCode)
 	}
 	var languages []struct {
 		Code    Language   `json:"code"`
@@ -137,10 +147,10 @@ func readOptions(ctx context.Context, endpoint string) ([]LanguageOption, error)
 		Targets []Language `json:"targets"`
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, 256<<10)).Decode(&languages); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if languages == nil {
-		return nil, errors.New("LibreTranslate returned an invalid language list")
+		return nil, nil, errors.New("LibreTranslate returned an invalid language list")
 	}
 
 	names := make(map[Language]string, len(languages))
@@ -171,7 +181,28 @@ func readOptions(ctx context.Context, endpoint string) ([]LanguageOption, error)
 		}
 		return cmp.Compare(a.Code, b.Code)
 	})
-	return options, nil
+	var routes []LanguageRoute
+	for _, language := range languages {
+		name, ok := names[language.Code]
+		if !ok {
+			continue
+		}
+		var available []Language
+		for _, target := range language.Targets {
+			if _, known := names[target]; known && target != language.Code && !slices.Contains(available, target) {
+				available = append(available, target)
+			}
+		}
+		if len(available) != 0 {
+			if name == "" {
+				name = string(language.Code)
+			}
+			option := LanguageOption{Code: language.Code, Name: name, NameVI: vietnameseNames[language.Code]}
+			routes = append(routes, LanguageRoute{LanguageOption: option, Targets: available})
+		}
+	}
+	slices.SortFunc(routes, func(a, b LanguageRoute) int { return cmp.Compare(a.Name, b.Name) })
+	return options, routes, nil
 }
 
 func providerCode(code Language) bool {

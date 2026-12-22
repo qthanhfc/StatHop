@@ -118,7 +118,7 @@ func TestCatalogKeepsProviderNamesForOtherLanguages(t *testing.T) {
 		]`))
 	}))
 	defer server.Close()
-	options, err := readOptions(t.Context(), server.URL+"/languages")
+	options, _, err := readOptions(t.Context(), server.URL+"/languages")
 	if err != nil || !slices.ContainsFunc(options, func(option LanguageOption) bool {
 		return option.Code == "pb" && strings.Contains(option.Label(false), "Portuguese")
 	}) {

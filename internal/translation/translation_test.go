@@ -4,9 +4,30 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 )
+
+func TestPreviewRestoresTabsBlankLinesAndIndentation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Text   []string `json:"q"`
+			Source Language `json:"source"`
+			Target Language `json:"target"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil ||
+			!slices.Equal(body.Text, []string{"Một", "Hai", "Một"}) || body.Source != Vietnamese || body.Target != English {
+			t.Errorf("preview request = %+v, %v", body, err)
+		}
+		json.NewEncoder(w).Encode(map[string][]string{"translatedText": {"One", "Two", "One"}})
+	}))
+	defer server.Close()
+	text, err := preview(t.Context(), server.URL, Vietnamese, English, "  Một\n\n  \tHai\t Một  \n")
+	if err != nil || text != "  One\n\n  \tTwo\t One  \n" {
+		t.Fatalf("preview = %q, %v", text, err)
+	}
+}
 
 func TestLibreTranslateRequestUsesAutomaticSourceAndPlainText(t *testing.T) {
 	for _, target := range []Language{Vietnamese, English, "ja"} {
