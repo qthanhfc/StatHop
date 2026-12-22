@@ -112,7 +112,6 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
   }
   for (const button of [thumb, currentPage]) button.addEventListener("click", () => showTools(true));
   find("done").addEventListener("click", () => showTools(false));
-  find("document").addEventListener("click", () => { if (pages.length) showTools(true); else gallery.click(); });
   find("add").addEventListener("click", () => { if (paired && !editing && !busy) gallery.click(); });
   find("format").addEventListener("click", () => { if (!ocr.disabled) ocr.click(); });
   preview.addEventListener("click", () => { if (!busy && !editing) edge.click(); });
@@ -458,7 +457,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     panel.hidden = !active;
     open.disabled = !paired;
     if (!page || revising || !active) showTools(false);
-    take.disabled = importFiles.disabled = find("add").disabled = find("document").disabled = !paired || busy || revising;
+    take.disabled = importFiles.disabled = find("add").disabled = !paired || busy || revising;
     thumb.hidden = currentPage.hidden = !page;
     currentPage.disabled = thumb.disabled = busy || revising;
     currentPage.textContent = page ? text("scanPage", { page: selected + 1 }) : "";

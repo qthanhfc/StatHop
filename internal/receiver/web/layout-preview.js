@@ -3,7 +3,9 @@
 (() => {
   const root = document.documentElement;
   const byID = id => document.getElementById(id);
-  const dashboard = phoneDashboard({ preview: true });
+  let relabel = () => {};
+  const language = { english: false, onChange(handler) { relabel = handler; } };
+  const dashboard = phoneDashboard({ preview: true, language });
   function size() {
     root.style.setProperty("--sv-height", innerHeight + "px");
     root.dataset.modeRail = innerWidth > innerHeight ? "side" : "bottom";
@@ -25,11 +27,18 @@
   let previewDraft;
   addEventListener("message", ({ source, data }) => {
     if (source !== parent || data?.type !== "stathop-layout-preview") return;
+    if (typeof data.english === "boolean" && data.english !== language.english) {
+      language.english = data.english;
+      relabel();
+    }
     const overview = data.screen !== "control";
     root.dataset.workspace = String(!overview);
     root.dataset.control = String(!overview);
     root.dataset.mode = overview ? "" : "control";
-    trackpad.hidden = media.hidden = rail.hidden = overview;
+    trackpad.hidden = media.hidden = overview;
+    rail.hidden = overview && root.dataset.modeRail === "side";
+    byID(overview ? "mode-dash" : "mode-control").setAttribute("aria-current", "page");
+    byID(overview ? "mode-control" : "mode-dash").removeAttribute("aria-current");
     dashboard.update(overview);
     if (data.draft) previewDraft = data.draft;
     if (data.snapshot || !previewData) previewData = data.snapshot;

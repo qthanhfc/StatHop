@@ -74,12 +74,15 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
     root.dataset.mode = workspace ? selectedMode() : "";
     root.dataset.pcOffline = String(Boolean(state.offline));
     document.documentElement.dataset.composer = String(Boolean(composer));
-    if (!state.dashboard) expanded = false;
+    // A portrait dashboard scrolls, so it can keep the same bar as every other
+    // page. Landscape fills the screen and opens the rail from the PC card.
+    const docked = state.dashboard && !orientation.landscape();
+    if (!state.dashboard || docked) expanded = false;
     shade.hidden = !expanded;
-    rail.hidden = !(expanded || workspace);
+    rail.hidden = !(expanded || workspace || docked);
     trigger.setAttribute("aria-expanded", String(expanded));
     layoutTrigger?.setAttribute("aria-expanded", String(expanded));
-    const active = expanded ? "dash" : selectedMode();
+    const active = state.dashboard ? "dash" : selectedMode();
     for (const [key, vi, en] of [["dash", "Bảng", "Board"], ["text", "Văn bản", "Text"],
       ["control", "Điều khiển", "Control"], ["ocr", "OCR", "OCR"], ["files", "Tệp", "Files"]]) {
       const item = mode(key);
@@ -316,15 +319,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
 
   function showSettings(invoker) {
     settingsInvoker = invoker;
-    const hint = document.querySelector("#mode-hint");
-    hint.hidden = state.dashboard;
-    const tips = {
-      control: ["Chạm Trackpad để chỉnh độ nhạy và mở toàn màn hình. Các phím mờ chưa hỗ trợ.", "Tap Trackpad for sensitivity and fullscreen. Dimmed keys are unavailable."],
-      text: ["Chọn đích gửi bên dưới bản nháp. Nếu cần dịch, bật Dịch trước khi gửi và xem bản dịch.", "Choose a destination below the draft. To translate, turn on Translate before sending and review the result."],
-      ocr: ["Chạm ảnh nhỏ để sửa trang. Đèn flash, dịch tại chỗ và xuất Word chưa được hỗ trợ.", "Tap the thumbnail to edit pages. Flash, inline translation and Word export are unavailable."],
-      files: ["Chạm đích gửi để đổi cách gửi. Trình duyệt chỉ đọc tệp bạn chọn và giữ nguyên ảnh gốc.", "Tap the destination to change it. The browser only reads selected files and keeps the originals."],
-    };
-    hint.textContent = tips[selectedMode()]?.[language.english ? 1 : 0] || "";
+    renderHint();
     focusPending = false;
     fullscreen.update(false);
     trackpad.setVisible(false);
@@ -333,11 +328,22 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
     settings.showModal();
     syncViewport();
   }
+  function renderHint() {
+    const hint = document.querySelector("#mode-hint");
+    hint.hidden = state.dashboard;
+    const tips = {
+      control: ["Chạm Trackpad để chỉnh độ nhạy và mở toàn màn hình.", "Tap Trackpad for sensitivity and fullscreen."],
+      text: ["Chọn đích gửi bên dưới bản nháp. Nếu cần dịch, bật Dịch trước khi gửi và xem bản dịch.", "Choose a destination below the draft. To translate, turn on Translate before sending and review the result."],
+      ocr: ["Chạm ảnh nhỏ để sửa trang. Muốn dịch, chuyển chữ sang Văn bản.", "Tap the thumbnail to edit pages. To translate, move the text to Text."],
+      files: ["Chạm đích gửi để đổi cách gửi. Trình duyệt chỉ đọc tệp bạn chọn và giữ nguyên ảnh gốc.", "Tap the destination to change it. The browser only reads selected files and keeps the originals."],
+    };
+    hint.textContent = tips[selectedMode()]?.[language.english ? 1 : 0] || "";
+  }
   openSettings.addEventListener("click", () => showSettings(openSettings));
   closeSettings.addEventListener("click", () => settings.close());
   settings.addEventListener("close", () => {
     if (state.dashboard) {
-      trigger.focus();
+      (rail.hidden ? trigger : settingsInvoker || trigger).focus();
       syncViewport();
       return;
     }
@@ -346,12 +352,12 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
     syncViewport();
   });
   for (const event of ["resize", "scroll"]) window.visualViewport?.addEventListener(event, syncViewport);
-  orientation.onChange(syncViewport);
+  orientation.onChange(() => { syncViewport(); renderRail(); });
   for (const event of ["focus", "pageshow"]) window.addEventListener(event, retryFocus);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) retryFocus(); });
   document.addEventListener("focusin", syncViewport);
   document.addEventListener("focusout", () => { void Promise.resolve().then(syncViewport); });
-  language.onChange(render);
+  language.onChange(() => { render(); renderHint(); });
   trackpad.setVisible(false);
   render();
   syncViewport();

@@ -115,7 +115,7 @@ function Invoke-Guard {
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
             -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Minutes 3)
         Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' `
-            -RunLevel Highest -Description 'Restore the DNS settings saved before enabling SyncVoice ad blocking.' | Out-Null
+            -RunLevel Highest -Description 'Restore the DNS settings saved before enabling StatHop ad blocking.' | Out-Null
         $registered = $true
         $adapters = @(Get-NetAdapter -IncludeHidden)
         foreach ($entry in $plan) {

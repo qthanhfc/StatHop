@@ -77,6 +77,29 @@ func (s *Settings) Select(language Language) bool {
 	return false
 }
 
+// Choice returns the selected option, or an empty option for Original.
+func (s *Settings) Choice() LanguageOption {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	option := s.current
+	option.Unavailable = false
+	return option
+}
+
+// Restore brings back a saved choice before the provider has listed its models.
+// Status reports it as unavailable until the provider offers it again.
+func (s *Settings) Restore(option LanguageOption) {
+	if !providerCode(option.Code) {
+		return
+	}
+	if strings.TrimSpace(option.Name) == "" {
+		option.Name = string(option.Code)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.current = option
+}
+
 func (s *Settings) Status() OutputStatus {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

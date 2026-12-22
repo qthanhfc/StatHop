@@ -1,4 +1,4 @@
-/* Shared SyncVoice controls. Dashboard keeps its own scale and theme. */
+/* Shared StatHop controls. Dashboard keeps its own scale and theme. */
 :root {
   --sv-bg: #07090c;
   --sv-card: #12151a;

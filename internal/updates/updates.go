@@ -1,4 +1,4 @@
-// Package updates checks for published SyncVoice releases. It never downloads
+// Package updates checks for published StatHop releases. It never downloads
 // or replaces the running executable.
 package updates
 
@@ -18,8 +18,8 @@ import (
 var Version = "dev"
 
 const (
-	repository = "https://github.com/qthanhfc/sync-voice"
-	endpoint   = "https://api.github.com/repos/qthanhfc/sync-voice/releases/latest"
+	repository = "https://github.com/qthanhfc/StatHop"
+	endpoint   = "https://api.github.com/repos/qthanhfc/StatHop/releases/latest"
 	maxBody    = 1 << 20
 )
 
@@ -93,7 +93,7 @@ func check(ctx context.Context, current, goos, goarch string, client *http.Clien
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2026-03-10")
-	req.Header.Set("User-Agent", "SyncVoice/"+current)
+	req.Header.Set("User-Agent", "StatHop/"+current)
 	res, err := client.Do(req)
 	if err != nil {
 		return result
@@ -152,7 +152,7 @@ func assetName(tag, goos, goarch string) string {
 	default:
 		return ""
 	}
-	return "SyncVoice-" + tag + "-" + target + ".zip"
+	return "StatHop-" + tag + "-" + target + ".zip"
 }
 
 type version struct {

@@ -9,27 +9,27 @@
 <div id="send-area" style="border: 1.5px dashed rgb(43, 66, 86); border-radius: 14px; background: rgb(13, 19, 26); padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
 <svg aria-hidden="true" fill="none" height="26" stroke="#7DD3FC" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="26"><path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg>
 <div style="flex: 1 1 300px;"><div style="font-size: 14px; font-weight: 600;">Kéo thả tệp và ảnh vào đây</div><button class="more" data-dialog="targets" id="send-to">Chọn điện thoại nhận tệp</button></div>
-<button class="btn" disabled title="Chưa hỗ trợ">Dán từ clipboard</button>
+<!-- planned --><button class="btn" disabled title="Chưa hỗ trợ">Dán từ clipboard</button><!-- /planned -->
 <button class="btn pri" id="pick-files" disabled>Chọn tệp</button>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start;">
 <section aria-label="Danh sách đã nhận và đã gửi" class="card" style="flex: 999 1 560px; padding: 14px 8px 6px;">
 <div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 0px 8px 12px;">
 <button class="btn" data-kind="all" aria-pressed="true">Tất cả <span></span></button>
-<button class="btn" disabled title="Không lưu lịch sử văn bản">Văn bản</button>
+<!-- planned --><button class="btn" disabled title="Không lưu lịch sử văn bản">Văn bản</button><!-- /planned -->
 <button class="btn" data-kind="image" aria-pressed="false">Ảnh <span></span></button>
 <button class="btn" data-kind="file" aria-pressed="false">Tệp <span></span></button>
-<button class="btn" disabled title="Chưa có nhãn OCR riêng">OCR</button>
+<!-- planned --><button class="btn" disabled title="Chưa có nhãn OCR riêng">OCR</button><!-- /planned -->
 </div>
 <div id="file-list"></div></section>
 <aside id="file-detail" aria-label="Chi tiết tệp" class="card">
 <div><strong id="file-title">Chi tiết</strong><div class="lbl" id="file-subtitle"></div></div>
 <div id="file-cover"></div>
-<div aria-label="Hiển thị" role="group" style="display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: rgb(13, 16, 20);">
+<!-- planned --><div aria-label="Hiển thị" role="group" style="display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: rgb(13, 16, 20);">
 <button aria-pressed="true" class="btn" disabled style="flex: 1 1 0%; height: 32px; background: rgb(26, 35, 48); border-color: transparent;" title="Chưa hỗ trợ">Bản gốc</button>
 <button aria-pressed="false" class="btn" disabled style="flex: 1 1 0%; height: 32px; background: transparent; border-color: transparent; color: rgb(174, 181, 191);" title="Chưa hỗ trợ">English</button>
 <button aria-pressed="false" class="btn" disabled style="flex: 1 1 0%; height: 32px; background: transparent; border-color: transparent; color: rgb(174, 181, 191);" title="Chưa hỗ trợ">Song ngữ</button>
-</div>
+</div><!-- /planned -->
 <div id="file-receipts"></div>
 <div class="file-actions">
 <button class="btn" data-file="copy-file">Chép tệp</button>
@@ -42,28 +42,29 @@
 <section aria-label="Khi nhận từ điện thoại" class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 12px;">
 <div class="pc-info"><h2 style="margin: 0px; font-size: 16px; font-weight: 600;">Khi nhận từ điện thoại</h2><button class="more" data-act="limits">Thư mục và hạn mức</button></div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 24px;">
-<div style="display: flex; flex-direction: column; gap: 10px;">
+<!-- planned --><div style="display: flex; flex-direction: column; gap: 10px;">
 <span class="sec">Văn bản</span>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: rgb(154, 162, 173);">Mặc định<select class="in" disabled title="Chưa hỗ trợ"><option>Gõ vào ô đang trỏ</option><option>Chỉ chép vào clipboard</option><option>Chỉ lưu Hộp nhận</option></select></label>
 <label class="row" style="justify-content: space-between; font-size: 13px;">Luôn chép vào clipboard<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label>
-</div>
+</div><!-- /planned -->
 <div style="display: flex; flex-direction: column; gap: 10px;">
 <span class="sec">Ảnh &amp; tệp</span>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: rgb(154, 162, 173);">Lưu vào<button class="in" id="receive-folder" data-act="folder">Chọn thư mục</button></label>
-<label class="row" style="justify-content: space-between; font-size: 13px;">Tự mở sau khi nhận<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label>
+<!-- planned --><label class="row" style="justify-content: space-between; font-size: 13px;">Tự mở sau khi nhận<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label><!-- /planned -->
 </div>
 <div style="display: flex; flex-direction: column; gap: 10px;">
 <span class="sec">Dịch thuật</span>
-<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: rgb(154, 162, 173);">Bộ dịch<select class="in" disabled title="Chưa hỗ trợ"><option>LibreTranslate cục bộ</option><option>Dịch vụ đám mây (cần khoá API)</option></select></label>
+<!-- planned --><label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: rgb(154, 162, 173);">Bộ dịch<select class="in" disabled title="Chưa hỗ trợ"><option>LibreTranslate cục bộ</option><option>Dịch vụ đám mây (cần khoá API)</option></select></label><!-- /planned -->
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: rgb(154, 162, 173);">Ngôn ngữ đầu ra<select class="in" id="output"></select></label>
-<button class="btn" disabled style="align-self: flex-start;" title="Chưa hỗ trợ">Bảng thuật ngữ</button>
+<p class="lbl" id="output-hint" style="margin: 0" hidden></p>
+<!-- planned --><button class="btn" disabled style="align-self: flex-start;" title="Chưa hỗ trợ">Bảng thuật ngữ</button><!-- /planned -->
 </div>
-<div style="display: flex; flex-direction: column; gap: 10px;">
+<!-- planned --><div style="display: flex; flex-direction: column; gap: 10px;">
 <span class="sec">OCR</span>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: rgb(154, 162, 173);">Nhận dạng ở<select class="in" disabled title="Chưa hỗ trợ"><option>Trên điện thoại (nhanh, riêng tư)</option><option>Trên máy tính (chính xác hơn)</option></select></label>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: rgb(154, 162, 173);">Ngôn ngữ<select class="in" disabled title="Chưa hỗ trợ"><option>Tiếng Việt</option></select></label>
 <label class="row" style="justify-content: space-between; font-size: 13px;">Xuất PDF có lớp chữ<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label>
-</div>
+</div><!-- /planned -->
 </div>
 </section>
 </main>

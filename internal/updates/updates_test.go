@@ -69,7 +69,7 @@ func TestDownloadMatchesTheOperatingSystemAndArchitecture(t *testing.T) {
 	}
 	var assets []map[string]any
 	for _, target := range targets {
-		name := "SyncVoice-" + tag + "-" + target.target + ".zip"
+		name := "StatHop-" + tag + "-" + target.target + ".zip"
 		assets = append(assets, map[string]any{
 			"name": name, "state": "uploaded", "size": 42,
 			"browser_download_url": repository + "/releases/download/" + tag + "/" + name,
@@ -79,7 +79,7 @@ func TestDownloadMatchesTheOperatingSystemAndArchitecture(t *testing.T) {
 	for _, target := range targets {
 		t.Run(target.target, func(t *testing.T) {
 			got := check(context.Background(), "v0.8.1", target.goos, target.goarch, responseClient(200, string(body)))
-			want := repository + "/releases/download/" + tag + "/SyncVoice-" + tag + "-" + target.target + ".zip"
+			want := repository + "/releases/download/" + tag + "/StatHop-" + tag + "-" + target.target + ".zip"
 			if got.State != Available || got.DownloadURL != want {
 				t.Fatalf("status = %+v, want %s", got, want)
 			}
@@ -92,7 +92,7 @@ func TestDownloadMatchesTheOperatingSystemAndArchitecture(t *testing.T) {
 }
 
 func TestIncompleteOrUntrustedAssetsFallBackToTheRelease(t *testing.T) {
-	const name = "SyncVoice-v0.8.2-windows-x64.zip"
+	const name = "StatHop-v0.8.2-windows-x64.zip"
 	const official = repository + "/releases/download/v0.8.2/" + name
 	for _, tc := range []struct {
 		name, url, state string
@@ -146,7 +146,7 @@ func TestCheckUsesThePublicEndpointWithoutCredentials(t *testing.T) {
 		if req.Method != http.MethodGet || req.URL.String() != endpoint || req.Header.Get("Authorization") != "" || req.Header.Get("Cookie") != "" {
 			t.Fatalf("unexpected request: %s %s, headers %v", req.Method, req.URL, req.Header)
 		}
-		if req.Header.Get("User-Agent") != "SyncVoice/v0.8.1" || req.Header.Get("Accept") != "application/vnd.github+json" {
+		if req.Header.Get("User-Agent") != "StatHop/v0.8.1" || req.Header.Get("Accept") != "application/vnd.github+json" {
 			t.Fatalf("request headers: %v", req.Header)
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"tag_name":"v0.8.1"}`))}, nil

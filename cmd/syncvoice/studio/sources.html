@@ -37,7 +37,7 @@
 </div>
 <div style="display: grid; grid-template-columns: auto minmax(0px, 1fr); gap: 6px 12px; font-size: 12.5px;">
 <span class="lbl">Cách lấy</span><span style="text-align: right;">Claude Desktop / CLI</span>
-<span class="lbl">Tài khoản</span><span class="mono" style="text-align: right; font-size: 12px;">—</span>
+<!-- planned --><span class="lbl">Tài khoản</span><span class="mono" style="text-align: right; font-size: 12px;">—</span><!-- /planned -->
 <span class="lbl">Hạn mức</span><span style="text-align: right;" data-field="claudeQuota">—</span>
 <span class="lbl">Lần cuối</span><span data-field="claudeTime" style="text-align: right; color: rgb(232, 235, 239);">—</span>
 </div>
@@ -54,7 +54,7 @@
 </div>
 <div style="display: grid; grid-template-columns: auto minmax(0px, 1fr); gap: 6px 12px; font-size: 12.5px;">
 <span class="lbl">Cách lấy</span><span style="text-align: right;">Codex cục bộ</span>
-<span class="lbl">Tài khoản</span><span class="mono" style="text-align: right; font-size: 12px;">—</span>
+<!-- planned --><span class="lbl">Tài khoản</span><span class="mono" style="text-align: right; font-size: 12px;">—</span><!-- /planned -->
 <span class="lbl">Hạn mức</span><span style="text-align: right;" data-field="codexQuota">—</span>
 <span class="lbl">Lần cuối</span><span data-field="codexTime" style="text-align: right; color: rgb(232, 235, 239);">—</span>
 </div>
@@ -71,7 +71,7 @@
 </div>
 <div style="display: grid; grid-template-columns: auto minmax(0px, 1fr); gap: 6px 12px; font-size: 12.5px;">
 <span class="lbl">Cách lấy</span><span style="text-align: right;">Antigravity trên PC</span>
-<span class="lbl">Tài khoản</span><span class="mono" style="text-align: right; font-size: 12px;">—</span>
+<!-- planned --><span class="lbl">Tài khoản</span><span class="mono" style="text-align: right; font-size: 12px;">—</span><!-- /planned -->
 <span class="lbl">Hạn mức</span><span style="text-align: right;" data-field="antigravityQuota">—</span>
 <span class="lbl">Lần cuối</span><span data-field="antigravityTime" style="text-align:right">—</span>
 </div>
@@ -97,7 +97,7 @@
 <div><dt>Thời gian chạy</dt><dd class="mono" data-field="pcUptime">—</dd></div>
 <div><dt>Nguồn cảm biến</dt><dd data-field="pcSensorReaders">—</dd></div>
 </dl>
-<div style="display: flex; flex-direction: column;">
+<!-- planned --><div style="display: flex; flex-direction: column;">
 <span class="sec" style="padding-bottom: 4px;">Chỉ số thu thập</span>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0px, 1fr)); column-gap: 20px;">
 <label style="display: flex; align-items: center; justify-content: space-between; min-height: 38px; font-size: 13px; border-bottom: 1px solid rgb(26, 31, 38);">CPU<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label>
@@ -109,7 +109,7 @@
 <label style="display: flex; align-items: center; justify-content: space-between; min-height: 38px; font-size: 13px; border-bottom: 1px solid rgb(26, 31, 38);">Tốc độ quạt<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label>
 <label style="display: flex; align-items: center; justify-content: space-between; min-height: 38px; font-size: 13px; border-bottom: 1px solid rgb(26, 31, 38);">Top 5 tiến trình<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label>
 </div>
-</div>
+</div><!-- /planned -->
 <div style="display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 10px;">
 <label class="fl">Lấy mẫu mỗi<select class="in" data-pc-setting="sampleSeconds" title="Dùng cho CPU, RAM, ổ đĩa, mạng và thời gian chạy." disabled><option value="2">2 giây</option><option value="5">5 giây</option><option value="10">10 giây</option></select></label>
 <label class="fl">Ổ đĩa hiển thị<select class="in" data-pc-setting="disk" disabled><option value="C:">C:</option></select></label>
@@ -168,8 +168,8 @@
 <label class="fl">Host / IP<input class="in mono" data-vps-field="Host" maxlength="254" placeholder="user@host hoặc bí danh"></label>
 <label class="fl">Cổng SSH<input class="in mono" data-vps-field="SSHPort" maxlength="5" inputmode="numeric" placeholder="22"></label>
 <label class="fl">Người dùng<input class="in" data-vps-field="User" maxlength="128" placeholder="Tùy chọn"></label>
-<label class="fl">Xác thực<select class="in" disabled title="Chưa hỗ trợ"><option>Khoá SSH</option><option>Agent token</option><option>Mật khẩu</option></select></label>
-<label class="fl">Khoá SSH<select class="in mono" disabled title="Chưa hỗ trợ"><option>Tự động</option><option>Chọn tệp…</option></select></label>
+<!-- planned --><label class="fl">Xác thực<select class="in" disabled title="Chưa hỗ trợ"><option>Khoá SSH</option><option>Agent token</option><option>Mật khẩu</option></select></label><!-- /planned -->
+<!-- planned --><label class="fl">Khoá SSH<select class="in mono" disabled title="Chưa hỗ trợ"><option>Tự động</option><option>Chọn tệp…</option></select></label><!-- /planned -->
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
 <button class="more" id="vps-more" aria-expanded="false" aria-controls="more-vps">Tùy chọn nâng cao</button>

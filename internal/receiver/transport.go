@@ -98,7 +98,7 @@ func (id lanIdentity) certificate(ip netip.Addr, now time.Time) (tls.Certificate
 		return tls.Certificate{}, err
 	}
 	if !key.PublicKey.Equal(leaf.PublicKey) {
-		return tls.Certificate{}, errors.New("SyncVoice HTTPS key mismatch")
+		return tls.Certificate{}, errors.New("StatHop HTTPS key mismatch")
 	}
 	return tls.Certificate{Certificate: [][]byte{id.Leaf}, PrivateKey: key, Leaf: leaf}, nil
 }

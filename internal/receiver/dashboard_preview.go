@@ -4,6 +4,8 @@ import (
 	"encoding/base64"
 	"regexp"
 	"strings"
+
+	ui "syncvoice/internal/receiver/web"
 )
 
 var previewResources = regexp.MustCompile(`(?s)<script\b[^>]*>.*?</script>|<link\b[^>]*>`)
@@ -11,7 +13,7 @@ var previewResources = regexp.MustCompile(`(?s)<script\b[^>]*>.*?</script>|<link
 // DashboardPreview is the phone document rendered without session, network or
 // device input scripts. The desktop hosts it in an opaque sandboxed iframe.
 func DashboardPreview(nonce string) string {
-	doc := previewResources.ReplaceAllString(string(phonePage), "")
+	doc := previewResources.ReplaceAllString(ui.Released(string(phonePage)), "")
 	read := func(name string) string {
 		content, _ := dashboardAssets.ReadFile("web/" + name)
 		return string(content)

@@ -128,7 +128,7 @@ const language = pageLanguage({
   speechFailed: ["Nhận dạng lời nói bị gián đoạn. Hãy thử lại hoặc dùng bàn phím.", "Dictation was interrupted. Try again or use the keyboard."],
   speechTooLong: ["Bản nháp sẽ vượt 2.000 ký tự. Hãy rút ngắn nội dung rồi thử lại.", "The draft would exceed 2,000 characters. Shorten it and try again."],
   speechKeyboard: ["Dùng bàn phím", "Use keyboard"],
-  speechOpenApp: ["Mở StatHop Mic", "Open StatHop Mic"],
+  speechOpenApp: ["Mở StatHop Mic (thử nghiệm)", "Open StatHop Mic (experimental)"],
   cleanupHint: [
     "Gợi ý bỏ tiếng đệm, chỉnh dấu câu cơ bản và rút gọn câu tự sửa rõ ràng cùng đơn vị. Giữ nguyên câu mơ hồ để bạn kiểm tra.",
     "Suggest removing fillers, tidying basic punctuation and resolving clear self-corrections with matching units. Leave ambiguous phrasing for you to review.",
@@ -322,7 +322,7 @@ const navigation = phoneNavigation({ language, trackpad, media, scanner, orienta
   preferDashboard = visible;
   renderForm();
 }});
-const dashboard = phoneDashboard({ request, recheckSession: connect });
+const dashboard = phoneDashboard({ request, recheckSession: connect, language });
 const presentation = phonePresentation({ language, appleMobile, copyAddress: copyFieldSelection, orientation });
 const useDashboard = () => sessionDetails?.dashboard === true && (preferDashboard ||
   (sessionDetails.input === false && !sessionDetails.trackpad && !sessionDetails.media &&
@@ -704,6 +704,11 @@ function renderComposer(usable) {
   const enabled = usable && canComposeText() && canCorrectDraft();
   document.querySelector("#sys-lock").textContent = word("Khóa máy","Lock PC");
   document.querySelector("#sys-capture").textContent = word("Chụp MH","Capture");
+  document.querySelector("#sys-sleep").textContent = word("Ngủ","Sleep");
+  document.querySelector("#media-seek").setAttribute("aria-label", word("Tua bài","Seek"));
+  document.querySelector("#trackpad-scroll").setAttribute("aria-label", word("Thanh cuộn","Scroll strip"));
+  document.querySelector("#sv-delivery").setAttribute("aria-label", word("Dịch và gửi","Translate and send"));
+  document.querySelector("#sv-destinations").setAttribute("aria-label", word("Khi tới máy tính","When it reaches the computer"));
   const computer = sessionDetails?.name || "PC";
   document.querySelector("#media-host").textContent = computer;
   const output = sessionDetails?.output;

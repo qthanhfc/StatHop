@@ -4,15 +4,16 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
   const setting = document.querySelector("#screen-awake");
   const status = document.querySelector("#screen-awake-status");
   const pageStatus = document.querySelector("#page-screen-awake");
-  const scanStatus = document.querySelector("#scan-awake-status");
   const video = document.querySelector("#screen-awake-video");
-  const preference = "syncvoice-screen-awake";
+  const preference = "syncvoice-screen-awake", noticePreference = "syncvoice-screen-awake-notice";
   const wakeLock = navigator.wakeLock;
   const audioSession = appleMobile && !wakeLock ? navigator.audioSession : null;
   let lock = null, starting = false, pageHidden = false, revision = 0;
-  let issue = "", priorAudioType, playbackCheck;
+  let issue = "", priorAudioType, playbackCheck, noticeTimer;
+  let noticed = false;
 
   try {
+    noticed = localStorage.getItem(noticePreference) === "seen";
     setting.checked = localStorage.getItem(preference) !== "off";
   } catch {
     setting.checked = true;
@@ -25,11 +26,28 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
     status.textContent = language.text(key);
     status.hidden = !key;
     pageStatus.textContent = status.textContent;
-    pageStatus.hidden = !key;
-    if (scanStatus) {
-      scanStatus.textContent = status.textContent;
-      scanStatus.hidden = !key;
-    }
+    // A tap can fix playback, so that hint returns. An unsupported browser is
+    // announced once on this phone; Settings keeps the explanation.
+    if (key !== "screenAwakeUnavailable") {
+      clearTimeout(noticeTimer);
+      noticeTimer = undefined;
+      pageStatus.hidden = !key;
+    } else if (!noticed) {
+      noticed = true;
+      try {
+        localStorage.setItem(noticePreference, "seen");
+      } catch {
+        // The notice still appears only once while this page is open.
+      }
+      pageStatus.hidden = false;
+      noticeTimer = setTimeout(hideNotice, 10000);
+    } else if (noticeTimer === undefined) pageStatus.hidden = true;
+  }
+
+  function hideNotice() {
+    clearTimeout(noticeTimer);
+    noticeTimer = undefined;
+    pageStatus.hidden = true;
   }
 
   function pauseVideo() {
@@ -126,6 +144,7 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
   video.addEventListener("pause", () => {
     if (wanted() && !starting && !video.hidden && !video.ended) showIssue("screenAwakeTap");
   });
+  pageStatus.addEventListener("click", hideNotice);
   setting.addEventListener("change", () => {
     try {
       localStorage.setItem(preference, setting.checked ? "on" : "off");

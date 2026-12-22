@@ -70,7 +70,7 @@ jobs:
               govulncheck -mode=binary "dist/$env:GITHUB_REF_NAME/StatHop.exe" | Out-Host
               if ($LASTEXITCODE -ne 0) { throw 'Windows binary vulnerability check failed' }
             }
-            $archive = "dist/SyncVoice-$env:GITHUB_REF_NAME-$target.zip"
+            $archive = "dist/StatHop-$env:GITHUB_REF_NAME-$target.zip"
             $archive
             "$archive.sha256"
           }

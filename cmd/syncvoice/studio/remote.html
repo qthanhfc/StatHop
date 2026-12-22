@@ -23,11 +23,11 @@
 </section>
 <section class="card" aria-labelledby="remote-mic-title" style="padding:18px;display:grid;gap:10px">
 <div class="row" style="flex-wrap:wrap;gap:8px">
-<h2 id="remote-mic-title" style="margin:0;font-size:16px;flex:1">Mic điện thoại</h2>
+<h2 id="remote-mic-title" style="margin:0;font-size:16px">Mic điện thoại</h2><span class="chip warn" style="margin-right:auto">Thử nghiệm</span>
 <button type="button" class="btn pri" id="remote-mic-start">Tạo mã kết nối Mic</button>
 <button type="button" class="btn" id="remote-mic-stop" hidden>Dừng Mic</button>
 </div>
-<p class="lbl" style="margin:0">Mở StatHop Mic trên điện thoại. Trong ứng dụng họp trên PC, chọn CABLE Output làm micro.</p>
+<p class="lbl" style="margin:0">Cần app StatHop Mic trên điện thoại và VB-CABLE trên PC. Trong ứng dụng họp, chọn CABLE Output làm micro.</p>
 <p id="remote-mic-status" class="lbl" role="status" style="margin:0"></p>
 <div id="remote-mic-pair" hidden>
 <img id="remote-mic-qr" width="200" height="200" alt="Mã kết nối Mic" style="display:block;border-radius:12px;margin-bottom:8px">
@@ -84,7 +84,7 @@
 <div class="row" style="border-top: 1px solid rgb(26, 31, 38); min-height: 52px;"><label for="remote-media-source" style="flex: 1 1 0%; font-size: 13px;">Nguồn phát</label><select id="remote-media-source" class="in" style="width: 190px;"><option value="">Theo hệ thống</option></select></div>
 <div class="row" style="border-top: 1px solid rgb(26, 31, 38); min-height: 52px;"><label for="remote-media-device" style="flex: 1 1 0%; font-size: 13px;">Thiết bị âm thanh</label><select id="remote-media-device" class="in" style="width: 190px;"><option value="">Theo hệ thống</option></select></div>
 <label class="row" style="border-top: 1px solid rgb(26, 31, 38); min-height: 48px; justify-content: space-between; font-size: 13px;">Gửi ảnh bìa xuống điện thoại<input id="remote-media-cover" class="tg" type="checkbox"/></label>
-<label class="row" style="border-top: 1px solid rgb(26, 31, 38); min-height: 48px; justify-content: space-between; font-size: 13px;">Nút âm lượng điện thoại chỉnh loa máy tính<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label>
+<!-- planned --><label class="row" style="border-top: 1px solid rgb(26, 31, 38); min-height: 48px; justify-content: space-between; font-size: 13px;">Nút âm lượng điện thoại chỉnh loa máy tính<input class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></label><!-- /planned -->
 </section>
 <section aria-label="An toàn" class="card" style="padding: 6px 18px 12px;">
 <div class="row" style="min-height: 48px;"><h2 style="margin: 0px; font-size: 16px; font-weight: 600;">An toàn</h2></div>

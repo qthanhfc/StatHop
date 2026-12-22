@@ -3,7 +3,7 @@ import AVFoundation
 import Speech
 import UIKit
 
-@main struct SyncVoiceMicApp: App {
+@main struct StatHopMicApp: App {
     var body: some Scene { WindowGroup { MicView() } }
 }
 
@@ -29,7 +29,7 @@ private struct MicView: View {
                         }
                         if !model.status.isEmpty {Text(model.status)}
                     }
-                }.navigationTitle("Mic cho Windows")
+                }.navigationTitle("Mic cho Windows (thử nghiệm)")
             }.navigationViewStyle(.stack).tabItem {Label("Mic cho PC",systemImage:"mic")}.tag(0)
             NavigationView {
                 Form {
@@ -46,7 +46,7 @@ private struct MicView: View {
                         if !model.status.isEmpty {Text(model.status)}
                     }
                     Section("Gửi chữ đã duyệt sang PC") {
-                        TextField("Liên kết chia sẻ văn bản của SyncVoice",text:$model.textLink)
+                        TextField("Liên kết chia sẻ văn bản của StatHop",text:$model.textLink)
                             .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus)
                         Button("Gửi chữ") {focus=false; model.sendWords()}
                             .disabled(model.listening || model.finishingWords || model.sending ||

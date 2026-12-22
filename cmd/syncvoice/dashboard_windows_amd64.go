@@ -119,6 +119,7 @@ func (d *desktop) dashboardPair() declarative.Widget {
 				return
 			}
 			d.nextLifetime = duration
+			d.savePreferences()
 			if d.qr != nil {
 				d.showQR()
 			}

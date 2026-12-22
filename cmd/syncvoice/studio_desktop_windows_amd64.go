@@ -276,6 +276,11 @@ func (s *studioView) desktopAction(r studioAction) bool {
 		if r.Value == "vi" || r.Value == "en" {
 			d.english = r.Value == "en"
 			d.applyLanguage()
+			d.savePreferences()
+		}
+	case "cancel-shutdown":
+		if !d.remoteMedia.cancelShutdown() {
+			s.feedback = d.text("Chưa hủy được lệnh tắt máy. Hãy thử lại ngay.", "Could not cancel the shutdown. Try again now.")
 		}
 	case "start-menu":
 		d.addToStartMenu()
@@ -312,6 +317,7 @@ func (s *studioView) desktopAction(r studioAction) bool {
 			s.feedback = d.text("Ngôn ngữ chưa sẵn sàng.", "This language is unavailable.")
 		} else {
 			s.feedback = ""
+			d.savePreferences()
 		}
 		d.refreshOutputChoices()
 	case "updates":

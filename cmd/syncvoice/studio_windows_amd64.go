@@ -48,6 +48,9 @@ func studioWindowSize(w *walk.MainWindow, fallback walk.Size) walk.Size {
 func studioPage(nonce string) string {
 	read := func(name string) string {
 		data, _ := studioAssets.ReadFile("studio/" + name)
+		if strings.HasSuffix(name, ".html") {
+			return ui.Released(string(data))
+		}
 		return string(data)
 	}
 	pages := read("layout.html") + read("sources.html") + read("alerts.html") + read("remote.html") + read("inbox.html") + read("settings.html")
@@ -392,6 +395,7 @@ type studioState struct {
 	Phones                   []studioDevice
 	QR, Origin, Port, Notice string
 	Expires                  int64
+	ShutdownIn               int64
 	Expired                  bool
 	Page, Name, Version      string
 	English, Startup         bool
@@ -435,6 +439,7 @@ func (s *studioView) refresh() {
 		state.QR = s.qr
 		state.Expires = d.expires.UnixMilli()
 	}
+	state.ShutdownIn = d.remoteMedia.shutdownIn().Milliseconds()
 	remotePhones := make(map[string]studioRemotePhone)
 	if d.server != nil {
 		state.Origin = d.server.Origin()

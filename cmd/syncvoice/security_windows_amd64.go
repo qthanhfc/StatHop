@@ -161,6 +161,7 @@ func (d *desktop) securitySettings() {
 						if d.nextLifetime != desktopSessionLengths[i] {
 							d.nextLifetime = desktopSessionLengths[i]
 							d.reloadNetworks()
+							d.savePreferences()
 						}
 						return
 					}

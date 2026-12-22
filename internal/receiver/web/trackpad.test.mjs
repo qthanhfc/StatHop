@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 import { webcrypto } from "node:crypto";
 
 const source = readFileSync(new URL("./trackpad.js", import.meta.url), "utf8");
-const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").replace(/<!-- planned -->[\s\S]*?<!-- \/planned -->/g, "");
 const settle = () => new Promise(setImmediate);
 const reply = (data, status = 200) => ({ status, json: async () => data });
 function deferred() {

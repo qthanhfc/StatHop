@@ -2,11 +2,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/lxn/win"
@@ -31,11 +34,57 @@ func (m *remoteMedia) runSystem(action receiver.MediaAction) bool {
 		go remoteSuspend.Call(0, 0, 0)
 		return true
 	case receiver.MediaSystemShutdown:
-		command := exec.Command("shutdown.exe", "/s", "/t", "30")
-		command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-		return command.Start() == nil
+		return m.requestShutdown()
+	case receiver.MediaSystemCancelShutdown:
+		return m.cancelShutdown()
 	}
 	return false
+}
+
+const shutdownDelay = 30 * time.Second
+
+// Windows reports this when the countdown was already stopped elsewhere.
+const errNoShutdownInProgress = 1116
+
+var runShutdown = func(args ...string) error {
+	command := exec.Command("shutdown.exe", args...)
+	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return command.Run()
+}
+
+func (m *remoteMedia) requestShutdown() bool {
+	if runShutdown("/s", "/t", strconv.Itoa(int(shutdownDelay/time.Second))) != nil {
+		return false
+	}
+	m.setShutdown(time.Now().Add(shutdownDelay))
+	return true
+}
+
+func (m *remoteMedia) cancelShutdown() bool {
+	if err := runShutdown("/a"); err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != errNoShutdownInProgress {
+			return false
+		}
+	}
+	m.setShutdown(time.Time{})
+	return true
+}
+
+func (m *remoteMedia) setShutdown(at time.Time) {
+	m.mu.Lock()
+	m.shutdownAt = at
+	changed := m.shutdownChanged
+	m.mu.Unlock()
+	if changed != nil {
+		changed()
+	}
+}
+
+func (m *remoteMedia) shutdownIn() time.Duration {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return max(0, time.Until(m.shutdownAt))
 }
 
 func captureRemoteScreen() []byte {

@@ -1,6 +1,7 @@
 "use strict";
 
 const pages = new Map(Array.from(document.querySelectorAll("[data-page]"), node => [node.dataset.page, node]));
+const lastStage = document.querySelectorAll("[data-stage]").length;
 let activePage, returnPage = "layout", stage = 1;
 const pageScroll = new Map();
 
@@ -30,7 +31,7 @@ function navigate(name, notify = true) {
 }
 
 function showStep(next) {
-  stage = Math.max(1, Math.min(4, next));
+  stage = Math.max(1, Math.min(lastStage, next));
   document.querySelectorAll("[data-stage]").forEach(el => { el.hidden = Number(el.dataset.stage) !== stage; });
   for (const item of document.querySelectorAll("[data-step]")) {
     const index = Number(item.dataset.step);
@@ -39,9 +40,8 @@ function showStep(next) {
     if (index === stage) item.setAttribute("aria-current", "step");
     else item.removeAttribute("aria-current");
   }
-  byID("step-label").textContent = studioText("Bước ") + stage + " / 4";
-  byID("setup-push").hidden = stage !== 4;
-  document.querySelector("[data-next]").textContent = stage === 4 ? studioText("Mở Bố cục màn hình") : studioText("Tiếp tục");
+  byID("step-label").textContent = studioText("Bước ") + stage + " / " + lastStage;
+  document.querySelector("[data-next]").textContent = stage === lastStage ? studioText("Mở Bố cục màn hình") : studioText("Tiếp tục");
   window.scrollTo(0, 0);
 }
 
@@ -142,7 +142,7 @@ document.addEventListener("click", event => {
   if (data.step) showStep(Number(data.step));
   if ("exitSetup" in data) navigate(returnPage);
   if ("prev" in data) stage === 1 ? navigate(returnPage) : showStep(stage-1);
-  if ("next" in data) stage === 4 ? navigate("layout") : showStep(stage+1);
+  if ("next" in data) stage === lastStage ? navigate("layout") : showStep(stage+1);
   if (data.filter) {
     for (const btn of document.querySelectorAll("[data-filter]")) btn.setAttribute("aria-pressed", String(btn === el));
     for (const row of document.querySelectorAll("[data-category]")) row.hidden = data.filter !== "all" && data.filter !== row.dataset.category;

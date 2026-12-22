@@ -6,8 +6,8 @@ import { runInNewContext } from "node:vm";
 const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const scripts = ["../../locale/language.js", "./desktop.js"]
   .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
-const releaseUrl = "https://github.com/qthanhfc/sync-voice/releases/tag/v0.8.2";
-const downloadUrl = "https://github.com/qthanhfc/sync-voice/releases/download/v0.8.2/SyncVoice-v0.8.2-linux-arm64.zip";
+const releaseUrl = "https://github.com/qthanhfc/StatHop/releases/tag/v0.8.2";
+const downloadUrl = "https://github.com/qthanhfc/StatHop/releases/download/v0.8.2/StatHop-v0.8.2-linux-arm64.zip";
 const available = {
   state: "available", currentVersion: "v0.8.1", latestVersion: "v0.8.2", releaseUrl, downloadUrl,
 };

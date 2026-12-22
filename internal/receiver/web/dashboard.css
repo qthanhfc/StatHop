@@ -172,6 +172,7 @@ html[data-phone-dashboard="true"] body > main:not(.dashboard) { display: content
 .dash-weather-icon { width: 28rem; height: 28rem; flex: none; }
 .dash-temperature { font-size: 26rem; font-weight: 600; line-height: 1; }
 .dash-weather-info { display: grid; gap: 2rem; text-align: right; color: inherit; text-decoration: none; }
+.dash-weather > .dash-between { gap: 6rem; white-space: nowrap; }
 .dash-weather-info strong { font-size: 12rem; font-weight: 500; }
 .dash-pomodoro-steps { display: flex; align-items: center; gap: 4rem; }
 .dash-pomodoro-steps .dash-dot[data-status="done"] { background: var(--dash-blue); }

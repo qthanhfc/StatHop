@@ -28,6 +28,7 @@ import (
 	"syncvoice/internal/imagestore"
 	"syncvoice/internal/locale"
 	"syncvoice/internal/overview"
+	ui "syncvoice/internal/receiver/web"
 	"syncvoice/internal/translation"
 )
 
@@ -306,7 +307,7 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 		sessions:  make(map[string]*phoneSession),
 		shares:    make(map[string]*phoneSession),
 	}
-	server.mux.HandleFunc("GET /{$}", asset("text/html; charset=utf-8", phonePage))
+	server.mux.HandleFunc("GET /{$}", asset("text/html; charset=utf-8", []byte(ui.Released(string(phonePage)))))
 	server.mux.HandleFunc("GET /phone.css", asset("text/css; charset=utf-8", phoneStyle))
 	server.mux.HandleFunc("GET /phone.js", asset("text/javascript; charset=utf-8", phoneScript))
 	server.mux.HandleFunc("GET /phone-signing.js", asset("text/javascript; charset=utf-8", signingScript))

@@ -24,7 +24,7 @@
 <span id="name" style="font-size: 13px; font-weight: 600">Điện thoại chính</span>
 <span id="presence" style="font-size: 11.5px; color: #9AA2AD; display: flex; align-items: center; gap: 5px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #4ADE80"></span>Chưa kết nối</span>
 </div>
-<span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #C3C9D2">—</span>
+<!-- planned --><span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #C3C9D2">—</span><!-- /planned -->
 </button>
 <div class="group"><span class="sec">Thiết kế</span><button data-page-link="layout"><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg><span>Bố cục màn hình</span></button></div>
 <div class="group"><span class="sec">Dữ liệu</span><button data-page-link="sources"><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg><span>Nguồn dữ liệu</span></button>
@@ -40,12 +40,13 @@ __PAGES__
 <header style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
 <div style="flex: 1 1 320px; min-width: 0">
 <h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em">Thiết bị</h1>
-<p style="margin: 4px 0 0; font-size: 13px; color: #9AA2AD">Điện thoại đã ghép đôi, cách hiển thị và cách chúng nhận cấu hình từ máy tính này.</p>
+<p style="margin: 4px 0 0; font-size: 13px; color: #9AA2AD">Điện thoại đã ghép đôi và mã QR để ghép thêm.</p>
 </div>
 <button class="btn pri" data-act="pair"><svg aria-hidden="true" fill="none" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-width="2" width="16"><path d="M12 5v14M5 12h14"></path></svg>Ghép đôi thiết bị mới</button>
 </header><div hidden="" id="notice" role="status"></div>
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
 <div class="device-settings" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<select aria-label="Chọn thiết bị" id="picked" hidden></select>
 <div id="devices" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px">
 <template id="device">
 <div class="sv-card device" style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
@@ -58,8 +59,8 @@ __PAGES__
 <span class="sv-chip" data-value="status" style="margin-left: auto;"><span style="width: 7px; height: 7px; border-radius: 50%;"></span>—</span>
 </div>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; font-size: 12.5px">
-<div style="display: flex; justify-content: space-between"><span class="lbl">Địa chỉ</span><span class="mono" data-value="ip" style="font-size: 12px">—</span></div>
-<div style="display: flex; justify-content: space-between"><span class="lbl">Pin</span><span class="mono" data-value="battery" style="font-size: 12px">—</span></div>
+<!-- planned --><div style="display: flex; justify-content: space-between"><span class="lbl">Địa chỉ</span><span class="mono" data-value="ip" style="font-size: 12px">—</span></div><!-- /planned -->
+<!-- planned --><div style="display: flex; justify-content: space-between"><span class="lbl">Pin</span><span class="mono" data-value="battery" style="font-size: 12px">—</span></div><!-- /planned -->
 <div style="display: flex; justify-content: space-between"><span class="lbl">Quyền</span><span data-value="profile">—</span></div>
 <div style="display: flex; justify-content: space-between"><span class="lbl">Phiên</span><span class="mono" data-value="cfg" style="font-size: 12px">—</span></div>
 </div>
@@ -75,11 +76,11 @@ __PAGES__
   <button class="btn" data-act="remembered">Điện thoại đã ghi nhớ</button>
 </div>
 </div>
-<section aria-label="Hiển thị" class="sv-card" style="padding: 8px 20px 12px">
+<!-- planned --><section aria-label="Hiển thị" class="sv-card" style="padding: 8px 20px 12px">
 <div style="display: flex; align-items: center; gap: 10px; min-height: 52px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 600">Hiển thị</h2>
 <span class="lbl">áp dụng cho</span>
-<select aria-label="Chọn thiết bị" class="in" id="picked" style="width: 220px"></select>
+
 </div>
 <div class="set">
 <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; font-weight: 500">Hướng màn hình</div><div class="lbl">Khoá ngang để dashboard không xoay khi cầm lên</div></div>
@@ -113,7 +114,7 @@ __PAGES__
 <button class="btn" disabled="" style="height: 36px; border-style: dashed; background: transparent; color: #AEB5BF" title="Chưa hỗ trợ">+ Thêm khung giờ</button>
 </div>
 </div>
-</section>
+</section><!-- /planned -->
 </div>
 <div class="pairing" style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
 <section aria-label="Ghép đôi thiết bị mới" class="sv-card" style="padding: 20px; display: flex; flex-direction: column; gap: 14px; align-items: center">
@@ -121,10 +122,10 @@ __PAGES__
 <div class="qr" style="width: 200px; height: 200px; padding: 14px; box-sizing: border-box; background: #F4F6F8; border-radius: 14px">
 <img alt="Mã QR ghép đôi" height="172" hidden="" id="qr" width="172"/><span id="qr-hint">Tạo mã mới</span>
 </div>
-<div style="text-align: center">
+<!-- planned --><div style="text-align: center">
 <div class="lbl">Mã 6 số · chưa hỗ trợ</div>
 <div class="mono" style="font-size: 30px; font-weight: 700; letter-spacing: 0.12em; margin-top: 4px">— — —</div>
-</div>
+</div><!-- /planned -->
 <ol style="align-self: stretch; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #C3C9D2">
 <li>Kết nối điện thoại cùng mạng với PC</li>
 <li>Mở Camera và quét mã QR trên đây</li>
@@ -135,7 +136,7 @@ __PAGES__
 <section aria-label="Kết nối" class="sv-card" style="padding: 8px 20px 12px">
 <div style="display: flex; align-items: center; min-height: 48px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Kết nối</h2>
 <button class="more" data-dialog="connection">Nâng cao</button></div>
-<fieldset style="border: none; margin: 0; padding: 0 0 10px; display: flex; flex-direction: column; gap: 8px">
+<!-- planned --><fieldset style="border: none; margin: 0; padding: 0 0 10px; display: flex; flex-direction: column; gap: 8px">
 <legend class="sec" style="padding: 0 0 8px">Cách điện thoại nhận dữ liệu</legend>
 <label style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid #2B4256; background: #111A23; cursor: pointer">
 <input checked="" disabled="" name="conn" style="margin: 3px 0 0; accent-color: #7DD3FC" title="Chưa hỗ trợ" type="radio"/>
@@ -145,10 +146,10 @@ __PAGES__
 <input disabled="" name="conn" style="margin: 3px 0 0; accent-color: #7DD3FC" title="Chưa hỗ trợ" type="radio"/>
 <span><span style="font-size: 13.5px; font-weight: 500">Qua Internet (relay)</span><br/><span class="lbl">Mã hoá đầu-cuối, dùng khi ra ngoài</span></span>
 </label>
-</fieldset>
-<div class="set"><div style="flex: 1"><div style="font-size: 13.5px; font-weight: 500">Cổng</div></div><input aria-label="Cổng" class="in mono" disabled="" id="port" style="width: 96px" title="Chưa hỗ trợ" type="text" value="—"/></div>
-<div class="set"><div style="flex: 1"><div style="font-size: 13.5px; font-weight: 500">Điều khiển từ điện thoại</div><div class="lbl">Bấm Pomodoro, làm mới, đổi trang</div></div><input aria-label="Điều khiển từ điện thoại" class="sv-toggle" disabled="" title="Chưa hỗ trợ" type="checkbox"/></div>
-<div class="set"><div style="flex: 1"><div style="font-size: 13.5px; font-weight: 500">Lưu bản sao ngoại tuyến</div><div class="lbl">Hiện số liệu cuối khi mất kết nối</div></div><input aria-label="Lưu bản sao ngoại tuyến" class="sv-toggle" disabled="" title="Chưa hỗ trợ" type="checkbox"/></div>
+</fieldset><!-- /planned -->
+<div class="set"><div style="flex: 1"><div style="font-size: 13.5px; font-weight: 500">Cổng</div><div class="lbl">Điện thoại kết nối qua mạng nội bộ, cùng Wi-Fi hoặc cùng bộ phát.</div></div><output class="mono" id="port" style="font-size: 13px">—</output></div>
+<!-- planned --><div class="set"><div style="flex: 1"><div style="font-size: 13.5px; font-weight: 500">Điều khiển từ điện thoại</div><div class="lbl">Bấm Pomodoro, làm mới, đổi trang</div></div><input aria-label="Điều khiển từ điện thoại" class="sv-toggle" disabled="" title="Chưa hỗ trợ" type="checkbox"/></div><!-- /planned -->
+<!-- planned --><div class="set"><div style="flex: 1"><div style="font-size: 13.5px; font-weight: 500">Lưu bản sao ngoại tuyến</div><div class="lbl">Hiện số liệu cuối khi mất kết nối</div></div><input aria-label="Lưu bản sao ngoại tuyến" class="sv-toggle" disabled="" title="Chưa hỗ trợ" type="checkbox"/></div><!-- /planned -->
 </section>
 </div>
 </div>
@@ -163,6 +164,7 @@ __SETUP__
     <button id="locate-receipt" class="btn pri">Mở thư mục</button>
   </article>
 </aside>
+<div id="shutdown-bar" role="alert" hidden><span>Máy tính sẽ tắt sau</span> <b id="shutdown-left" class="mono"></b> <button class="btn primary" data-act="cancel-shutdown">Hủy tắt máy</button></div>
 <div id="desktop-toast" role="status" hidden><span></span><button aria-label="Đóng thông báo">×</button></div>
 <dialog id="desk-dialog" aria-labelledby="dialog-name">
 <header><h2 id="dialog-name"></h2><button class="btn" id="dialog-close" aria-label="Đóng">×</button></header>
@@ -271,41 +273,7 @@ __SETUP__
 <p class="lbl" data-utility-message role="status" hidden></p>
 <button class="more" id="github-ci-remove" hidden>Ngắt nguồn</button>
 </section>
-<section id="settings-tools" hidden>
-<details open><summary>Chung</summary>
-<button class="btn" data-act="start-menu">Thêm vào menu Start</button>
-<button class="btn" id="preview-notices">Xem trước thông báo</button></details>
-<details open><summary>Bảo mật &amp; quyền riêng tư</summary>
-<button class="btn" data-act="security">Thời hạn phiên và HTTPS</button>
-<button class="btn" data-act="remembered">Điện thoại đã ghi nhớ</button>
-<button class="btn" data-act="dns">Chặn quảng cáo DNS</button>
-<button class="btn" data-act="wifi">Chia sẻ DNS qua Wi-Fi</button>
-<button class="btn" data-act="youtube" id="youtube">Tiện ích YouTube</button></details>
-<details open><summary>Lưu trữ &amp; chia sẻ</summary>
-<button class="btn" data-act="folder">Chọn thư mục nhận</button>
-<button class="btn" data-act="open-folder">Mở thư mục</button>
-<button class="btn" data-act="limits">Thư mục và hạn mức</button>
-<button class="btn" data-act="remote">Ứng dụng được mở từ điện thoại</button></details>
-</section>
 <section id="target-tools" hidden><div id="recipient-list"></div><button id="confirm-targets" class="btn pri">Xong</button></section>
-</dialog>
-<dialog id="notice-preview" aria-label="Xem trước thông báo">
-  <div class="notice-stack">
-    <article class="notice-card">
-      <header><span>StatHop · Điện thoại</span><button id="close-preview" aria-label="Đóng">×</button></header>
-      <div class="notice-photos"><i></i><i></i><i></i><div><strong>Đã nhận ảnh</strong><small>Thư mục nhận tệp</small></div></div>
-      <button class="btn pri" disabled>Mở thư mục</button><button class="btn" disabled>Chép ảnh cuối</button>
-    </article>
-    <article class="notice-card">
-      <header><span>Dán văn bản</span><small>Chưa hỗ trợ</small></header>
-      <strong>Nội dung được ẩn</strong>
-      <div><button class="btn" disabled>Hoàn tác</button><button class="btn" disabled>Dán bản gốc</button></div>
-    </article>
-    <article class="notice-card">
-      <header><span>OCR xong</span><small>Chưa hỗ trợ</small></header>
-      <div class="notice-file"><strong>Tài liệu PDF</strong><button class="btn" disabled>Mở</button></div>
-    </article>
-  </div>
 </dialog>
 <script nonce="__NONCE__">__JS__</script>
 </body>

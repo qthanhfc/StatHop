@@ -7,7 +7,7 @@ import { webcrypto } from "node:crypto";
 
 const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./phone-navigation.js", "./dashboard.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
   .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
-const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").replace(/<!-- planned -->[\s\S]*?<!-- \/planned -->/g, "");
 const token = "q".repeat(32);
 
 function pairedStorage() {
@@ -34,6 +34,7 @@ function element() {
       if (!descendants.has(selector)) descendants.set(selector, element());
       return descendants.get(selector);
     },
+    querySelectorAll() { return []; },
     replaceChildren(...children) { this.children = children; },
     append(...children) { this.children.push(...children); },
     addEventListener(type, listener) {
@@ -2507,7 +2508,7 @@ test("switching language keeps cleanup configuration, the draft and its suggesti
 
 test("the dashboard rail opens without changing the background and preserves the text draft", async () => {
   const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
-    response({name: "PC", next: 1, dashboard: true, input: true, output: "en"}), pairedStorage());
+    response({name: "PC", next: 1, dashboard: true, input: true, output: "en"}), pairedStorage(), new Map(), { orientation: 90 });
   await phone.ready;
   assert.equal(phone["mode-rail"].hidden, true);
   phone["db-host-title"].dispatch("click");
@@ -2540,6 +2541,74 @@ test("the dashboard rail opens without changing the background and preserves the
   phone["sv-clear"].dispatch("click");
   assert.equal(phone.draft.value, "");
   assert.equal(phone.send.disabled, true);
+});
+
+test("a portrait dashboard always shows the feature bar", async () => {
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
+    response({name: "PC", next: 1, dashboard: true, input: true}), pairedStorage(), new Map(), { orientation: 0 });
+  await phone.ready;
+  const shown = () => assert.deepEqual([phone["phone-dashboard"].hidden, phone["mode-rail"].hidden, phone["mode-shade"].hidden], [false, false, true]);
+  shown();
+  assert.equal(phone["mode-dash"].getAttribute("aria-current"), "page");
+  phone["mode-pc"].dispatch("click");
+  assert.equal(phone["phone-settings"].open, true);
+  phone["settings-close"].dispatch("click");
+  shown();
+  assert.equal(phone.document.activeElement, phone["mode-pc"]);
+  phone["mode-text"].dispatch("click");
+  assert.equal(phone["phone-dashboard"].hidden, true);
+  assert.equal(phone["mode-text"].getAttribute("aria-current"), "page");
+  phone["mode-dash"].dispatch("click");
+  shown();
+  phone.window.orientation = 90;
+  phone.window.dispatch("orientationchange");
+  assert.equal(phone["mode-rail"].hidden, true);
+  phone["db-host-title"].dispatch("click");
+  assert.equal(phone["mode-shade"].hidden, false);
+  phone.window.orientation = 0;
+  phone.window.dispatch("orientationchange");
+  shown();
+});
+
+test("an unsupported screen-awake browser is announced once on this phone", async () => {
+  const preferences = new Map(), session = path => path === "/api/dashboard" ? response({}) : response({ name: "PC", next: 1, dashboard: true });
+  const timers = [];
+  const browser = {
+    userAgent: "Android", playAwakeVideo() { throw new Error("Unsupported"); },
+    setTimeout(callback, duration) { if (duration === 10000) timers.push(callback); return timers.length; },
+  };
+  const phone = loadPhone(session, pairedStorage(), preferences, browser);
+  await phone.ready; await settle();
+  assert.equal(phone["page-screen-awake"].hidden, false);
+  assert.match(phone["page-screen-awake"].textContent, /chưa thể giữ màn hình sáng/);
+  phone["page-screen-awake"].dispatch("click");
+  await phone.document.dispatch("click", { isTrusted: true });
+  assert.equal(phone["page-screen-awake"].hidden, true);
+  assert.equal(phone["screen-awake-status"].hidden, false);
+
+  const reopened = loadPhone(session, pairedStorage(), preferences, browser);
+  await reopened.ready; await settle();
+  assert.equal(reopened["page-screen-awake"].hidden, true);
+  assert.equal(reopened["screen-awake-status"].hidden, false);
+
+  const other = loadPhone(session, pairedStorage(), new Map(), browser);
+  await other.ready; await settle();
+  assert.equal(other["page-screen-awake"].hidden, false);
+  timers.at(-1)();
+  assert.equal(other["page-screen-awake"].hidden, true);
+});
+
+test("Overview follows the interface language without waiting for new data", async () => {
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({ weather: { code: 3 }, hostSampleAgeMs: 0, host: { fanSource: "gpu" }, vps: { offline: true } }) :
+    response({name: "PC", next: 1, dashboard: true}), pairedStorage());
+  await phone.ready; await settle();
+  const read = () => ["host-status", "weather-status", "fan-label", "vps-status", "timer-status"].map(id => phone["db-" + id].textContent);
+  assert.deepEqual(read(), ["Trực tuyến", "Nhiều mây", "Quạt GPU", "Mất kết nối", "Tập trung · còn lại"]);
+  phone.language.dispatch("click");
+  assert.deepEqual(read(), ["Online", "Overcast", "GPU fan", "Disconnected", "Focus · remaining"]);
+  assert.equal(phone["phone-dashboard"].lang, "en");
+  phone.language.dispatch("click");
+  assert.equal(phone["db-host-status"].textContent, "Trực tuyến");
 });
 
 test("a dashboard-only session cannot open a restricted mode", async () => {
@@ -2615,7 +2684,7 @@ test("the workspace follows phone orientation and keeps the bottom bar when a po
     userAgent: "Android", screenOrientation: "portrait-primary", viewportLandscape: true,
   });
   await phone.ready;
-  assert.equal(phone["mode-rail"].hidden, true);
+  assert.equal(phone["mode-rail"].hidden, false);
   phone["db-host-title"].dispatch("click");
   phone["mode-control"].dispatch("click");
   assert.equal(phone.documentElement.dataset.mode, "control");
@@ -2843,7 +2912,7 @@ test("horizontal swipes switch between Dashboard and Control and release the tra
   assert.equal(pageSwipe(phone,110,0,{ target: reserved("#mode-rail") }), true);
   await settle();
   assert.equal(phone["phone-dashboard"].hidden, false);
-  assert.equal(phone["mode-rail"].hidden, true);
+  assert.equal(phone["mode-dash"].getAttribute("aria-current"), "page");
   assert.equal(phone["trackpad-area"].dataset.active, "false");
   assert.equal(actions.at(-1), "/api/trackpad/stop");
   assert.equal(phone.draft.value, "Giữ bản nháp");
@@ -3094,6 +3163,41 @@ test("system controls respect PC settings and ask before shutdown", async () => 
   assert.equal(phone["sys-lock"].disabled,false);
   await phone["sys-lock"].dispatch("click");
   assert.equal(actions[1].action,"system_lock");
+});
+
+test("a requested shutdown can be cancelled from the same button", async () => {
+  const polls = [], actions = []; let left = 0;
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:actions.length+1,playback:true,shutdownIn:left,system:{system_shutdown:true,system_cancel_shutdown:left>0}});
+    if (path === "/api/media/actions") {
+      actions.push(JSON.parse(options.body));
+      return response({result:"requested",next:actions.length+1});
+    }
+    throw new Error(path);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
+  phone.window.confirm = () => true;
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  const button = phone["sys-shutdown"];
+  assert.equal(button.textContent, "Tắt máy");
+  await button.dispatch("click");
+  assert.match(button.textContent, /^Hủy tắt máy · 30 giây$/);
+  left = 12;
+  await polls.shift()();
+  assert.match(button.textContent, /^Hủy tắt máy · 12 giây$/);
+  assert.equal(button.disabled, false);
+  phone.window.confirm = () => { throw new Error("Cancelling should not ask"); };
+  await button.dispatch("click");
+  assert.deepEqual(actions.map(item => item.action), ["system_shutdown", "system_cancel_shutdown"]);
+  assert.equal(button.textContent, "Tắt máy");
+  assert.match(phone["media-status"].textContent, /Đã hủy tắt máy/);
+  // Another phone or the PC can cancel as well.
+  left = 8; await polls.shift()();
+  assert.equal(button.dataset.cancel, "true");
+  left = 0; await polls.shift()();
+  assert.equal(button.dataset.cancel, "false");
 });
 
 test("Talk starts only offline Vietnamese recognition and keeps the keyboard closed", async () => {

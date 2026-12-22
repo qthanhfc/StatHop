@@ -124,7 +124,7 @@ try {
     }
     ($content + $vendorNotices + $scannerNotices + $ocrNotices + $hashNotices + $dnsNotice + $signingNotice) | Set-Content -LiteralPath $notices -Encoding utf8
 
-    $archive = "dist/SyncVoice-$Version-$Target.zip"
+    $archive = "dist/StatHop-$Version-$Target.zip"
     # Stage the public guides separately so local drafts stay out of the ZIP.
     $stagingRoot = (New-Item -ItemType Directory -Path '.build/package-docs' -Force).FullName
     $staging = New-Item -ItemType Directory -Path (Join-Path $stagingRoot ([Guid]::NewGuid().ToString('N')))

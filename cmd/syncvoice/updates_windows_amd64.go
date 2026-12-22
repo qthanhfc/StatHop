@@ -99,7 +99,7 @@ func (d *desktop) openUpdateURL(address string) {
 	err := windows.ShellExecute(windows.Handle(d.window.Handle()), windows.StringToUTF16Ptr("open"),
 		windows.StringToUTF16Ptr(address), nil, nil, win.SW_SHOWNORMAL)
 	if err != nil {
-		walk.MsgBox(d.window, "StatHop", d.text("Không mở được trình duyệt. Hãy tải bản mới tại github.com/qthanhfc/sync-voice/releases.",
-			"Could not open your browser. Download the update at github.com/qthanhfc/sync-voice/releases."), walk.MsgBoxOK|walk.MsgBoxIconError)
+		walk.MsgBox(d.window, "StatHop", d.text("Không mở được trình duyệt. Hãy tải bản mới tại github.com/qthanhfc/StatHop/releases.",
+			"Could not open your browser. Download the update at github.com/qthanhfc/StatHop/releases."), walk.MsgBoxOK|walk.MsgBoxIconError)
 	}
 }

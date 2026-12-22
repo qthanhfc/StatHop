@@ -23,6 +23,7 @@ const mediaWords = {
   mediaConfirmRequired: ["Lối tắt vừa thay đổi. Chạm lại và xác nhận để chạy.", "The shortcut changed. Tap again and confirm to run it."],
   mediaCaptured: ["Đã chụp màn hình. Chạm Lưu ảnh chụp.", "Screenshot captured. Tap Save screenshot."],
   mediaCaptureFailed: ["Chưa tải được ảnh chụp. Hãy thử chụp lại.", "Could not load the screenshot. Try capturing again."],
+  mediaShutdownCancelled: ["Đã hủy tắt máy.", "Shutdown cancelled."],
   mediaRequested: ["Đã gửi lệnh media tới PC.", "Media command sent to your PC."],
   mediaAppsTitle: ["Mở nhanh", "Quick launch"],
   mediaGuide: ["Sửa trong StatHop", "Edit in StatHop"],
@@ -68,6 +69,8 @@ function phoneMedia({ language, request, token, unauthorized }) {
   let swipe = null, owner;
   let coverURL = "", coverController;
   let captureURL = "";
+  let shutdownEnds = 0, shutdownTick = null;
+  const shutdown = document.querySelector("#sys-shutdown");
 
   function clearCapture() {
     if (captureURL) URL.revokeObjectURL(captureURL);
@@ -119,6 +122,18 @@ function phoneMedia({ language, request, token, unauthorized }) {
       get("cover").hidden = false;
       get("cover-fallback").hidden = true;
     } catch { if (!controller.signal.aborted && generation === version) clearCover(); }
+  }
+
+  function renderShutdown() {
+    clearTimeout(shutdownTick);
+    shutdownTick = null;
+    const left = Math.ceil((shutdownEnds - Date.now()) / 1000);
+    const cancel = connected && left > 0;
+    shutdown.dataset.cancel = String(cancel);
+    shutdown.textContent = cancel ? (language.english ? "Cancel shutdown · " : "Hủy tắt máy · ") + left + (language.english ? " s" : " giây") :
+      language.english ? "Shut down" : "Tắt máy";
+    if (cancel) shutdownTick = setTimeout(render, 1000);
+    return cancel;
   }
 
   function render() {
@@ -177,6 +192,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
     }
     renderApps(enabled, locked);
     for (const [id, action] of systemButtons) document.querySelector("#" + id).disabled = !enabled || locked || !info?.system?.[action];
+    if (renderShutdown()) shutdown.disabled = !enabled || locked;
     check.hidden = !enabled || pending === null;
     check.disabled = busy;
     const text = language.text(info?.paused && pending === null ? "mediaStoppedByPC" : message);
@@ -294,6 +310,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
       if (status !== 200 || !Number.isSafeInteger(data.next)) throw new Error("media status unavailable");
       if (lastAction !== actionVersion) return;
       info = data;
+      shutdownEnds = data.shutdownIn > 0 ? Date.now() + data.shutdownIn * 1000 : 0;
       if (data.title) void loadCover(version);
       else clearCover();
       next = Math.max(next, data.next);
@@ -368,9 +385,11 @@ function phoneMedia({ language, request, token, unauthorized }) {
         try { await showCapture(sequence, version); }
         catch { message = "mediaCaptureFailed"; messageState = "error"; return; }
       }
+      if (data.result === "requested" && action === "system_shutdown") shutdownEnds = Date.now() + 30000;
+      if (data.result === "requested" && action === "system_cancel_shutdown") shutdownEnds = 0;
       if (info && Number.isInteger(data.volume)) info.volume = data.volume;
       if (info && typeof data.muted === "boolean") info.muted = data.muted;
-      message = outcomes[data.result];
+      message = action === "system_cancel_shutdown" && data.result === "requested" ? "mediaShutdownCancelled" : outcomes[data.result];
       messageState = ["unavailable", "conflict", "launch_failed", "app_unavailable"].includes(data.result) ? "error" : "ready";
     } catch {
       if (version === generation) {
@@ -392,6 +411,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
   mute.addEventListener("click", () => { if (!mute.disabled) return send(info.muted ? "unmute" : "mute"); });
   for (const [id, action] of systemButtons) document.querySelector("#" + id).addEventListener("click", () => {
     if (document.querySelector("#" + id).disabled) return;
+    if (action === "system_shutdown" && shutdown.dataset.cancel === "true") return send("system_cancel_shutdown");
     const confirm = action === "system_sleep" || action === "system_shutdown" || action === "system_capture";
     const prompt = action === "system_shutdown" ? (language.english ? "Shut down the PC in 30 seconds?" : "Tắt máy tính sau 30 giây?") : action === "system_capture" ? (language.english ? "Capture the PC screens?" : "Chụp các màn hình máy tính?") : (language.english ? "Put the PC to sleep?" : "Cho máy tính ngủ?");
     if (confirm && !window.confirm(prompt)) return;
@@ -437,6 +457,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
       clearCover();
       clearCapture();
       info = null;
+      shutdownEnds = 0;
       swipe = null;
       next = 1;
       busy = loading = false;

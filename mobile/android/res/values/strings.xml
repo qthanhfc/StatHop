@@ -24,7 +24,7 @@
     <string name="offline">Could not reach your computer. Check the Wi-Fi and that StatHop is open.</string>
     <string name="local_save_failed">Could not save this selection on your phone. Try again.</string>
     <string name="message_key">messageEn</string>
-    <string name="mic_title">SyncVoice microphone</string>
+    <string name="mic_title">StatHop microphone (experimental)</string>
     <string name="mic_pc">Windows microphone</string>
     <string name="mic_link">Paste the Windows microphone link</string>
     <string name="mic_start">Start PC microphone</string>
