@@ -192,7 +192,6 @@ html[data-mode=ocr] #scan-panel { grid-template-columns:minmax(0,1fr) clamp(270p
 #panel-ocr #scan-text-panel .scan-actions { margin-top:8px; }
 #panel-ocr .scan-output:has(#scan-text-panel:not([hidden])):has(#scan-progress[hidden]) #scan-status:not([data-state=error]) { display:none; }
 html[data-mode=ocr] #page-screen-awake { display:none; }
-#panel-ocr #scan-awake-status { margin:0; font-size:11px; color:var(--sv-muted); }
 #panel-ocr #scan-ocr-note { margin:0 0 6px; color:var(--sv-detail); }
 #panel-ocr .scan-output [data-state=error] { color:var(--error)!important; }
 #panel-ocr #scan-summary { color:var(--sv-muted); font-size:11px; }

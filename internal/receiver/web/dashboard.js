@@ -529,7 +529,7 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     if (active) root.dataset.dashboardBackground = light ? "light" : "dark";
     else delete root.dataset.dashboardBackground;
     background.setAttribute("aria-pressed", String(light));
-    theme?.setAttribute("content", !active || light ? "#f5f6f7" : "#07090c");
+    theme?.setAttribute("content", active && light ? "#f5f6f7" : "#07090c");
   }
 
   if (!preview) node("refresh").addEventListener("click", poll);

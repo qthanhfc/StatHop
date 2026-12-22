@@ -2507,7 +2507,7 @@ test("switching language keeps cleanup configuration, the draft and its suggesti
 
 test("the dashboard rail opens without changing the background and preserves the text draft", async () => {
   const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
-    response({name: "PC", next: 1, dashboard: true, input: true, output: "en"}), pairedStorage());
+    response({name: "PC", next: 1, dashboard: true, input: true, output: "en"}), pairedStorage(), new Map(), { orientation: 90 });
   await phone.ready;
   assert.equal(phone["mode-rail"].hidden, true);
   phone["db-host-title"].dispatch("click");
@@ -2540,6 +2540,61 @@ test("the dashboard rail opens without changing the background and preserves the
   phone["sv-clear"].dispatch("click");
   assert.equal(phone.draft.value, "");
   assert.equal(phone.send.disabled, true);
+});
+
+test("a portrait dashboard always shows the feature bar", async () => {
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
+    response({name: "PC", next: 1, dashboard: true, input: true}), pairedStorage(), new Map(), { orientation: 0 });
+  await phone.ready;
+  const shown = () => assert.deepEqual([phone["phone-dashboard"].hidden, phone["mode-rail"].hidden, phone["mode-shade"].hidden], [false, false, true]);
+  shown();
+  assert.equal(phone["mode-dash"].getAttribute("aria-current"), "page");
+  phone["mode-pc"].dispatch("click");
+  assert.equal(phone["phone-settings"].open, true);
+  phone["settings-close"].dispatch("click");
+  shown();
+  assert.equal(phone.document.activeElement, phone["mode-pc"]);
+  phone["mode-text"].dispatch("click");
+  assert.equal(phone["phone-dashboard"].hidden, true);
+  assert.equal(phone["mode-text"].getAttribute("aria-current"), "page");
+  phone["mode-dash"].dispatch("click");
+  shown();
+  phone.window.orientation = 90;
+  phone.window.dispatch("orientationchange");
+  assert.equal(phone["mode-rail"].hidden, true);
+  phone["db-host-title"].dispatch("click");
+  assert.equal(phone["mode-shade"].hidden, false);
+  phone.window.orientation = 0;
+  phone.window.dispatch("orientationchange");
+  shown();
+});
+
+test("an unsupported screen-awake browser is announced once on this phone", async () => {
+  const preferences = new Map(), session = path => path === "/api/dashboard" ? response({}) : response({ name: "PC", next: 1, dashboard: true });
+  const timers = [];
+  const browser = {
+    userAgent: "Android", playAwakeVideo() { throw new Error("Unsupported"); },
+    setTimeout(callback, duration) { if (duration === 10000) timers.push(callback); return timers.length; },
+  };
+  const phone = loadPhone(session, pairedStorage(), preferences, browser);
+  await phone.ready; await settle();
+  assert.equal(phone["page-screen-awake"].hidden, false);
+  assert.match(phone["page-screen-awake"].textContent, /chưa thể giữ màn hình sáng/);
+  phone["page-screen-awake"].dispatch("click");
+  await phone.document.dispatch("click", { isTrusted: true });
+  assert.equal(phone["page-screen-awake"].hidden, true);
+  assert.equal(phone["screen-awake-status"].hidden, false);
+
+  const reopened = loadPhone(session, pairedStorage(), preferences, browser);
+  await reopened.ready; await settle();
+  assert.equal(reopened["page-screen-awake"].hidden, true);
+  assert.equal(reopened["screen-awake-status"].hidden, false);
+
+  const other = loadPhone(session, pairedStorage(), new Map(), browser);
+  await other.ready; await settle();
+  assert.equal(other["page-screen-awake"].hidden, false);
+  timers.at(-1)();
+  assert.equal(other["page-screen-awake"].hidden, true);
 });
 
 test("a dashboard-only session cannot open a restricted mode", async () => {
@@ -2615,7 +2670,7 @@ test("the workspace follows phone orientation and keeps the bottom bar when a po
     userAgent: "Android", screenOrientation: "portrait-primary", viewportLandscape: true,
   });
   await phone.ready;
-  assert.equal(phone["mode-rail"].hidden, true);
+  assert.equal(phone["mode-rail"].hidden, false);
   phone["db-host-title"].dispatch("click");
   phone["mode-control"].dispatch("click");
   assert.equal(phone.documentElement.dataset.mode, "control");
@@ -2843,7 +2898,7 @@ test("horizontal swipes switch between Dashboard and Control and release the tra
   assert.equal(pageSwipe(phone,110,0,{ target: reserved("#mode-rail") }), true);
   await settle();
   assert.equal(phone["phone-dashboard"].hidden, false);
-  assert.equal(phone["mode-rail"].hidden, true);
+  assert.equal(phone["mode-dash"].getAttribute("aria-current"), "page");
   assert.equal(phone["trackpad-area"].dataset.active, "false");
   assert.equal(actions.at(-1), "/api/trackpad/stop");
   assert.equal(phone.draft.value, "Giữ bản nháp");

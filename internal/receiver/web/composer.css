@@ -12,9 +12,19 @@
   --sv-workspace-bottom: calc(var(--sv-bottom) + var(--sv-nav-space));
 }
 @supports (height: 100dvh) { :root { --sv-height: 100dvh; } }
-#db-host-title { cursor: pointer; }
-/* The dashboard uses a 1px root scale. Keep the existing dialog legible above it. */
-html[data-phone-dashboard=true] #phone-settings { font-size:16px; color-scheme:light; }
+html[data-phone-dashboard=true][data-mode-rail=bottom] #phone-dashboard { padding-bottom: calc(var(--sv-nav-height) + 20px); }
+html[data-mode-rail=bottom] #db-layout-mode { display: none; }
+/* Landscape has no bar, so the PC heading is the way into the other pages. */
+html[data-mode-rail=side] #db-host-title {
+  position: relative; padding: 3rem 9rem; border: 1rem solid #2f3947; border-radius: 9rem;
+  background: var(--sv-selected); color: var(--sv-accent); cursor: pointer;
+}
+html[data-mode-rail=side] #db-host-title::before { content: "☰"; margin-inline-end: 6rem; }
+html[data-mode-rail=side] #db-host-title::after {
+  content: ""; position: absolute; inset: 50% -8px auto; height: 44px; transform: translateY(-50%);
+}
+/* The dashboard uses a 1px root scale. Keep the settings dialog legible above it. */
+html[data-phone-dashboard=true] #phone-settings { font-size:16px; }
 #mode-shade { position: fixed; inset: 0; z-index: 30; background: #0006; }
 #mode-rail {
   position: fixed;
@@ -57,16 +67,16 @@ html[data-workspace=true][data-mode-rail=side] {
   --sv-nav-space: 0px;
   --sv-workspace-left: calc(var(--sv-left) + var(--sv-rail-width) + 10px);
 }
-html[data-workspace=true][data-mode-rail=bottom] #mode-rail {
+html:is([data-workspace=true],[data-phone-dashboard=true])[data-mode-rail=bottom] #mode-rail {
   inset: auto var(--sv-right) var(--sv-bottom) var(--sv-left);
   width: auto; height: var(--sv-nav-height);
   padding: 4px; flex-direction: row; gap: 2px; overflow: hidden;
 }
-html[data-workspace=true][data-mode-rail=bottom] #mode-rail button {
+html:is([data-workspace=true],[data-phone-dashboard=true])[data-mode-rail=bottom] #mode-rail button {
   flex: 1 1 0; width: auto; min-width: 0; height: 44px; gap: 2px; line-height: 1;
 }
-html[data-workspace=true][data-mode-rail=bottom] #mode-rail button span { max-width: 100%; text-align: center; }
-html[data-workspace=true][data-mode-rail=bottom] #mode-rail #mode-pc { margin: 0; height: 44px; min-height: 44px; }
+html:is([data-workspace=true],[data-phone-dashboard=true])[data-mode-rail=bottom] #mode-rail button span { max-width: 100%; text-align: center; }
+html:is([data-workspace=true],[data-phone-dashboard=true])[data-mode-rail=bottom] #mode-rail #mode-pc { margin: 0; height: 44px; min-height: 44px; }
 #mode-pc i { background: #4ade80; width: 8px; height: 8px; border-radius: 50%; }
 #mode-rail button:disabled { color: #727984; opacity: .75; }
 html[data-composer="true"], html[data-composer="true"] body { background: var(--sv-bg); }

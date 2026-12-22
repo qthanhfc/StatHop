@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f6f7">
+  <meta name="theme-color" content="#07090c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="/syncvoice.webmanifest">
   <link rel="icon" type="image/png" sizes="64x64" href="/stathop-icon-64.png">
@@ -37,7 +37,7 @@
 <body>
   <video id="screen-awake-video" class="screen-awake-video" aria-hidden="true" tabindex="-1"
     preload="none" muted playsinline disablepictureinpicture disableremoteplayback hidden></video>
-  <button class="phone-awake-notice" id="page-screen-awake" type="button" hidden></button>
+  <button class="phone-awake-notice" id="page-screen-awake" type="button" title="Đóng thông báo / Dismiss" hidden></button>
   <main>
     <header class="phone-header" id="phone-header">
       <div class="title-row">
@@ -240,7 +240,6 @@
           <div class="scan-result">
           <div id="ocr-steps" class="work-steps"><span>1 · Chụp</span><span>2 · Cắt</span><span>3 · Nhận dạng</span></div>
           <div class="work-title"><h3 id="scan-result-label"></h3></div>
-          <p id="scan-awake-status" class="hint" role="status" hidden></p>
           <div class="scan-output">
             <p id="scan-ocr-note" class="hint" role="status" hidden></p>
             <p id="scan-status" class="message" role="status"></p>

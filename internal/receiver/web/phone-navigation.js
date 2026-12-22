@@ -74,12 +74,15 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
     root.dataset.mode = workspace ? selectedMode() : "";
     root.dataset.pcOffline = String(Boolean(state.offline));
     document.documentElement.dataset.composer = String(Boolean(composer));
-    if (!state.dashboard) expanded = false;
+    // A portrait dashboard scrolls, so it can keep the same bar as every other
+    // page. Landscape fills the screen and opens the rail from the PC card.
+    const docked = state.dashboard && !orientation.landscape();
+    if (!state.dashboard || docked) expanded = false;
     shade.hidden = !expanded;
-    rail.hidden = !(expanded || workspace);
+    rail.hidden = !(expanded || workspace || docked);
     trigger.setAttribute("aria-expanded", String(expanded));
     layoutTrigger?.setAttribute("aria-expanded", String(expanded));
-    const active = expanded ? "dash" : selectedMode();
+    const active = state.dashboard ? "dash" : selectedMode();
     for (const [key, vi, en] of [["dash", "Bảng", "Board"], ["text", "Văn bản", "Text"],
       ["control", "Điều khiển", "Control"], ["ocr", "OCR", "OCR"], ["files", "Tệp", "Files"]]) {
       const item = mode(key);
@@ -337,7 +340,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
   closeSettings.addEventListener("click", () => settings.close());
   settings.addEventListener("close", () => {
     if (state.dashboard) {
-      trigger.focus();
+      (rail.hidden ? trigger : settingsInvoker || trigger).focus();
       syncViewport();
       return;
     }
@@ -346,7 +349,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
     syncViewport();
   });
   for (const event of ["resize", "scroll"]) window.visualViewport?.addEventListener(event, syncViewport);
-  orientation.onChange(syncViewport);
+  orientation.onChange(() => { syncViewport(); renderRail(); });
   for (const event of ["focus", "pageshow"]) window.addEventListener(event, retryFocus);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) retryFocus(); });
   document.addEventListener("focusin", syncViewport);
