@@ -37,6 +37,8 @@
     <string name="mic_listening">Listening…</string>
     <string name="mic_no_words">No speech recognized.</string>
     <string name="mic_connecting">Connecting microphone…</string>
-    <string name="mic_live">Microphone streaming on the local network.</string>
+    <string name="mic_live">Microphone streaming on the local network. Keep this app open; the screen stays on.</string>
+    <string name="mic_reconnecting">Connection lost. Reconnecting…</string>
+    <string name="mic_ended">The PC stopped the microphone.</string>
     <string name="mic_failed">Could not connect. Check the new link, local Wi-Fi, Android 10 or later and VB-CABLE on the PC.</string>
 </resources>

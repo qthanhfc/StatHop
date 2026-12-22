@@ -55,7 +55,7 @@ func TestPhoneMicStream(t *testing.T) {
 			if _, err = c.Write(frame); err != nil {
 				t.Fatal(err)
 			}
-			if err = <-done; err != io.EOF {
+			if err = <-done; !errors.Is(err, io.EOF) {
 				t.Fatal(err)
 			}
 		} else {

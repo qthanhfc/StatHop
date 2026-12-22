@@ -35,7 +35,17 @@ struct MicLink {
     }
 }
 
+enum MicEvent {
+    case live
+    /// The network or the audio route changed. The same link may still work.
+    case dropped(String)
+    /// The person or the PC ended the microphone.
+    case ended(String)
+}
+
 final class PhoneMic {
+    /// The PC keeps the link this long after a drop (phonemic.ResumeWindow).
+    static let resumeWindow: TimeInterval = 120
     private let connection: NWConnection
     private let network = DispatchQueue(label:"SyncVoice.PhoneMic")
     private let engine = AVAudioEngine()
@@ -43,7 +53,8 @@ final class PhoneMic {
     private var installed = false
     private var stopped = false
     private var streaming = false
-    private var state: ((String,Bool) -> Void)?
+    private var state: ((MicEvent) -> Void)?
+    private var observers: [NSObjectProtocol] = []
     private var timeout: DispatchWorkItem?
 
     init(_ link: MicLink) {
@@ -58,9 +69,9 @@ final class PhoneMic {
         let params = NWParameters(tls:options,tcp:NWProtocolTCP.Options())
         connection = NWConnection(host:NWEndpoint.Host(link.host),port:NWEndpoint.Port(rawValue:link.port)!,using:params)
     }
-    func start(token: Data, state: @escaping (String,Bool) -> Void) {
+    func start(token: Data, state: @escaping (MicEvent) -> Void) {
         self.state=state
-        let deadline=DispatchWorkItem { [weak self] in self?.finish("Không kết nối được. Kiểm tra Wi-Fi và tạo mã mic mới.") }
+        let deadline=DispatchWorkItem { [weak self] in self?.finish(.dropped("Không kết nối được. Kiểm tra Wi-Fi và tạo mã mic mới.")) }
         timeout=deadline
         DispatchQueue.main.asyncAfter(deadline:.now()+5,execute:deadline)
         connection.stateUpdateHandler = { [weak self] phase in
@@ -69,20 +80,46 @@ final class PhoneMic {
             case .ready:
                 self.connection.send(content:token,completion:.contentProcessed { [weak self] error in
                     guard let self=self else{return}
-                    if error != nil { DispatchQueue.main.async { self.finish("Không gửi được mã ghép đôi.") };return }
+                    if error != nil { DispatchQueue.main.async { self.finish(.dropped("Không gửi được mã ghép đôi.")) };return }
                     self.connection.receive(minimumIncompleteLength:1,maximumLength:1) { [weak self] data,_,_,_ in
                         DispatchQueue.main.async {
                             guard let self=self,!self.stopped else{return}
-                            if data == Data([1]) {self.capture()} else {self.finish("Mã ghép đôi hết hạn hoặc không hợp lệ.")}
+                            if data == Data([1]) {self.listen();self.capture()}
+                            else {self.finish(.dropped("Mã ghép đôi hết hạn hoặc không hợp lệ."))}
                         }
                     }
                 })
             case .failed:
-                DispatchQueue.main.async { self.finish("Kết nối mic bị ngắt.") }
+                DispatchQueue.main.async { self.finish(.dropped("Kết nối mic bị ngắt.")) }
             default: break
             }
         }
         connection.start(queue:network)
+    }
+    /// The PC sends 0 when it ends the microphone. Any other end is a lost connection.
+    private func listen() {
+        connection.receive(minimumIncompleteLength:1,maximumLength:1) { [weak self] data,_,complete,error in
+            DispatchQueue.main.async {
+                guard let self=self,!self.stopped else{return}
+                if data == Data([0]) {self.finish(.ended("PC đã dừng mic."))}
+                else if complete || error != nil {self.finish(.dropped("Kết nối mic bị ngắt."))}
+                else {self.listen()}
+            }
+        }
+    }
+    /// A phone call or a headset change stops the engine without an error.
+    private func watchAudio() {
+        let center=NotificationCenter.default
+        observers=[
+            center.addObserver(forName:AVAudioSession.interruptionNotification,object:nil,queue:.main) { [weak self] note in
+                let kind=note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                if kind == AVAudioSession.InterruptionType.began.rawValue {self?.finish(.dropped("Mic bị ứng dụng khác tạm dừng."))}
+            },
+            center.addObserver(forName:.AVAudioEngineConfigurationChange,object:engine,queue:.main) { [weak self] _ in
+                guard let self=self,!self.engine.isRunning else{return}
+                self.finish(.dropped("Thiết bị âm thanh vừa thay đổi."))
+            }
+        ]
     }
     private func capture() {
         timeout?.cancel()
@@ -94,8 +131,9 @@ final class PhoneMic {
             let format=input.outputFormat(forBus:0)
             guard format.sampleRate>0,format.channelCount>0,
                   let pcm=AVAudioFormat(commonFormat:.pcmFormatInt16,sampleRate:16000,channels:1,interleaved:false),
-                  let convert=AVAudioConverter(from:format,to:pcm) else {finish("Không mở được mic.");return}
+                  let convert=AVAudioConverter(from:format,to:pcm) else {finish(.dropped("Không mở được mic."));return}
             var waiting=Data()
+            var blocked:Date?
             input.installTap(onBus:0,bufferSize:1024,format:format){ [weak self] buffer,_ in
                 guard let self=self, let out=AVAudioPCMBuffer(pcmFormat:pcm,
                           frameCapacity:AVAudioFrameCount(ceil(Double(buffer.frameLength)*16000/format.sampleRate))+32) else{return}
@@ -110,29 +148,43 @@ final class PhoneMic {
                 guard count>0 else{return}
                 let frames=Data(waiting.prefix(count))
                 waiting.removeFirst(count)
-                guard self.slots.wait(timeout:.now()) == .success else{return}
-                self.connection.send(content:frames,completion:.contentProcessed{[weak self] error in
+                guard self.slots.wait(timeout:.now()) == .success else {
+                    // Nothing has left the phone for a while: the network is gone.
+                    let since=blocked ?? Date()
+                    blocked=since
+                    if Date().timeIntervalSince(since)>4 {
+                        DispatchQueue.main.async {[weak self] in self?.finish(.dropped("Kết nối mic bị ngắt."))}
+                    }
+                    return
+                }
+                blocked=nil
+                self.connection.send(content:frames,completion:.contentProcessed{[weak self,slots=self.slots] error in
+                    // Always return the slot: iOS crashes when a semaphore in use goes away.
+                    slots.signal()
                     guard let self=self else{return}
-                    self.slots.signal()
-                    if error != nil {DispatchQueue.main.async {self.finish("Kết nối mic bị ngắt.")}}
+                    if error != nil {DispatchQueue.main.async {self.finish(.dropped("Kết nối mic bị ngắt."))}}
                 })
             }
             installed=true
             engine.prepare();try engine.start()
-            streaming=true;state?("Đang truyền mic trong mạng nội bộ.",true)
-        }catch{finish("Không mở được mic. Kiểm tra quyền micro.")}
+            streaming=true;watchAudio();state?(.live)
+        }catch{finish(.dropped("Không mở được mic. Kiểm tra quyền micro."))}
     }
-    func stop() { finish("") }
-    private func finish(_ message:String) {
+    func stop() { finish(.ended("")) }
+    private func finish(_ event:MicEvent) {
         if stopped{return}
         stopped=true
         timeout?.cancel()
+        for observer in observers {NotificationCenter.default.removeObserver(observer)}
+        observers=[]
         connection.stateUpdateHandler=nil
-        connection.cancel()
+        // cancel() closes TLS properly, which tells the PC that the person stopped.
+        // After forceCancel() the PC keeps the link for a while.
+        if case .dropped = event {connection.forceCancel()} else {connection.cancel()}
         engine.stop()
         if installed {engine.inputNode.removeTap(onBus:0)}
         if installed || streaming {try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
-        state?(message,false)
+        state?(event)
         state=nil
     }
 }

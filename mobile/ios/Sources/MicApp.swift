@@ -92,10 +92,12 @@ private struct MicView: View {
     private var tapped=false
     private var wordsBefore=""
     private var attempt=0
+    private var micLive=false
+    private var resumeUntil:Date?
 
     func leave() {
         attempt += 1
-        mic?.stop();mic=nil
+        mic?.stop();endMic()
         stopWords()
         status=""
     }
@@ -106,14 +108,42 @@ private struct MicView: View {
             Task { @MainActor in
                 guard current==self.attempt else{return}
                 guard allowed else {self.status="Hãy cấp quyền micro.";return}
-                let mic=PhoneMic(link);self.mic=mic;self.status="Đang kết nối…"
-                mic.start(token:link.token){[weak self,weak mic] text,live in
-                    guard let self=self, self.mic === mic else{return}
-                    self.status=text
-                    if !live {self.mic=nil}
-                }
+                // iOS stops the microphone when the screen locks, so keep it on during a call.
+                UIApplication.shared.isIdleTimerDisabled=true
+                self.status="Đang kết nối…"
+                self.connect(link,current)
             }
         }
+    }
+    private func connect(_ link:MicLink,_ current:Int) {
+        let mic=PhoneMic(link);self.mic=mic
+        mic.start(token:link.token){[weak self,weak mic] event in
+            guard let self=self, self.mic === mic, current == self.attempt else{return}
+            switch event {
+            case .live:
+                self.micLive=true
+                self.status="Đang truyền mic trong mạng nội bộ. Hãy giữ ứng dụng này mở; màn hình sẽ luôn sáng."
+            case .ended(let text):
+                self.endMic();self.status=text
+            case .dropped(let text):
+                self.retry(link,current,text)
+            }
+        }
+    }
+    /// Tries the same link again while the PC still accepts it. A link that never worked is not retried.
+    private func retry(_ link:MicLink,_ current:Int,_ reason:String) {
+        if micLive {micLive=false;resumeUntil=Date().addingTimeInterval(PhoneMic.resumeWindow)}
+        guard let until=resumeUntil, Date()<until else {endMic();status=reason;return}
+        status="Mất kết nối. Đang nối lại…"
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds:1_000_000_000)
+            guard let self=self, current == self.attempt else{return}
+            self.connect(link,current)
+        }
+    }
+    private func endMic() {
+        mic=nil;micLive=false;resumeUntil=nil
+        UIApplication.shared.isIdleTimerDisabled=false
     }
     func startWords() {
         guard let speech=speech,speech.supportsOnDeviceRecognition,speech.isAvailable else {

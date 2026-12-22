@@ -94,9 +94,13 @@ func (d *desktop) startPhoneMic() {
 		}
 		setStatus("waiting", link, base64.StdEncoding.EncodeToString(png), false)
 		linked := false
-		err = listener.Serve(ctx, output.WriteFrame, func() {
+		err = listener.Serve(ctx, output.WriteFrame, func(state phonemic.State) {
 			linked = true
-			setStatus("live", "", "", false)
+			if state == phonemic.Reconnecting {
+				setStatus("reconnecting", "", "", false)
+			} else {
+				setStatus("live", "", "", false)
+			}
 		})
 		if ctx.Err() != nil {
 			return

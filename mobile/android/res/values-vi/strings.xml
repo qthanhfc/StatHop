@@ -36,6 +36,8 @@
     <string name="mic_listening">Đang nghe…</string>
     <string name="mic_no_words">Chưa nhận được chữ.</string>
     <string name="mic_connecting">Đang kết nối mic…</string>
-    <string name="mic_live">Đang truyền mic trong mạng nội bộ.</string>
+    <string name="mic_live">Đang truyền mic trong mạng nội bộ. Hãy giữ ứng dụng này mở; màn hình sẽ luôn sáng.</string>
+    <string name="mic_reconnecting">Mất kết nối. Đang nối lại…</string>
+    <string name="mic_ended">PC đã dừng mic.</string>
     <string name="mic_failed">Không kết nối được. Kiểm tra mã mới, cùng Wi-Fi, Android 10 trở lên và VB-CABLE trên PC.</string>
 </resources>
