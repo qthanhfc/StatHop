@@ -234,6 +234,19 @@ function updateTool(data) {
 function localTime(when) {
   return when && Number.isFinite(Date.parse(new Date(when))) ? new Date(when).toLocaleString(studioLocale()) : "—";
 }
+let shutdownTimer;
+function renderShutdown(left) {
+  clearInterval(shutdownTimer);
+  const ends = performance.now() + left;
+  const tick = () => {
+    const seconds = Math.ceil((ends - performance.now()) / 1000);
+    byID("shutdown-bar").hidden = seconds <= 0;
+    byID("shutdown-left").textContent = Math.max(0, seconds) + (studioEnglish ? " s" : " giây");
+    if (seconds <= 0) clearInterval(shutdownTimer);
+  };
+  tick();
+  if (left > 0) shutdownTimer = setInterval(tick, 250);
+}
 function showFeedback(message) {
   byID("desktop-toast").hidden = !message;
   byID("desktop-toast").querySelector("span").textContent = message || "";
@@ -632,6 +645,7 @@ function renderDesktop(data) {
   if (data.Sources) renderSourceChecks(data.Sources);
   if (!data.Sources) for (const btn of document.querySelectorAll("[data-vps]")) btn.disabled=true;
   if (tool) updateTool(data);
+  renderShutdown(data.ShutdownIn || 0);
   const message = data.Feedback || data.Notice || "";
   if (priorMessage !== message || message && activePage !== "devices" && byID("desktop-toast").dataset.page !== activePage) {
     priorMessage = message;

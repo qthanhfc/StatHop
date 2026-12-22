@@ -3151,6 +3151,41 @@ test("system controls respect PC settings and ask before shutdown", async () => 
   assert.equal(actions[1].action,"system_lock");
 });
 
+test("a requested shutdown can be cancelled from the same button", async () => {
+  const polls = [], actions = []; let left = 0;
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:actions.length+1,playback:true,shutdownIn:left,system:{system_shutdown:true,system_cancel_shutdown:left>0}});
+    if (path === "/api/media/actions") {
+      actions.push(JSON.parse(options.body));
+      return response({result:"requested",next:actions.length+1});
+    }
+    throw new Error(path);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
+  phone.window.confirm = () => true;
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  const button = phone["sys-shutdown"];
+  assert.equal(button.textContent, "Tắt máy");
+  await button.dispatch("click");
+  assert.match(button.textContent, /^Hủy tắt máy · 30 giây$/);
+  left = 12;
+  await polls.shift()();
+  assert.match(button.textContent, /^Hủy tắt máy · 12 giây$/);
+  assert.equal(button.disabled, false);
+  phone.window.confirm = () => { throw new Error("Cancelling should not ask"); };
+  await button.dispatch("click");
+  assert.deepEqual(actions.map(item => item.action), ["system_shutdown", "system_cancel_shutdown"]);
+  assert.equal(button.textContent, "Tắt máy");
+  assert.match(phone["media-status"].textContent, /Đã hủy tắt máy/);
+  // Another phone or the PC can cancel as well.
+  left = 8; await polls.shift()();
+  assert.equal(button.dataset.cancel, "true");
+  left = 0; await polls.shift()();
+  assert.equal(button.dataset.cancel, "false");
+});
+
 test("Talk starts only offline Vietnamese recognition and keeps the keyboard closed", async () => {
   let engine, checked;
   class Speech {

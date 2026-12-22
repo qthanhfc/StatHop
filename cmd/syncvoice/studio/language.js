@@ -1,6 +1,8 @@
 "use strict";
 
 const studioEnglishLabels = {
+  "Máy tính sẽ tắt sau": "This PC will shut down in",
+  "Hủy tắt máy": "Cancel shutdown",
   "Điện thoại đã ghép đôi và mã QR để ghép thêm.": "Paired phones and the QR code for pairing more.",
   "Điện thoại kết nối qua mạng nội bộ, cùng Wi-Fi hoặc cùng bộ phát.": "Phones connect over your local network, on the same Wi-Fi or router.",
   "Hủy": "Cancel",

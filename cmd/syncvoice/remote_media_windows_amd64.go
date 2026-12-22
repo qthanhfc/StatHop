@@ -19,6 +19,9 @@ type remoteMedia struct {
 	device       string
 	coverEnabled bool
 	system       map[receiver.MediaAction]bool
+	shutdownAt   time.Time
+	// shutdownChanged runs outside mu after a shutdown is requested or cancelled.
+	shutdownChanged func()
 }
 
 func (m *remoteMedia) setSystem(settings map[receiver.MediaAction]bool) {
@@ -31,6 +34,9 @@ func (m *remoteMedia) setSystem(settings map[receiver.MediaAction]bool) {
 }
 
 func (m *remoteMedia) systemAllowed(action receiver.MediaAction) bool {
+	if action == receiver.MediaSystemCancelShutdown {
+		return m.shutdownIn() > 0
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if action == receiver.MediaSystemMute {

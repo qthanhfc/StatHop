@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMediaShortcutRequiresConfiguredConfirmation(t *testing.T) {
@@ -102,6 +103,60 @@ func TestSystemCaptureRequiresPermissionConfirmationAndNoReplay(t *testing.T) {
 	assertStatus(t, request(s, "GET", "/api/media/capture/1", phoneToken, ""), http.StatusOK)
 	allowed = false
 	assertStatus(t, request(s, "GET", "/api/media/capture/1", phoneToken, ""), http.StatusNotFound)
+}
+
+func TestShutdownCanBeCancelledOnlyWhileItCountsDown(t *testing.T) {
+	s := newServer(testAddress, "PC", nil, nil)
+	defer s.Close()
+	left := time.Duration(0)
+	var actions []MediaAction
+	s.options.Media = MediaOptions{
+		Playback: func(MediaAction) bool { return true },
+		SystemAvailable: func(action MediaAction) bool {
+			return action == MediaSystemShutdown || action == MediaSystemCancelShutdown && left > 0
+		},
+		System: func(action MediaAction) bool {
+			actions = append(actions, action)
+			left = 0
+			if action == MediaSystemShutdown {
+				left = 29500 * time.Millisecond
+			}
+			return true
+		},
+		ShutdownIn: func() time.Duration { return left },
+	}
+	assertStatus(t, pairRequest(s, qrCode(t, s), phoneToken), http.StatusOK)
+	id := s.Devices()[0].ID
+	if err := s.SetDeviceAccess(id, UseMedia|UseInput); err != nil {
+		t.Fatal(err)
+	}
+	info := func(want string) {
+		t.Helper()
+		if body := request(s, "GET", "/api/media", phoneToken, "").Body.String(); !strings.Contains(body, want) {
+			t.Fatalf("missing %s in %s", want, body)
+		}
+	}
+	info(`"system_cancel_shutdown":false`)
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, `{"sequence":1,"action":"system_cancel_shutdown"}`), http.StatusForbidden)
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, `{"sequence":1,"action":"system_shutdown"}`), http.StatusForbidden)
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, `{"sequence":1,"action":"system_shutdown","confirmed":true}`), http.StatusOK)
+	info(`"system_cancel_shutdown":true`)
+	info(`"shutdownIn":30`)
+	if err := s.SetDeviceAccess(id, UseMedia); err != nil {
+		t.Fatal(err)
+	}
+	if body := request(s, "GET", "/api/media", phoneToken, "").Body.String(); strings.Contains(body, "shutdown") {
+		t.Fatalf("a phone without input access sees %s", body)
+	}
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, `{"sequence":2,"action":"system_cancel_shutdown"}`), http.StatusForbidden)
+	if err := s.SetDeviceAccess(id, UseMedia|UseInput); err != nil {
+		t.Fatal(err)
+	}
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, `{"sequence":2,"action":"system_cancel_shutdown"}`), http.StatusOK)
+	info(`"system_cancel_shutdown":false`)
+	if len(actions) != 2 || actions[1] != MediaSystemCancelShutdown {
+		t.Fatal(actions)
+	}
 }
 
 func TestMediaUsesPairedSessionsAndReplaysCompletedActions(t *testing.T) {

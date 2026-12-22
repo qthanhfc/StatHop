@@ -126,6 +126,8 @@
 .file-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .file-actions .btn {justify-content:start;padding:0 10px;font-size:12.5px;white-space:normal}
 #desktop-toast {display:flex;align-items:center;gap:12px;position:fixed;right:22px;bottom:20px;z-index:5;color:#e8ebef;background:#17222c;border:1px solid #2b4256;border-radius:12px;padding:12px 16px;max-width:min(480px,80vw);font:13px/1.5 Inter,sans-serif;overflow-wrap:anywhere}
+#shutdown-bar { position:fixed; z-index:9; top:14px; left:50%; transform:translateX(-50%); max-width:calc(100vw - 28px); box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:10px 10px 10px 18px; border:1px solid #7f3b3f; border-radius:14px; background:#2a1517; color:#fecaca; font:600 14px var(--sv-ui); box-shadow:0 10px 40px #0009; }
+#shutdown-bar .btn { background:#f87171; border-color:transparent; color:#07090c; font-weight:600; }
 #desktop-toast button {font-size:22px;background:transparent;border:none;color:#9aa2ad;cursor:pointer}
 #desk-dialog {width:min(560px,90vw);max-height:85vh;background:#12151a;padding:22px;border-radius:16px;border:1px solid #2a303a;font:13px/1.5 Inter,sans-serif;color:#e8ebef;overflow:auto;box-sizing:border-box}
 #desk-dialog::backdrop {background:#020407ae}

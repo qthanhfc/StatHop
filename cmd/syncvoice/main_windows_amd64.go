@@ -139,6 +139,7 @@ func run(background bool) error {
 	app.filePaste.editor = app.editor
 	app.remoteMedia.configure(app.remote.MediaSource, app.remote.MediaDevice, app.remote.MediaCover)
 	app.remoteMedia.setSystem(app.remote.System)
+	app.remoteMedia.shutdownChanged = func() { app.onUI(app.showShutdown) }
 	defer app.editor.Close()
 	defer app.trackpad.release()
 	if err := app.createWindow(icon); err != nil {
@@ -377,6 +378,14 @@ func (d *desktop) showWindow() {
 		win.ShowWindow(hwnd, win.SW_RESTORE)
 	}
 	win.SetForegroundWindow(hwnd)
+}
+
+// The PC may be unattended, so a phone's shutdown request brings its cancel button forward.
+func (d *desktop) showShutdown() {
+	if d.remoteMedia.shutdownIn() > 0 {
+		d.showWindow()
+	}
+	d.studio.refresh()
 }
 
 func (d *desktop) reloadNetworks() {

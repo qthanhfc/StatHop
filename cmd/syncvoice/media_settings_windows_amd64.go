@@ -133,6 +133,7 @@ func (s *windowsMediaSettings) mediaOptions(editor *windowsEditTracker, settings
 		Cover:           settings.cover,
 		SystemAvailable: settings.systemAllowed,
 		System:          settings.runSystem,
+		ShutdownIn:      settings.shutdownIn,
 		Capture:         captureRemoteScreen,
 		Apps:            s.apps, Icon: s.icon, Launch: s.launch,
 	}

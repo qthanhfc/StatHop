@@ -278,6 +278,10 @@ func (s *studioView) desktopAction(r studioAction) bool {
 			d.applyLanguage()
 			d.savePreferences()
 		}
+	case "cancel-shutdown":
+		if !d.remoteMedia.cancelShutdown() {
+			s.feedback = d.text("Chưa hủy được lệnh tắt máy. Hãy thử lại ngay.", "Could not cancel the shutdown. Try again now.")
+		}
 	case "start-menu":
 		d.addToStartMenu()
 	case "security":

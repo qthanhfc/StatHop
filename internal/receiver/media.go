@@ -26,6 +26,8 @@ const (
 	MediaSystemShutdown MediaAction = "system_shutdown"
 	MediaSystemCapture  MediaAction = "system_capture"
 	MediaSystemMute     MediaAction = "system_mute"
+	// Offered only while a shutdown requested in StatHop is counting down.
+	MediaSystemCancelShutdown MediaAction = "system_cancel_shutdown"
 )
 
 type MediaApp struct {
@@ -51,7 +53,9 @@ type MediaOptions struct {
 	Cover           func() ([]byte, string)
 	SystemAvailable func(MediaAction) bool
 	System          func(MediaAction) bool
-	Capture         func() []byte
+	// ShutdownIn returns the time left before a requested shutdown, or zero.
+	ShutdownIn func() time.Duration
+	Capture    func() []byte
 	// Audio reads the default output for an empty action. Volume and mute actions return the resulting state.
 	Audio  func(MediaAction) (MediaAudioState, bool)
 	Apps   func() []MediaApp
@@ -150,6 +154,7 @@ func (s *Server) mediaInfo(w http.ResponseWriter, r *http.Request) {
 		Duration      int64                `json:"duration,omitempty"`
 		CanSeek       bool                 `json:"canSeek,omitempty"`
 		System        map[MediaAction]bool `json:"system,omitempty"`
+		ShutdownIn    int                  `json:"shutdownIn,omitempty"`
 		MuteShortcut  *bool                `json:"muteShortcut,omitempty"`
 		Paused        bool                 `json:"paused,omitempty"`
 		*MediaAudioState
@@ -164,6 +169,10 @@ func (s *Server) mediaInfo(w http.ResponseWriter, r *http.Request) {
 		info.System = make(map[MediaAction]bool)
 		for _, action := range []MediaAction{MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCapture} {
 			info.System[action] = options.SystemAvailable(action)
+		}
+		if options.ShutdownIn != nil {
+			info.ShutdownIn = int((options.ShutdownIn() + time.Second - 1) / time.Second)
+			info.System[MediaSystemCancelShutdown] = info.ShutdownIn > 0
 		}
 	}
 	if allowMedia && options.NowPlaying != nil {
@@ -323,7 +332,7 @@ func mediaActionAccess(action MediaAction) Access {
 
 func isSystemAction(action MediaAction) bool {
 	switch action {
-	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCapture:
+	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCancelShutdown, MediaSystemCapture:
 		return true
 	}
 	return false
@@ -346,7 +355,7 @@ func validMediaCommand(command mediaCommand) bool {
 		return validMediaID(command.AppID) && command.Position == 0
 	case MediaSeek:
 		return command.AppID == "" && command.Position >= 0 && command.Position <= 7*24*3600
-	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCapture:
+	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCancelShutdown, MediaSystemCapture:
 		return command.AppID == "" && command.Position == 0
 	default:
 		return false
@@ -399,7 +408,7 @@ func (o MediaOptions) apply(command mediaCommand) mediaResponse {
 		if o.Seek != nil && o.Seek(command.Position) {
 			return mediaResponse{Result: "requested"}
 		}
-	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown:
+	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCancelShutdown:
 		if o.System != nil && o.System(command.Action) {
 			return mediaResponse{Result: "requested"}
 		}

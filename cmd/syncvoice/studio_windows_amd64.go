@@ -395,6 +395,7 @@ type studioState struct {
 	Phones                   []studioDevice
 	QR, Origin, Port, Notice string
 	Expires                  int64
+	ShutdownIn               int64
 	Expired                  bool
 	Page, Name, Version      string
 	English, Startup         bool
@@ -438,6 +439,7 @@ func (s *studioView) refresh() {
 		state.QR = s.qr
 		state.Expires = d.expires.UnixMilli()
 	}
+	state.ShutdownIn = d.remoteMedia.shutdownIn().Milliseconds()
 	remotePhones := make(map[string]studioRemotePhone)
 	if d.server != nil {
 		state.Origin = d.server.Origin()
