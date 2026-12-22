@@ -24,6 +24,9 @@ jobs:
       - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.27.4'
+      # The window tests need the common controls manifest, which Git ignores.
+      - run: go generate ./cmd/syncvoice
+        if: runner.os == 'Windows'
       - run: go test ./...
       - run: go vet ./...
       - run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
@@ -38,7 +41,7 @@ jobs:
       - run: node internal/receiver/web/quickedit.test.mjs
       - run: pwsh -File scripts/build.ps1 -Version v0.0.0-ci
         if: runner.os == 'Windows'
-      - run: govulncheck -mode=binary ./dist/v0.0.0-ci/SyncVoice.exe
+      - run: govulncheck -mode=binary ./dist/v0.0.0-ci/StatHop.exe
         if: runner.os == 'Windows'
 
   release:
@@ -62,7 +65,7 @@ jobs:
           $assets = foreach ($target in $targets) {
             ./scripts/build.ps1 -Version $env:GITHUB_REF_NAME -Target $target | Out-Host
             if ($target -eq 'windows-x64') {
-              govulncheck -mode=binary "dist/$env:GITHUB_REF_NAME/SyncVoice.exe" | Out-Host
+              govulncheck -mode=binary "dist/$env:GITHUB_REF_NAME/StatHop.exe" | Out-Host
               if ($LASTEXITCODE -ne 0) { throw 'Windows binary vulnerability check failed' }
             }
             $archive = "dist/SyncVoice-$env:GITHUB_REF_NAME-$target.zip"
