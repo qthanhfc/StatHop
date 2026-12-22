@@ -24,6 +24,7 @@ func (d *desktop) changeOutput() {
 	index := d.outputChoice.CurrentIndex()
 	if !d.updatingOutput && index >= 0 && index < len(d.outputCodes) {
 		d.output.Select(d.outputCodes[index])
+		d.savePreferences()
 		d.refreshOutputChoices()
 	}
 }

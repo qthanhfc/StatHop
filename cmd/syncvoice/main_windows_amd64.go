@@ -76,6 +76,7 @@ type desktop struct {
 	outputLabel         *walk.Label
 	outputHint          *walk.Label
 	output              translation.Settings
+	preferencesPath     string
 	outputCodes         []translation.Language
 	updatingOutput      bool
 	statusText          locale.Text
@@ -134,6 +135,7 @@ func run(background bool) error {
 		rememberStartup: remembered != nil && remembered.NeverPaired(),
 	}
 	defer app.dnsFilter.Close()
+	app.restorePreferences(desktopPreferencesPath())
 	app.filePaste.editor = app.editor
 	app.remoteMedia.configure(app.remote.MediaSource, app.remote.MediaDevice, app.remote.MediaCover)
 	app.remoteMedia.setSystem(app.remote.System)

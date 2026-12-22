@@ -110,6 +110,31 @@ func TestOutputCatalogKeepsTheSelectionWhenServiceOrModelIsUnavailable(t *testin
 	}
 }
 
+func TestRestoredOutputWaitsForItsModel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`[{"code":"en","name":"English","targets":["ja"]},{"code":"ja","name":"Japanese","targets":["en"]}]`))
+	}))
+	defer server.Close()
+	var settings Settings
+	for _, invalid := range []Language{"", "auto", Original, " ja"} {
+		settings.Restore(LanguageOption{Code: invalid})
+		if settings.Selected() != Original || settings.Choice() != (LanguageOption{}) {
+			t.Fatalf("restored invalid code %q", invalid)
+		}
+	}
+	settings.Restore(LanguageOption{Code: "ja", Unavailable: true})
+	if status := settings.Status(); status.Selected != "ja" || len(status.Options) != 1 || !status.Options[0].Unavailable || status.Options[0].Name != "ja" {
+		t.Fatalf("status before the provider answers = %+v", status)
+	}
+	settings.refresh(t.Context(), server.URL+"/languages")
+	if status := settings.Status(); status.Selected != "ja" || len(status.Options) != 2 || status.Options[1].Unavailable {
+		t.Fatalf("status with the model installed = %+v", status)
+	}
+	if settings.Choice().Unavailable {
+		t.Fatal("availability should not be saved")
+	}
+}
+
 func TestCatalogKeepsProviderNamesForOtherLanguages(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte(`[
