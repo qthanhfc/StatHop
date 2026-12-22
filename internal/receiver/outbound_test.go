@@ -117,6 +117,33 @@ func TestOutboundFilesAreSharedOnlyWithSelectedPhones(t *testing.T) {
 	}
 }
 
+func TestRevokingAnOutboundFileOnlyRemovesTheSelectedPhonesGrant(t *testing.T) {
+	server := testOutboundServer(t)
+	for _, token := range []string{phoneToken, otherToken} {
+		assertStatus(t, pairRequest(server, qrCode(t, server), token), http.StatusOK)
+	}
+	devices := server.Devices()
+	path := writeOutboundTestFile(t, t.TempDir(), "notes.txt", []byte("notes"))
+	result, err := server.QueueFiles([]uint64{devices[0].ID, devices[1].ID}, []string{path})
+	if err != nil || result.Queued != 1 || result.Sizes[0] != 5 {
+		t.Fatalf("queue: %+v, %v", result, err)
+	}
+	first := readTestInbox(t, server, phoneToken).Files[0]
+	second := readTestInbox(t, server, otherToken).Files[0]
+	if !server.RevokeFile(result.IDs[0], devices[0].ID) || server.RevokeFile(result.IDs[0], devices[0].ID) {
+		t.Fatal("expected exactly one revocation of the first grant")
+	}
+	if len(readTestInbox(t, server, phoneToken).Files) != 0 {
+		t.Fatal("revoked file still appears in the first inbox")
+	}
+	assertStatus(t, request(server, "GET", first.Download, "", ""), http.StatusNotFound)
+	assertStatus(t, request(server, "GET", second.Download, "", ""), http.StatusOK)
+	receipts := server.DeliveryStatus(result.IDs[0])
+	if receipts[0].State != "revoked" || receipts[1].State != "queued" {
+		t.Fatalf("unexpected delivery states: %+v", receipts)
+	}
+}
+
 func TestOutboundWakesInboxAndExpires(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server := testOutboundServer(t)

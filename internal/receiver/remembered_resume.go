@@ -137,6 +137,21 @@ func (s *Server) clearRememberProofs(key string) {
 func (s *Server) ForgetPhone(key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.forgetPhoneLocked(key)
+}
+
+func (s *Server) ForgetDevice(id uint64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, phone := range s.sessions {
+		if phone.device.ID == id && phone.rememberedKey != "" {
+			return s.forgetPhoneLocked(phone.rememberedKey)
+		}
+	}
+	return ErrDeviceNotFound
+}
+
+func (s *Server) forgetPhoneLocked(key string) error {
 	if s.options.Remembered == nil {
 		return ErrDeviceNotFound
 	}

@@ -30,6 +30,17 @@ func (f Folder) Label() string {
 	return filepath.Base(f.Path)
 }
 
+// Prepare creates the default receiving folder on first use.
+func (f Folder) Prepare() error {
+	if f.Path == "" {
+		return fs.ErrNotExist
+	}
+	if f.create {
+		return os.MkdirAll(f.Path, 0700)
+	}
+	return nil
+}
+
 type Settings struct {
 	mu       sync.RWMutex
 	policy   Policy
@@ -198,10 +209,8 @@ func (f Folder) StageWithReserve(src io.Reader, original, extension string, size
 		strings.ContainsFunc(extension[1:], func(r rune) bool { return r < 'a' || r > 'z' }) {
 		return nil, fs.ErrInvalid
 	}
-	if f.create {
-		if err := os.MkdirAll(f.Path, 0700); err != nil {
-			return nil, err
-		}
+	if err := f.Prepare(); err != nil {
+		return nil, err
 	}
 	if err := ensureSpace(f.Path, size, reserveMiB); err != nil {
 		return nil, err

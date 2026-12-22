@@ -55,10 +55,15 @@ func TestRememberedPhoneReusesItsIdentityAfterRestart(t *testing.T) {
 	if store.HasPhones() {
 		t.Fatal("invalid QR enrolled a phone")
 	}
+	beforePairing := time.Now()
 	first := pair(qrCode(t, server))
 	assertStatus(t, first, http.StatusOK)
 	if !decodeJSON[sessionInfo](t, first).Remembered {
 		t.Fatal("QR did not create a durable phone")
+	}
+	rememberedAt := store.Phones()[0].RememberedAt
+	if rememberedAt.Before(beforePairing) || rememberedAt.After(time.Now()) {
+		t.Fatalf("remembered time %v is outside the enrollment", rememberedAt)
 	}
 	if err = server.RenameDevice(server.Devices()[0].ID, "iPhone nhà"); err != nil {
 		t.Fatal(err)
@@ -73,6 +78,9 @@ func TestRememberedPhoneReusesItsIdentityAfterRestart(t *testing.T) {
 	}
 	if reopened.Network() != "Wi-Fi" {
 		t.Fatal("the paired network interface was not kept")
+	}
+	if !reopened.Phones()[0].RememberedAt.Equal(rememberedAt) {
+		t.Fatal("the remembered time changed after renaming and reopening")
 	}
 	next := newServer(testAddress, "PC", nil, nil)
 	defer next.Close()

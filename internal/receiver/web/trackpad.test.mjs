@@ -243,6 +243,32 @@ test("two-finger tap produces a right click without moving the cursor", async ()
   assert.deepEqual(page.events(), [{ kind: "click", button: "right" }]);
 });
 
+test("PC trackpad settings update while connected and govern gestures", async () => {
+  let changed = false;
+  const options = {speed:2, speedRevision:1, acceleration:false, naturalScroll:false, vibrate:false,
+    twoFinger:"left", swipeHorizontal:"switch", swipeUp:"task-view", holdDrag:false};
+  const page = loadTrackpad({intercept(path, _, body) {
+    if (path.endsWith("/start")) return reply({result:"active", next:1, leaseMs:2500, modifiers:true, preferences:options});
+    if (path.endsWith("/events")) return reply({result:"sent", next:body.sequence+1, preferences:changed ? {...options, twoFinger:"off"} : options});
+  }});
+  await page.start();
+  page.down(1, 10, 10); page.down(2, 40, 10); page.up(1, 10, 10); page.up(2, 40, 10);
+  await settle();
+  assert.deepEqual(page.events(), [{kind:"click",button:"left"}]);
+  changed = true;
+  await page.tick(624);
+  page.down(3, 10, 10); page.down(4, 40, 10); page.up(3, 10, 10); page.up(4, 40, 10);
+  await settle();
+  assert.equal(page.events().length, 1);
+  page.down(5, 10, 10); await page.tick(450); page.up(5, 10, 10);
+  assert.equal(page.events().length, 1);
+  page.down(6, 10, 10); page.down(7, 40, 10); page.down(8, 70, 10);
+  page.move(6, 70, 10); page.move(7, 100, 10); page.move(8, 130, 10);
+  page.up(6,70,10); page.up(7,100,10); page.up(8,130,10);
+  await settle();
+  assert.deepEqual(page.events().at(-1), {kind:"gesture",key:"next-window"});
+});
+
 test("two-finger scrolling does not turn into cursor movement after a finger lifts", async () => {
   const page = loadTrackpad();
   await page.start();
@@ -490,4 +516,53 @@ test("an invalid activation response cannot start an unbounded control session",
   await page.start(); await page.tick(10000);
   assert.equal(page["trackpad-left"].disabled, true);
   assert.equal(page.frames().length, 0);
+});
+
+test("the side scroll strip never clicks or toggles hold on tap and swipe", async () => {
+  const page = loadTrackpad();
+  await page.start();
+  const strip = page["trackpad-scroll"];
+  strip.getBoundingClientRect = () => ({top: 10, height: 200});
+  const point = (action, id, y) => strip.dispatch(action, {
+    pointerId: id, clientX: 16, clientY: y, currentTarget: strip, stopPropagation() {},
+  });
+  point("pointerdown", 1, 12);
+  point("pointerup", 1, 12);
+  await page.tick(24);
+  point("pointerdown", 2, 20);
+  point("pointermove", 2, 45);
+  point("pointerup", 2, 60);
+  await page.tick(24);
+  assert.deepEqual(page.events(), [{kind:"scroll", dx:0, dy:120}, {kind:"scroll", dx:0, dy:-80}]);
+  assert.equal(page["trackpad-drag"]["aria-pressed"], "false");
+});
+
+test("modifier buttons hold and release, and clear when leaving Control", async () => {
+  const page = loadTrackpad({ intercept: (path) => path.endsWith("/start") ?
+    reply({ result:"active", next: 1, leaseMs: 2500, modifiers:true }) : undefined });
+  await page.start();
+  for (const key of ["ctrl","alt","shift","win"]) {
+    const button = page["trackpad-key-" + key];
+    assert.equal(button.disabled, false);
+    button.dispatch("click");
+    assert.equal(button["aria-pressed"], "true");
+    await settle();
+    button.dispatch("click");
+    assert.equal(button["aria-pressed"], "false");
+    await settle();
+  }
+  assert.deepEqual(page.events().map(e => e.kind + ":" + e.key),
+    ["keyDown:ctrl","keyUp:ctrl","keyDown:alt","keyUp:alt","keyDown:shift","keyUp:shift","keyDown:win","keyUp:win"]);
+  page["trackpad-key-ctrl"].dispatch("click");
+  await settle();
+  page.setVisible(false);
+  assert.equal(page["trackpad-key-ctrl"]["aria-pressed"], "false");
+  assert.equal(page.calls.at(-1).path, "/api/trackpad/stop");
+});
+
+test("a pointer-only or older PC session leaves modifiers disabled", async () => {
+  const page = loadTrackpad(); await page.start();
+  assert.equal(page["trackpad-key-shift"].disabled, true);
+  page["trackpad-key-shift"].dispatch("click");
+  assert.equal(page.events().length, 0);
 });

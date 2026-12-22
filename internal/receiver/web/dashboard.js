@@ -1,0 +1,590 @@
+"use strict";
+
+function phoneDashboard({ request, recheckSession, preview = false }) {
+  const root = document.documentElement;
+  const page = document.querySelector("#phone-dashboard");
+  const theme = document.querySelector('meta[name="theme-color"]');
+  const node = (id) => document.querySelector("#db-" + id);
+  const background = node("background");
+  const vpsStack = node("vps-stack");
+  const vpsCard = node("vps-card");
+  const dash = "—";
+  const two = (n) => String(n).padStart(2, "0");
+  const setText = (element, value) => {
+    if (element.textContent !== value) element.textContent = value;
+  };
+  const put = (id, value) => setText(node(id), value);
+  const sized = (value, unit, precision = 0) => Number.isFinite(value) ? value.toFixed(precision) + unit : dash;
+  const count = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 });
+  const fullCount = new Intl.NumberFormat("vi");
+  const weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  const hours = (date) => two(date.getUTCHours()) + ":" + two(date.getUTCMinutes());
+  const range = (value, unit, divisor) => {
+    if (!(value?.total > 0) || !Number.isFinite(value.used)) return dash;
+    const show = (bytes) => String(Number((bytes / divisor).toFixed(1)));
+    return show(value.used) + "/" + show(value.total) + unit;
+  };
+  const ratio = (space) => space?.total > 0 ? space.used / space.total * 100 : null;
+  let active = false;
+  let pressedBackground = false;
+  let controller = null;
+  let acknowledgingRevision;
+  let lastPoll = 0;
+  let localClock;
+  let timeZone = "";
+  let clockPlace = "Hà Nội";
+
+  function setDashboardLocation(location) {
+    const nextZone = typeof location?.timezone === "string" ? location.timezone : "";
+    if (timeZone !== nextZone) {
+      timeZone = nextZone;
+      localClock = undefined;
+      if (timeZone) {
+        try {
+          localClock = new Intl.DateTimeFormat("en-GB", {
+            timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+            hour: "2-digit", minute: "2-digit", second: "2-digit",
+          });
+        } catch { /* Older browsers can always use Hanoi time. */ }
+      }
+    }
+    clockPlace = localClock && location?.name ? location.name : "Hà Nội";
+    node("clock-location").title = clockPlace;
+    node("weather-card").setAttribute("aria-label", "Thời tiết · " + clockPlace);
+    clock(Date.now());
+  }
+
+  function dashboardDate(ms) {
+    if (!localClock) return new Date(ms + 7 * 3600000);
+    const parts = Object.fromEntries(localClock.formatToParts(ms).map(({ type, value }) => [type, value]));
+    return new Date(Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second));
+  }
+
+  function gmtOffset(ms, local) {
+    const minutes = Math.round((local.getTime() - ms) / 60000);
+    if (minutes === 0) return "GMT";
+    const magnitude = Math.abs(minutes);
+    const fraction = magnitude % 60;
+    return "GMT" + (minutes < 0 ? "-" : "+") + Math.floor(magnitude / 60) + (fraction ? ":" + two(fraction) : "");
+  }
+
+  function clock(now) {
+    const local = dashboardDate(now);
+    const hour = local.getUTCHours();
+    const seconds = local.getUTCSeconds();
+    const progress = Math.round((hour * 60 + local.getUTCMinutes()) / 14.4);
+    put("clock-location", clockPlace + " · " + (localClock ? gmtOffset(now, local) : "GMT+7"));
+    put("clock", hours(local));
+    put("seconds", ":" + two(seconds));
+    put("period", hour < 12 ? "Sáng" : hour < 18 ? "Chiều" : "Tối");
+    put("weekday", weekdays[local.getUTCDay()]);
+    put("date", local.getUTCDate() + " tháng " + (local.getUTCMonth() + 1) + ", " + local.getUTCFullYear());
+    put("day-percent", progress + "%");
+    node("day").value = progress;
+  }
+
+  let focusTime = 25 * 60 * 1000;
+  const timerKey = "syncvoice-pomodoro";
+  const bell = node("pomodoro-bell");
+  // The clip starts with silence so a tap can enable playback without ringing.
+  const bellStart = 0.45;
+  let bellReady = false;
+  let timer = { completed: 0, remaining: focusTime, ends: 0, duration: focusTime };
+  try {
+    const saved = JSON.parse(localStorage.getItem(timerKey));
+    const duration = saved?.duration ?? focusTime;
+    if (Number.isInteger(saved?.completed) && saved.completed >= 0 && saved.completed <= 4 &&
+        Number.isFinite(duration) && duration >= 60000 && duration <= 7200000 &&
+        Number.isFinite(saved.remaining) && saved.remaining > 0 && saved.remaining <= duration &&
+        Number.isFinite(saved.ends) && saved.ends >= 0) timer = { ...saved, duration };
+  } catch { /* The timer can run without storage. */ }
+
+  function saveTimer() {
+    try { localStorage.setItem(timerKey, JSON.stringify(timer)); }
+    catch { /* Keep the current timer in this page. */ }
+  }
+
+  function armPomodoroBell() {
+    if (bellReady || !bell.paused) return;
+    bell.currentTime = 0;
+    void bell.play().then(() => {
+      bellReady = true;
+      if (bell.currentTime < bellStart) bell.pause();
+    }, () => {});
+  }
+
+  function playPomodoroBell() {
+    bell.currentTime = bellStart;
+    void bell.play().then(() => { bellReady = true; }, () => { bellReady = false; });
+  }
+
+  function pomodoro(now) {
+    if (timer.ends && timer.ends <= now) {
+      timer = { completed: Math.min(4, timer.completed + 1), remaining: focusTime, ends: 0, duration: focusTime };
+      saveTimer();
+      playPomodoroBell();
+    }
+    const remaining = Math.ceil((timer.ends ? timer.ends - now : timer.remaining) / 1000);
+    put("timer", two(Math.floor(remaining / 60)) + ":" + two(remaining % 60));
+    put("completed", timer.completed + "/4");
+    for (let i = 1; i <= 4; i++) node("step-" + i).dataset.status = i <= timer.completed ? "done" : "";
+    let status = "Tập trung · còn lại";
+    if (!timer.ends) {
+      if (timer.remaining < timer.duration) status = "Đã tạm dừng";
+      else if (timer.completed === 4) status = "Đã xong 4 phiên";
+      else if (timer.completed > 0) status = "Đã xong phiên";
+    }
+    put("timer-status", status);
+    node("pomodoro").setAttribute("aria-label", timer.ends ? "Tạm dừng" : timer.remaining < timer.duration ? "Tiếp tục" : "Bắt đầu phiên tập trung");
+    node("play").toggleAttribute("hidden", Boolean(timer.ends));
+    node("pause").toggleAttribute("hidden", !timer.ends);
+  }
+
+  if (!preview) node("pomodoro").addEventListener("click", () => {
+    const now = Date.now();
+    pomodoro(now);
+    if (timer.ends) {
+      timer.remaining = timer.ends - now;
+      timer.ends = 0;
+    } else {
+      armPomodoroBell();
+      if (timer.completed === 4) timer.completed = 0;
+      timer.ends = now + timer.remaining;
+    }
+    saveTimer();
+    pomodoro(now);
+  });
+
+  // A running timer can be restored after reloading, before audio has been enabled in this page.
+  document.addEventListener("click", event => {
+    if (active && timer.ends && event.isTrusted) armPomodoroBell();
+  }, { capture: true });
+
+  function weather(w) {
+    put("weather-temperature", sized(w?.temperature, "°"));
+    put("weather-range", "C" + sized(w?.high, "°") + " · T" + sized(w?.low, "°"));
+    put("humidity", sized(w?.humidity, "%"));
+    put("wind", sized(w?.wind, " km/h"));
+    put("uv", sized(w?.uv, ""));
+    const code = w?.code;
+    const conditions = { 0: "Trời quang", 1: "Ít mây", 2: "Mây rải rác", 3: "Nhiều mây" };
+    const description = conditions[code] || (code >= 95 ? "Dông" : code >= 85 || code >= 71 && code <= 77 ? "Tuyết" :
+      code >= 51 ? "Mưa" : code >= 45 ? "Sương mù" : "Thời tiết");
+    put("weather-status", description);
+    node("weather-sun").toggleAttribute("hidden", Number.isFinite(code) && code >= 3);
+  }
+
+  function resetTime(unix, weekly, showDate) {
+    if (!(unix > 0)) return dash;
+    const minutes = Math.ceil((unix * 1000 - Date.now()) / 60000);
+    if (minutes <= 0) return "đang cập nhật";
+    if (!weekly) {
+      if (minutes >= 1440) return Math.floor(minutes / 1440) + " ngày";
+      return Math.floor(minutes / 60) + "g " + two(minutes % 60) + "p";
+    }
+    const reset = dashboardDate(unix * 1000);
+    if (showDate) return two(reset.getUTCDate()) + "/" + two(reset.getUTCMonth() + 1) + " " + hours(reset);
+    const day = reset.getUTCDay() === 0 ? "CN" : "T" + (reset.getUTCDay() + 1);
+    return day + " " + hours(reset);
+  }
+
+  function quota(provider, slot, service) {
+    const tile = node(provider + "-" + slot);
+    const key = slot === "week" ? "week" : "fiveHours";
+    const limit = service?.[key];
+    const group = service?.quotaGroup;
+    const used = limit?.used;
+    const remaining = Number.isFinite(used) && used >= 0 ? Math.max(0, 100 - used) : null;
+    const known = remaining !== null;
+    const unavailable = provider === "antigravity" && !known && service?.quotaWindows?.[key] === false;
+    const label = sized(remaining, "%");
+    const before = tile.dataset.level;
+    let level = unavailable ? "unavailable" : "unknown";
+    if (known) level = remaining < 15 ? "critical" : remaining < 30 ? "high" : "";
+    if (before !== level) tile.dataset.level = level;
+    setText(tile.querySelector(".dash-percent"), label);
+    setText(tile.querySelector(".dash-reset"), resetTime(limit?.reset, slot === "week", provider === "antigravity"));
+    const bar = tile.querySelector("progress");
+    const value = remaining ?? 0;
+    const wasKnown = before === "" || before === "high" || before === "critical";
+    tile.toggleAttribute("data-animate-quota", known && wasKnown);
+    if (bar.value !== value) {
+      tile.style.setProperty("--dash-quota-width", value + "%");
+      bar.value = value;
+    }
+    const description = known ? label + " còn lại" : unavailable ? "Hạn mức không áp dụng" : "Chưa có số liệu";
+    const accessible = group ? description + " · " + group : description;
+    if (bar.getAttribute("aria-valuetext") !== accessible) bar.setAttribute("aria-valuetext", accessible);
+    if (tile.title !== (group || "")) tile.title = group || "";
+  }
+
+  function usage(ai) {
+    const ids = ["claude", "codex", "antigravity"];
+    let newest = 0;
+    for (const id of ids) {
+      const service = ai?.[id];
+      newest = Math.max(newest, Date.parse(service?.updated) || 0);
+      const group = id === "antigravity" ? service?.quotaGroup?.replace(/ Models$/, "") : "";
+      const provider = node(id + "-plan").closest?.(".dash-provider");
+      if (provider) {
+        provider.toggleAttribute("data-usage-stale", !!service?.stale);
+        provider.setAttribute("aria-label", provider.querySelector("h3").textContent + (service?.stale ? " · Dữ liệu cũ" : ""));
+      }
+      put(id + "-plan", service?.plan || group || dash);
+      put(id + "-today", Number.isFinite(service?.today) ? count.format(service.today) : dash);
+      put(id + "-tokens", Number.isFinite(service?.weekTokens) ? count.format(service.weekTokens) : dash);
+      const requests = service?.requests;
+      put(id + "-requests", Number.isFinite(requests) ? (requests >= 10000 ? count : fullCount).format(requests) : dash);
+      quota(id, "short", service);
+      quota(id, "week", service);
+    }
+    put("ai-updated", newest ? hours(dashboardDate(newest)) : dash);
+  }
+
+  function gauge(id, value, unit, detail) {
+    put(id, sized(value, unit));
+    put(id + "-detail", detail);
+    const arc = node(id + "-arc");
+    arc.toggleAttribute("hidden", !Number.isFinite(value) || value <= 0);
+    arc.setAttribute("stroke-dasharray", Math.min(value || 0, 100) + " 100");
+  }
+
+  function capacity(id, space, unit) {
+    put(id + "-volume", range(space, unit, 2 ** 30));
+    node(id + "-bar").value = ratio(space) ?? 0;
+  }
+
+  function network(id, data) {
+    for (const direction of ["down", "up"]) {
+      put(id + "-" + direction, networkRate(data?.[direction]));
+    }
+  }
+
+  function networkRate(rate) {
+    if (!Number.isFinite(rate) || rate < 0) return dash;
+    if (rate >= 1000000) return sized(rate / 1000000, " MB/s", rate >= 100000000 ? 0 : 1);
+    if (rate >= 1000) return sized(rate / 1000, " kB/s", rate >= 100000 ? 0 : 1);
+    return rate > 0 && rate < 1 ? "<1 B/s" : sized(rate, " B/s");
+  }
+
+  function host(identity, fallbackName, online, hostSampleAge) {
+    const age = Number.isFinite(hostSampleAge) ? hostSampleAge : Date.now() - Date.parse(identity?.updated);
+    const data = online && age >= 0 && age < 15000 ? identity : null;
+    put("host-name", [identity?.name || fallbackName, identity?.os].filter(Boolean).join(" · ") || dash);
+    put("host-status", online ? "Trực tuyến" : "Mất kết nối");
+    node("host-dot").dataset.status = online ? "ok" : "down";
+    gauge("cpu", data?.cpu, "%", sized(data?.cpuClockGHz, " GHz", 1));
+    gauge("ram", ratio(data?.memory), "%", range(data?.memory, "G", 2 ** 30));
+    gauge("gpu", data?.gpu, "%", range(data?.gpuMemory, "G", 2 ** 30));
+    const heatSource = data?.temperatureSource === "gpu" ? "GPU" : Number.isFinite(data?.temperature) ? "CPU pkg" : "Chưa có số liệu";
+    gauge("heat", data?.temperature, "°", heatSource);
+    const drive = identity?.diskName;
+    const driveLabel = drive === "all" ? "Tất cả ổ" : /^[A-Z]:$/.test(drive) ? "Ổ " + drive : "Ổ C:";
+    put("drive-name", driveLabel);
+    const driveBar = node("drive-bar");
+    if (driveBar.getAttribute("aria-label") !== driveLabel) driveBar.setAttribute("aria-label", driveLabel);
+    capacity("drive", data?.disk, "G");
+    network("host", data);
+    const uptime = data?.uptimeSeconds;
+    put("host-uptime", Number.isFinite(uptime) ? Math.floor(uptime / 86400) + "d " + two(Math.floor(uptime / 3600) % 24) + "h" : dash);
+    put("fan-label", data?.fanSource === "gpu" ? "Quạt GPU" : data?.fanSource === "board" ? "Quạt bo mạch" : "Quạt");
+    put("fan", Number.isFinite(data?.fanRPM) ? sized(data.fanRPM, " rpm") : "Chưa có RPM");
+  }
+
+  function service(id, name, status, warning = false) {
+    const state = status === 0 ? "down" : status === 1 ? warning ? "warning" : "ok" : "";
+    const dot = node(id + "-dot");
+    dot.dataset.status = state;
+    put(id + "-service", name);
+    node(id + "-service").parentElement?.setAttribute("aria-label", name +
+      (state === "down" ? " · ngừng hoạt động" : state === "warning" ? " · cảnh báo" : state === "ok" ? " · hoạt động" : " · chưa có dữ liệu"));
+  }
+
+  function vps(data) {
+    const configured = Boolean(data);
+    const fresh = configured && data.updated && !data.offline;
+    const sampled = configured && data.updated;
+    put("vps-name", [data?.label || data?.name, data?.os].filter(Boolean).join(" · ") || dash);
+    put("vps-status", fresh ? sized(Number.isFinite(data.uptimeSeconds) ? Math.floor(data.uptimeSeconds / 86400) : null, " ngày") :
+      sampled ? "Đã cũ" : data?.offline ? "Mất kết nối" : configured ? "Chờ dữ liệu" : "Chưa cấu hình");
+    node("vps-dot").dataset.status = fresh ? "ok" : sampled ? "warning" : data?.offline ? "down" : "";
+    put("vcpus", Number.isFinite(data?.vcpus) ? " · " + data.vcpus + " vCPU" : "");
+    put("vps-cpu", sized(data?.cpu, "%"));
+    put("vps-load", "load " + (data?.load ?? [null, null, null]).map((x) => sized(x, "", 2)).join(" · "));
+    capacity("vps-ram", { used: data?.memoryUsed ?? 0, total: data?.memoryTotal }, " GB");
+    capacity("vps-disk", data?.disk, " GiB");
+    network("vps", data);
+    put("ping", sized(data?.pingMS, "ms"));
+    node("ping-label").title = data?.pingSource === "ssh" ? "Độ trễ TCP từ máy tính tới cổng SSH của VPS" : "Độ trễ do nguồn giám sát VPS báo về";
+    const history = data?.cpuHistory?.length ? data.cpuHistory : Number.isFinite(data?.cpu) ? [data.cpu] : [];
+    const chartY = (percent) => (38 - percent * .36).toFixed(2);
+    const points = history.length < 2 ? "" : history.map((p, i) =>
+      (i * 170 / (history.length - 1)).toFixed(2) + "," + chartY(p)).join(" ");
+    node("cpu-line").setAttribute("points", points);
+    node("cpu-area").setAttribute("points", points && points + " 170,40 0,40");
+    const point = node("cpu-point");
+    point.setAttribute("cy", history.length === 1 ? chartY(history[0]) : "0");
+    point.setAttribute("r", history.length === 1 ? "2" : "0");
+
+    const s = fresh ? data.services : null;
+    const sslDays = Number.isFinite(s?.sslExpiry) ? Math.floor((s.sslExpiry * 1000 - Date.now()) / 86400000) : null;
+    service("nginx", "nginx", s?.nginx);
+    service("docker", "docker", s?.docker);
+    service("postgres", "postgres", s?.postgres);
+    service("redis", "redis", s?.redis, s?.redisPercent >= 80);
+    service("ssl", "SSL", sslDays < 0 ? 0 : s?.ssl, sslDays !== null && sslDays <= 14);
+  }
+
+  let servers = [];
+  let selectedVPS = "";
+  let vpsIndex = 0;
+  let slide;
+
+  function renderVPSDeck(list) {
+    servers = list;
+    if (list.length) {
+      const previous = list.findIndex(item => item.id === selectedVPS);
+      vpsIndex = previous < 0 ? Math.min(vpsIndex, list.length - 1) : previous;
+      selectedVPS = list[vpsIndex].id;
+    }
+    node("vps-nav").hidden = list.length < 2;
+    if (list.length > 1) {
+      vpsStack.dataset.layers = String(Math.min(3, list.length));
+      put("vps-index", (vpsIndex + 1) + "/" + list.length);
+    } else {
+      delete vpsStack.dataset.layers;
+      put("vps-announcement", "");
+    }
+    vps(list[vpsIndex]);
+  }
+
+  function moveVPS(step) {
+    if (!active || servers.length < 2) return;
+    vpsIndex = (vpsIndex + step + servers.length) % servers.length;
+    const next = servers[vpsIndex];
+    selectedVPS = next.id;
+    renderVPSDeck(servers);
+    put("vps-announcement", (next.label || next.name || "VPS") + " · " + (vpsIndex + 1) + "/" + servers.length);
+    slide?.cancel();
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      slide = vpsCard.animate?.([
+        { transform: "translateY(" + (step * 16) + "px) scale(.985)", opacity: .72 },
+        { transform: "translateY(0) scale(1)", opacity: 1 },
+      ], { duration: 200, easing: "ease-out" });
+    }
+  }
+
+  node("vps-prev").addEventListener("click", () => moveVPS(-1));
+  node("vps-next").addEventListener("click", () => moveVPS(1));
+  node("vps-nav").addEventListener("keydown", event => {
+    if (!["ArrowUp","ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    moveVPS(event.key === "ArrowUp" ? -1 : 1);
+  });
+
+  let vpsTouch;
+  vpsStack.addEventListener("touchstart", event => {
+    vpsTouch = undefined;
+    if (!active || servers.length < 2 || event.touches.length !== 1) return;
+    const {identifier, clientX, clientY} = event.touches[0];
+    vpsTouch = {identifier, clientX, clientY};
+  }, {passive:true});
+  vpsStack.addEventListener("touchmove", event => {
+    if (!vpsTouch) return;
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || touch.identifier !== vpsTouch.identifier) {
+      vpsTouch = undefined;
+      return;
+    }
+    const x = Math.abs(touch.clientX - vpsTouch.clientX);
+    const y = Math.abs(touch.clientY - vpsTouch.clientY);
+    if (!vpsTouch.claimed && x > 20 && x > y) {
+      vpsTouch = undefined;
+      return;
+    }
+    if (event.cancelable && (vpsTouch.claimed || y >= 12 && y >= x * 1.5)) {
+      event.preventDefault();
+      vpsTouch.claimed = true;
+    }
+  }, {passive:false});
+  vpsStack.addEventListener("touchcancel", () => { vpsTouch = undefined; }, {passive:true});
+  vpsStack.addEventListener("touchend", event => {
+    const start = vpsTouch;
+    vpsTouch = undefined;
+    const touch = event.changedTouches[0];
+    if (!start || !active || servers.length < 2 || event.touches.length || touch?.identifier !== start.identifier) return;
+    if (!start.claimed && !event.cancelable) return;
+    const y = touch.clientY - start.clientY;
+    const x = touch.clientX - start.clientX;
+    if (Math.abs(y) < 42 || Math.abs(y) < Math.abs(x) * 1.5) return;
+    if (event.cancelable) event.preventDefault();
+    moveVPS(y < 0 ? 1 : -1);
+  }, {passive:false});
+
+  const slots = [
+    [".dash-clock", 0, 0, 3, 2], [".dash-weather", 0, 2, 3, 1],
+    [".dash-pomodoro", 0, 3, 3, 1], [".dash-ai", 3, 0, 4, 4],
+    [".dash-computer", 7, 0, 5, 2], ["#db-vps-stack", 7, 2, 5, 2],
+  ];
+  const widgetNodes = slots.map(([selector]) => page.querySelector(selector));
+  let version;
+  let preferredVPS;
+  let previewLayout;
+  function applyLayout(draft) {
+    const items = draft?.widgets ?? [];
+    let custom = false;
+    for (const [i, [, x, y, w, h]] of slots.entries()) {
+      const item = items[i];
+      const widget = widgetNodes[i];
+      widget.hidden = !!item?.hidden;
+      if (item) {
+        const moved = item.x !== x || item.y !== y || item.w !== w || item.h !== h;
+        custom ||= moved || item.hidden;
+        widget.style.setProperty("--layout-area", (item.y + 1) + " / " + (item.x + 1) + " / span " + item.h + " / span " + item.w);
+        widget.style.setProperty("--layout-order", String(item.y * 12 + item.x + 1));
+      } else {
+        widget.style.removeProperty("--layout-area");
+        widget.style.removeProperty("--layout-order");
+      }
+    }
+    page.toggleAttribute("data-custom-layout", custom);
+    node("layout-mode").hidden = !widgetNodes[4].hidden;
+    page.querySelector(".dash-left").hidden = widgetNodes.slice(0, 3).every(widget => widget.hidden);
+    page.querySelector(".dash-right").hidden = widgetNodes.slice(4).every(widget => widget.hidden);
+    for (const [i, id] of ["claude", "codex", "antigravity"].entries()) {
+      const provider = page.querySelectorAll(".dash-ai .dash-provider")[i];
+      provider.hidden = Boolean(draft?.hideAI?.includes(id));
+      for (const key of ["short", "week", "today", "tokens", "requests"]) {
+        const metric = node(id + "-" + key);
+        const container = key === "short" || key === "week" ? metric : metric.parentElement;
+        container.hidden = Boolean(draft?.hideStats?.includes(key));
+      }
+    }
+    const minutes = draft?.minutes || 25;
+    focusTime = minutes * 60000;
+    if (!timer.ends && (timer.remaining === timer.duration || preview)) {
+      timer.duration = focusTime;
+      timer.remaining = focusTime;
+    }
+    const nextVPS = draft?.vps || "";
+    if (nextVPS !== preferredVPS) {
+      selectedVPS = nextVPS;
+      vpsIndex = 0;
+      preferredVPS = nextVPS;
+    }
+  }
+
+  let computer = "";
+  function render(data, online, keepUsage = false, retainLayout = false) {
+    const nextVersion = data?.layout;
+    if (!preview && !keepUsage && !retainLayout && version !== nextVersion?.revision) {
+      version = nextVersion?.revision;
+      applyLayout(nextVersion?.draft);
+    }
+    if (data || !keepUsage && !retainLayout) setDashboardLocation(data?.location);
+    host(data?.host, computer, online, data?.hostSampleAgeMs);
+    weather(data?.weather);
+    if (!keepUsage) usage(data?.ai);
+    const incoming = Array.isArray(data?.vpsList) && data.vpsList.length ? data.vpsList : data?.vps ?
+      [{ id: "primary", ...data.vps }] : [];
+    // A brief network failure can keep the existing cards with a stale status.
+    // An explicit session/permission failure clears them.
+    renderVPSDeck(keepUsage ? servers.map(server => ({ ...server, offline: true })) : incoming);
+  }
+
+  async function poll() {
+    if (!active || document.hidden || controller) return;
+    const check = new AbortController();
+    controller = check;
+    node("refresh").disabled = true;
+    lastPoll = Date.now();
+    try {
+      const result = await request("/api/dashboard", undefined, check);
+      if (controller !== check) return;
+      if (result.status === 200) {
+        render(result.data, true);
+        const layout = result.data?.layout;
+        if (layout?.revision && !layout.received && acknowledgingRevision !== layout.revision) {
+          const revision = layout.revision;
+          acknowledgingRevision = revision;
+          void request("/api/dashboard/layout-receipt", { revision }).catch(() => {}).finally(() => {
+            if (acknowledgingRevision === revision) acknowledgingRevision = undefined;
+          });
+        }
+      } else if ([401, 403, 404].includes(result.status)) {
+        render(null, false);
+        void recheckSession();
+      }
+    } catch {
+      if (controller === check) render(null, false, true);
+    } finally {
+      if (controller === check) {
+        controller = null;
+        node("refresh").disabled = false;
+      }
+    }
+  }
+
+  function setBackground(light) {
+    if (active) root.dataset.dashboardBackground = light ? "light" : "dark";
+    else delete root.dataset.dashboardBackground;
+    background.setAttribute("aria-pressed", String(light));
+    theme?.setAttribute("content", !active || light ? "#f5f6f7" : "#07090c");
+  }
+
+  if (!preview) node("refresh").addEventListener("click", poll);
+  document.addEventListener("pointerdown", event => {
+    if (event.isPrimary) pressedBackground = event.target === background;
+  });
+  background.addEventListener("click", event => {
+    // Safari can move a click from a widget's edge to the nearest button.
+    if (active && (event.detail === 0 || pressedBackground)) setBackground(root.dataset.dashboardBackground !== "light");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (active && !document.hidden) tick();
+  });
+
+  function tick() {
+    if (!active || document.hidden) return;
+    const now = Date.now();
+    clock(now);
+    pomodoro(now);
+    if (!preview && now - lastPoll >= 2000) void poll();
+  }
+
+  let ticker = null;
+  let lightBackground = false;
+  return {
+    preview(data, draft) {
+      if (!preview) return;
+      if (draft !== previewLayout) {
+        applyLayout(draft);
+        previewLayout = draft;
+      }
+      render(data, true);
+    },
+    update(visible, name) {
+      computer = name || "";
+      if (active === visible) return;
+      if (active) lightBackground = root.dataset.dashboardBackground === "light";
+      active = visible;
+      pressedBackground = false;
+      page.hidden = !visible;
+      root.dataset.phoneDashboard = String(visible);
+      setBackground(visible && lightBackground);
+      if (visible) {
+        lastPoll = 0;
+        render(null, true, false, true);
+        window.scrollTo?.(0, 0);
+        tick();
+        ticker = setInterval(tick, 250);
+      } else {
+        controller?.abort();
+        controller = null;
+        clearInterval(ticker);
+        node("refresh").disabled = false;
+        render(null, false, false, true);
+      }
+    },
+  };
+}

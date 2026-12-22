@@ -3,12 +3,14 @@
 function keepPhoneScreenAwake({ language, appleMobile }) {
   const setting = document.querySelector("#screen-awake");
   const status = document.querySelector("#screen-awake-status");
+  const pageStatus = document.querySelector("#page-screen-awake");
+  const scanStatus = document.querySelector("#scan-awake-status");
   const video = document.querySelector("#screen-awake-video");
   const preference = "syncvoice-screen-awake";
   const wakeLock = navigator.wakeLock;
   const audioSession = appleMobile && !wakeLock ? navigator.audioSession : null;
   let lock = null, starting = false, pageHidden = false, revision = 0;
-  let issue = "", priorAudioType;
+  let issue = "", priorAudioType, playbackCheck;
 
   try {
     setting.checked = localStorage.getItem(preference) !== "off";
@@ -22,9 +24,16 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
     issue = key;
     status.textContent = language.text(key);
     status.hidden = !key;
+    pageStatus.textContent = status.textContent;
+    pageStatus.hidden = !key;
+    if (scanStatus) {
+      scanStatus.textContent = status.textContent;
+      scanStatus.hidden = !key;
+    }
   }
 
   function pauseVideo() {
+    clearTimeout(playbackCheck);
     if (!video.hidden) {
       video.pause();
       video.hidden = true;
@@ -33,6 +42,17 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
       if (audioSession.type === "ambient") audioSession.type = priorAudioType;
       priorAudioType = undefined;
     }
+  }
+
+  function watchVideoPlayback() {
+    if (!appleMobile || video.hidden || video.paused) return;
+    clearTimeout(playbackCheck);
+    // Safari can leave inline media unpaused even after its playback clock stalls.
+    playbackCheck = setTimeout(() => {
+      if (!wanted() || video.hidden) return;
+      pauseVideo();
+      showIssue("screenAwakeTap");
+    }, 6000);
   }
 
   function stop() {
@@ -45,11 +65,7 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
   }
 
   async function start() {
-    if (!wanted() || starting || lock || (!video.hidden && !video.paused)) return;
-    if (appleMobile && !wakeLock && !audioSession) {
-      showIssue("screenAwakeUnavailable");
-      return;
-    }
+    if (!wanted() || starting || lock || (!video.hidden && !video.paused && !video.ended)) return;
     starting = true;
     const attempt = revision;
     try {
@@ -74,12 +90,14 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
           priorAudioType = audioSession.type;
           audioSession.type = "ambient";
         }
-        video.muted = !audioSession;
-        video.loop = !audioSession;
+        video.muted = !appleMobile;
+        video.loop = !appleMobile;
         if (!video.src) video.src = "/screen-awake.mp4";
         video.hidden = false;
+        if (video.ended) video.currentTime = 0;
         await video.play();
         if (attempt !== revision || !wanted()) pauseVideo();
+        else watchVideoPlayback();
       }
       if (attempt === revision && wanted()) showIssue("");
     } catch (error) {
@@ -101,7 +119,8 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
   // WebKit only keeps the display awake for advancing, non-looping video with audio.
   // The embedded track is silent. An ambient session lets other audio keep playing.
   video.addEventListener("timeupdate", () => {
-    if (audioSession && wanted() && !video.paused && video.currentTime >= video.duration - 1) video.currentTime = 0;
+    if (appleMobile && wanted() && !video.paused && video.currentTime >= video.duration - 1) video.currentTime = 0;
+    watchVideoPlayback();
   });
   video.addEventListener("ended", () => { if (wanted()) void start(); });
   video.addEventListener("pause", () => {

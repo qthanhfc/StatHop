@@ -1,0 +1,84 @@
+package receiver
+
+import (
+	"bytes"
+	"embed"
+	"net/http"
+	"strings"
+	"time"
+
+	ui "syncvoice/internal/receiver/web"
+)
+
+//go:embed web/studio.css web/composer.css web/workspace.css web/dashboard.css web/dashboard.js web/pomodoro-bell.wav web/dashboard-fonts/*
+//go:embed web/dashboard-logos/*.png
+//go:embed web/layout-preview.js
+//go:embed web/syncvoice.webmanifest web/syncvoice-icon-*.png web/phone-presentation.js
+var dashboardAssets embed.FS
+
+// DashboardProviderIcon supplies the same embedded logo to the phone and desktop.
+func DashboardProviderIcon(provider string) []byte {
+	content, _ := dashboardAssets.ReadFile("web/dashboard-logos/" + provider + ".png")
+	return content
+}
+
+func (s *Server) registerDashboard() {
+	register := func(path, contentType string) {
+		content, _ := dashboardAssets.ReadFile("web/" + path)
+		s.mux.HandleFunc("GET /"+path, asset(contentType, content))
+	}
+	register("studio.css", "text/css; charset=utf-8")
+	register("workspace.css", "text/css; charset=utf-8")
+	register("composer.css", "text/css; charset=utf-8")
+	register("dashboard.css", "text/css; charset=utf-8")
+	register("dashboard.js", "text/javascript; charset=utf-8")
+	register("phone-presentation.js", "text/javascript; charset=utf-8")
+	register("syncvoice.webmanifest", "application/manifest+json")
+	s.mux.HandleFunc("GET /stathop-icon-64.png", asset("image/png", ui.AppIconPNG()))
+	for _, size := range []string{"192", "512"} {
+		legacyName := "syncvoice-icon-" + size + ".png"
+		content, _ := dashboardAssets.ReadFile("web/" + legacyName)
+		icon := asset("image/png", content)
+		s.mux.HandleFunc("GET /stathop-icon-"+size+".png", icon)
+		s.mux.HandleFunc("GET /"+legacyName, icon)
+	}
+	for _, provider := range []string{"claude", "codex", "antigravity"} {
+		s.mux.HandleFunc("GET /dashboard-logos/"+provider+".png", asset("image/png", DashboardProviderIcon(provider)))
+	}
+	bell, _ := dashboardAssets.ReadFile("web/pomodoro-bell.wav")
+	s.mux.HandleFunc("GET /pomodoro-bell.wav", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/wav")
+		http.ServeContent(w, r, "pomodoro-bell.wav", time.Time{}, bytes.NewReader(bell))
+	})
+	fonts, _ := dashboardAssets.ReadDir("web/dashboard-fonts")
+	for _, font := range fonts {
+		if strings.HasSuffix(font.Name(), ".woff2") {
+			register("dashboard-fonts/"+font.Name(), "font/woff2")
+		}
+	}
+	register("dashboard-fonts/LICENSE.txt", "text/plain; charset=utf-8")
+	s.mux.HandleFunc("GET /api/dashboard", s.dashboard)
+	s.mux.HandleFunc("POST /api/dashboard/layout-receipt", s.dashboardLayoutReceipt)
+}
+
+func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	phone := s.sessionLocked(bearerToken(r))
+	switch {
+	case phone == nil:
+		writeJSON(w, http.StatusUnauthorized, errorInfo{"pair_required"})
+	case !phone.access.Has(ViewDashboard):
+		writeJSON(w, http.StatusForbidden, errorInfo{"dashboard_denied"})
+	case s.options.Dashboard == nil:
+		writeJSON(w, http.StatusNotFound, errorInfo{"dashboard_unavailable"})
+	default:
+		snapshot := s.options.Dashboard()
+		snapshot.Layout = phone.layout
+		if !snapshot.Host.Updated.IsZero() {
+			age := time.Since(snapshot.Host.Updated).Milliseconds()
+			snapshot.HostSampleAgeMS = &age
+		}
+		writeJSON(w, http.StatusOK, snapshot)
+	}
+}

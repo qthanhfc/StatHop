@@ -1,6 +1,20 @@
 "use strict";
 
 const scannerWords = {
+  scanDoc: ["Tài liệu", "Doc"],
+  scanBoard: ["Bảng", "Board"],
+  scanCard: ["Thẻ", "Card"],
+  scanDone: ["Xong", "Done"],
+  scanEdit: ["Sửa", "Edit"],
+  scanTranslate: ["Dịch", "Translate"],
+  scanAdd: ["+ Trang", "+ Page"],
+  scanRecognize: ["Nhận dạng chữ", "Recognize text"],
+  scanNoText: ["Không tìm thấy chữ. Thử chỉnh mép hoặc chụp lại rõ hơn.", "No text found. Adjust the edges or retake a clearer photo."],
+  scanMissingPages: ["Chưa nhận được chữ ở trang {pages}. Kiểm tra ảnh hoặc chụp lại.", "No text found on page(s) {pages}. Check the photos or retake them."],
+  scanTextEditHint: ["Có thể sửa chữ trước khi sao chép hoặc gửi. Bản sửa không đổi lớp chữ trong PDF.", "Edit the text before copying or sending. Edits do not change the PDF text layer."],
+  scanTextClear: ["Xóa chữ OCR", "Clear OCR text"],
+  scanCancelOCR: ["Dừng nhận dạng", "Stop recognition"],
+  scanOCRCancelled: ["Đã dừng nhận dạng. Ảnh vẫn được giữ.", "Recognition stopped. Your photos are kept."],
   scanTitle: ["Quét tài liệu", "Scan document"],
   scanClose: ["Đóng", "Close"],
   scanTake: ["Chụp trang", "Take photo"],
@@ -27,7 +41,8 @@ const scannerWords = {
   scanEditing: ["Kéo bốn góc đến mép giấy.", "Drag the four corners to the paper edges."],
   scanProcessing: ["Đang xử lý trang…", "Processing page…"],
   scanBuilding: ["Đang ghép PDF…", "Creating PDF…"],
-  scanOCR: ["Nhận dạng chữ tiếng Việt", "Recognize Vietnamese text"],
+  scanOCR: ["Thêm lớp chữ tiếng Việt khi tạo PDF", "Add a Vietnamese text layer to the PDF"],
+  scanSkipOCR: ["Tạo PDF từ ảnh", "Create image-only PDF"],
   scanOCRLoading: ["Đang tải bộ nhận dạng chữ…", "Loading text recognition…"],
   scanOCRReading: ["Đang nhận dạng chữ trang {page}/{pages}…", "Recognizing text on page {page}/{pages}…"],
   scanOCRSummary: ["Có chữ tìm kiếm được ở {count}/{pages} trang", "Searchable text on {count}/{pages} pages"],
@@ -72,6 +87,8 @@ const scanTextOutcomes = {
 
 function documentScanner({ language, addDocument, request, copyFieldSelection, unauthorized }) {
   const find = (name) => document.querySelector("#scan-" + name);
+  const progressBar = find("progress");
+  const skipOCR = find("skip-ocr"), recognize = find("recognize"), cancelOCR = find("cancel-ocr");
   const panel = find("panel"), open = find("open"), close = find("close");
   const camera = find("camera"), gallery = find("file"), take = find("take"), importFiles = find("import");
   const list = find("pages"), editor = find("editor"), preview = find("preview"), crop = find("crop");
@@ -86,6 +103,25 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
   const corners = ["scanTopLeft", "scanTopRight", "scanBottomRight", "scanBottomLeft"].map((label, index) => ({
     label, button: find("corner-" + index),
   }));
+  const tools = find("tools"), thumb = find("thumb"), currentPage = find("current");
+  const word = (vi, en) => language.english ? en : vi;
+  function showTools(visible) {
+    tools.hidden = !visible;
+    thumb.setAttribute("aria-expanded", String(visible));
+    currentPage.setAttribute("aria-expanded", String(visible));
+  }
+  for (const button of [thumb, currentPage]) button.addEventListener("click", () => showTools(true));
+  find("done").addEventListener("click", () => showTools(false));
+  find("document").addEventListener("click", () => { if (pages.length) showTools(true); else gallery.click(); });
+  find("add").addEventListener("click", () => { if (paired && !editing && !busy) gallery.click(); });
+  find("format").addEventListener("click", () => { if (!ocr.disabled) ocr.click(); });
+  preview.addEventListener("click", () => { if (!busy && !editing) edge.click(); });
+  panel.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      if (editing && !busy) cancel.click();
+      else showTools(false);
+    }
+  });
   const fullPage = () => [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
   const text = (key, fields = {}) => language.text(key).replace(/\{(\w+)\}/g, (_, name) => String(fields[name] ?? ""));
   const pages = [];
@@ -97,7 +133,11 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
   let maxBytes = 0;
   let pdf;
   let pdfTextPages = null;
+  let recognition = null;
+  let revision = 0;
   let ocrPage = 0;
+  let recognizing = "";
+  let useImagesOnly = false;
   let scanText;
   let pendingText = null;
   let sendingText = false;
@@ -260,7 +300,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
       Math.max(1, Math.round(source.height * scale)));
     try {
       thumbnail.getContext("2d").drawImage(source, 0, 0, thumbnail.width, thumbnail.height);
-      return { photo: await canvasBlob(source), thumbnail: await canvasBlob(thumbnail) };
+      return { photo: await canvasBlob(source), thumbnail: await canvasBlob(thumbnail), width: source.width, height: source.height };
     } finally {
       thumbnail.width = thumbnail.height = 1;
     }
@@ -305,12 +345,21 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     const statusText = text(statusKey, { limit: maxBytes / 2 ** 20, page: ocrPage, pages: pages.length });
     if (status.textContent !== statusText) status.textContent = statusText;
     status.dataset.state = messageState;
+    progressBar.hidden = !recognizing;
+    progressBar.max = Math.max(pages.length, 1);
+    if (ocrPage) progressBar.value = ocrPage - 1;
+    else progressBar.removeAttribute("value");
   }
 
   function renderText() {
-    const hasText = Boolean(textField.value);
-    textPanel.hidden = !hasText && pendingText === null;
-    textField.hidden = textCopy.hidden = !hasText;
+    const hasText = Boolean(textField.value.trim());
+    const canEdit = hasText || Boolean(recognition?.recognizedText);
+    textPanel.hidden = !canEdit && pendingText === null;
+    textField.hidden = find("text-edit-hint").hidden = find("clear-text").hidden = !canEdit;
+    textCopy.hidden = !hasText;
+    textField.readOnly = busy;
+    recognize.disabled = busy || !pages.length || Boolean(editing) || !paired || Boolean(recognition?.recognizedText && hasText);
+    find("clear-text").disabled = busy || pendingText !== null || sendingText;
     textSend.hidden = textHint.hidden = !scanText || textPanel.hidden;
     textSend.disabled = sendingText || busy || !scanText || textPanel.hidden;
     textSend.textContent = language.text(sendingText ? "scanTextSending" : pendingText !== null ? "scanTextCheck" : "scanTextSend");
@@ -379,34 +428,76 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     }
   }
 
-  function clearScanOutput() {
+  function clearPDF() {
     pdf = undefined;
     pdfTextPages = null;
-    textField.value = "";
-    if (pendingText === null) {
-      textPanel.open = false;
-      setTextMessage("");
-    }
+  }
+
+  function publishText(value) {
+    textField.value = value;
+    document.dispatchEvent?.(new Event("syncvoice-ocr-result"));
+  }
+
+  function clearScanOutput(keepText = false) {
+    clearPDF();
+    revision++;
+    recognition = null;
+    worker?.postMessage({ type: "forget" });
+    if (!keepText) publishText("");
+    if (pendingText === null) setTextMessage("");
+  }
+
+  function applyRecognition(result, replace = false) {
+    if (recognition && !replace) return; // Preserve edits when encoding the same pages as PDF.
+    recognition = result;
+    publishText(result.recognizedText);
   }
 
   function render() {
     const page = pages[selected], revising = Boolean(editing);
     panel.hidden = !active;
     open.disabled = !paired;
-    take.disabled = importFiles.disabled = busy || revising;
+    if (!page || revising || !active) showTools(false);
+    take.disabled = importFiles.disabled = find("add").disabled = find("document").disabled = !paired || busy || revising;
+    thumb.hidden = currentPage.hidden = !page;
+    currentPage.disabled = thumb.disabled = busy || revising;
+    currentPage.textContent = page ? text("scanPage", { page: selected + 1 }) : "";
+    importFiles.hidden = Boolean(page);
+    if (page) find("thumb-image").src = page.thumbnailURL;
+    else find("thumb-image").removeAttribute("src");
+    find("edge-status").textContent = !page ? text("scanTitle") : revising || page.review || page.clipped ?
+      word("Kiểm tra mép", "Check edges") : word("Đã nhận mép tài liệu", "Edges found");
+    find("result-label").textContent = word("Kết quả", "Result") + (page ? " · " + (selected + 1) + "/" + pages.length : "");
+    const textPDF = pdf ? pdfTextPages > 0 : ocr.checked;
+    find("format").textContent = textPDF ? word("PDF có chữ", "Text PDF") : word("PDF ảnh", "Image PDF");
+    find("format").setAttribute("aria-pressed", String(textPDF));
+    find("format").disabled = busy || revising || !page;
+    for (const [index, label, complete] of [
+      [1, word("Chụp","Capture"), page],
+      [2, word("Cắt, làm phẳng","Crop"), page && !revising && !page.review],
+      [3, word("Nhận dạng","Read"), Boolean(recognition?.recognizedText) || (!page && Boolean(textField.value.trim()))]
+    ]) {
+      const chip = document.querySelector("#ocr-steps").querySelector("span:nth-child(" + index + ")");
+      chip.textContent = (complete ? "✓ " : "") + label;
+      chip.dataset.done = String(Boolean(complete));
+    }
     editor.hidden = !page;
     list.hidden = !pages.length;
     preview.hidden = revising;
     crop.hidden = !revising;
     pageActions.hidden = revising;
     cropActions.hidden = !revising;
-    pdfActions.hidden = !pages.length || revising;
-    ocrOption.hidden = pdfActions.hidden;
-    ocr.disabled = busy;
+    pdfActions.hidden = revising;
+    ocrOption.hidden = revising;
+    ocr.disabled = busy || !page || revising;
     create.hidden = Boolean(pdf);
     enqueue.hidden = !pdf;
     summary.hidden = !pdf;
-    create.disabled = busy;
+    create.disabled = busy || !page || !paired;
+    recognize.hidden = revising;
+    cancelOCR.hidden = recognizing !== "text";
+    skipOCR.hidden = recognizing !== "pdf" && message !== "scanOCRFailed";
+    skipOCR.disabled = useImagesOnly;
     enqueue.disabled = busy || !paired;
     edge.disabled = rotate.disabled = retake.disabled = remove.disabled = apply.disabled = cancel.disabled = busy;
     up.disabled = busy || selected <= 0;
@@ -418,6 +509,11 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
       preview.removeAttribute("src");
     }
     const ocrSummary = pdfTextPages === null ? "" : ` · ${text("scanOCRSummary", { count: pdfTextPages, pages: pages.length })}`;
+    const missing = recognition?.missingPages ?? [];
+    const resultNote = find("ocr-note");
+    resultNote.hidden = !missing.length;
+    resultNote.textContent = !missing.length ? "" : !recognition.recognizedText
+      ? text("scanNoText") : text("scanMissingPages", { pages: missing.join(", ") });
     summary.textContent = pdf ? `${pdf.name} · ${text("scanCount", { pages: pages.length })} · ${(pdf.size / 1024).toLocaleString(language.english ? "en" : "vi", { maximumFractionDigits: 0 })} KiB${ocrSummary}` : "";
     renderStatus();
     renderText();
@@ -465,11 +561,11 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     URL.revokeObjectURL(page.thumbnailURL);
   }
 
-  function updatePagePhoto(page, { photo, thumbnail }, existing) {
+  function updatePagePhoto(page, { photo, thumbnail, width, height }, existing) {
     const total = pages.reduce((sum, entry) => sum + (entry === existing ? 0 : entry.photo.size), photo.size);
     if (total >= maxBytes) throw new Error("scanTooLarge");
     if (existing) releasePageImages(existing);
-    page.photo = photo;
+    Object.assign(page, { photo, width, height });
     page.url = URL.createObjectURL(photo);
     page.thumbnailURL = URL.createObjectURL(thumbnail);
     clearScanOutput();
@@ -479,6 +575,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     const files = Array.from(input.files || []);
     input.value = "";
     if (!files.length) return;
+    showTools(false);
     await perform("scanProcessing", async () => {
       let unreadable;
       for (const file of files) {
@@ -490,6 +587,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
           unreadable = error;
           continue;
         }
+        if (!paired) return;
         const { page, images } = scan;
         updatePagePhoto(page, images, replacement);
         if (replacement) {
@@ -537,7 +635,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     context.strokeStyle = "#fff";
     context.stroke();
     context.lineWidth = 3;
-    context.strokeStyle = "#12614c";
+    context.strokeStyle = "#7dd3fc";
     context.stroke();
   }
 
@@ -582,6 +680,12 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
 
   open.addEventListener("click", () => { active = true; render(); });
   close.addEventListener("click", () => { active = false; render(); });
+  camera.addEventListener("cancel", () => {
+    capturingReplacement = null;
+    if (!busy && !pages.length) {
+      status.textContent = word("Bạn có thể chọn ảnh có sẵn ở góc dưới bên trái.", "Choose an existing photo at the bottom left.");
+    }
+  });
   take.addEventListener("click", () => { capturingReplacement = null; camera.click(); });
   importFiles.addEventListener("click", () => gallery.click());
   retake.addEventListener("click", () => { capturingReplacement = pages[selected]; camera.click(); });
@@ -606,6 +710,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     const image = await photoCanvas(page.original, 900);
     canvas.width = guides.width = image.width;
     canvas.height = guides.height = image.height;
+    crop.style.setProperty("--photo-ratio", image.width / image.height);
     canvas.getContext("2d").drawImage(image, 0, 0);
     image.width = image.height = 1;
     editing = page.frame.map((point) => ({ ...point }));
@@ -619,24 +724,78 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
   });
   apply.addEventListener("click", () => changePage(editing, pages[selected].rotation));
   ocr.addEventListener("change", () => {
-    clearScanOutput();
+    clearPDF();
     setMessage("");
     render();
   });
-  create.addEventListener("click", () => perform("scanBuilding", async () => {
-    const searchable = ocr.checked;
-    const progress = searchable ? (page) => {
+
+  function scanJob(type, searchable = true) {
+    return runWorker(type, {
+      pages: pages.map((page) => page.photo),
+      sizes: pages.map(({ width, height }) => ({ width, height })),
+      searchable, revision,
+    }, [], searchable ? (page) => {
       ocrPage = page;
       setMessage(page ? "scanOCRReading" : "scanOCRLoading", "ready");
       renderStatus();
-    } : undefined;
-    const { bytes, textPages, recognizedText } = await runWorker("pdf", { pages: pages.map((page) => page.photo), searchable }, [], progress);
-    textField.value = recognizedText;
+    } : undefined);
+  }
+
+  recognize.addEventListener("click", () => perform("scanOCRLoading", async () => {
+    const current = revision;
+    ocrPage = 0;
+    recognizing = "text";
+    render();
+    try {
+      const result = await scanJob("read");
+      if (paired && revision === current) applyRecognition(result, true);
+    } finally {
+      recognizing = "";
+    }
+  }));
+  cancelOCR.addEventListener("click", () => {
+    if (recognizing === "text") stopWorker("scanOCRCancelled");
+  });
+
+  create.addEventListener("click", () => perform("scanBuilding", async () => {
+    const current = revision;
+    let searchable = ocr.checked;
+    ocrPage = 0;
+    recognizing = searchable ? "pdf" : "";
+    render();
+    let result;
+    try {
+      result = await scanJob("pdf", searchable);
+    } catch (error) {
+      if (!useImagesOnly || !paired || revision !== current) throw error;
+      searchable = false;
+      ocr.checked = false;
+      recognizing = "";
+      setMessage("scanBuilding", "ready");
+      render();
+      result = await scanJob("pdf", false);
+    } finally {
+      recognizing = "";
+      useImagesOnly = false;
+    }
+    if (!paired || revision !== current) return;
+    const { bytes, textPages, summary: recognized } = result;
+    if (recognized) applyRecognition(recognized);
     if (bytes.byteLength > maxBytes) throw new Error("scanTooLarge");
     const date = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15).replace("T", "-");
-    pdf = new File([bytes], `Ban-quet-${date}.pdf`, { type: "application/pdf" });
+    pdf = new File([bytes], "Ban-quet-" + date + ".pdf", { type: "application/pdf" });
     pdfTextPages = searchable ? textPages : null;
   }));
+  skipOCR.addEventListener("click", () => {
+    if (recognizing === "pdf" && !useImagesOnly) {
+      useImagesOnly = true;
+      skipOCR.disabled = true;
+      stopWorker("scanOCRFailed");
+    } else if (!busy) {
+      ocr.checked = false;
+      create.click();
+    }
+  });
   enqueue.addEventListener("click", () => {
     if (!pdf || busy || !paired) return;
     const error = addDocument(pdf);
@@ -646,13 +805,23 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
       for (const page of pages) releasePageImages(page);
       pages.length = 0;
       selected = -1;
-      pdf = undefined;
-      pdfTextPages = null;
+      clearScanOutput(true);
       active = false;
+      document.dispatchEvent?.(new Event("syncvoice-scan-queued"));
       setMessage("");
       document.querySelector("#image-queue").scrollIntoView?.({ block: "nearest" });
     }
     render();
+  });
+  textField.addEventListener("input", () => {
+    document.dispatchEvent?.(new Event("syncvoice-ocr-result"));
+    if (pendingText === null) setTextMessage("");
+    renderText();
+  });
+  find("clear-text").addEventListener("click", () => {
+    publishText("");
+    if (pendingText === null) setTextMessage("");
+    renderText();
   });
   textCopy.addEventListener("click", async () => {
     const { start, end } = textSelection();
@@ -663,9 +832,19 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
   language.onChange(render);
   render();
   return {
+    open() { if (paired) { active = true; render(); } },
     update(limit, capability) {
+      const revoked = paired && !limit;
       paired = Boolean(limit);
       if (paired) maxBytes = limit;
+      if (revoked) {
+        stopWorker("scanOCRCancelled");
+        for (const page of pages) releasePageImages(page);
+        pages.length = 0;
+        selected = -1;
+        editing = capturingReplacement = undefined;
+        clearScanOutput();
+      }
       if (paired && capability?.chat) {
         scanText = { ...capability, next: Math.max(capability.next, scanText?.next ?? 1) };
       } else if (scanText) {

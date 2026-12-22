@@ -40,6 +40,7 @@ type OutboundFailure struct {
 
 type OutboundResult struct {
 	IDs      []string // Indexed like paths. Empty for a failed item.
+	Sizes    []int64  // Size of each successfully staged file.
 	Queued   int
 	Failures []OutboundFailure
 }
@@ -78,9 +79,10 @@ func (s *Server) QueueFiles(deviceIDs []uint64, paths []string) (OutboundResult,
 		return result, err
 	}
 	result.IDs = make([]string, len(paths))
+	result.Sizes = make([]int64, len(paths))
 	for index, path := range paths {
 		name := filepath.Base(path)
-		if err := s.stageOutboundFile(path, name, recipients, &result.IDs[index]); err != nil {
+		if err := s.stageOutboundFile(path, name, recipients, &result.IDs[index], &result.Sizes[index]); err != nil {
 			result.Failures = append(result.Failures, OutboundFailure{Index: index, Err: err})
 		} else {
 			result.Queued++
@@ -113,7 +115,7 @@ func (s *Server) outboundRecipients(deviceIDs []uint64) ([]*phoneSession, error)
 	return phones, nil
 }
 
-func (s *Server) stageOutboundFile(path, name string, recipients []*phoneSession, id *string) error {
+func (s *Server) stageOutboundFile(path, name string, recipients []*phoneSession, id *string, bytes *int64) error {
 	if !filepath.IsAbs(path) {
 		return ErrOutboundFile
 	}
@@ -181,6 +183,7 @@ func (s *Server) stageOutboundFile(path, name string, recipients []*phoneSession
 	file.transfers = make(map[*phoneSession]context.Context)
 	file.cancel = make(map[*phoneSession]context.CancelFunc)
 	*id = file.id
+	*bytes = size
 	s.startDeliveryRecord(file.id, recipients)
 	for _, phone := range recipients {
 		file.transfers[phone], file.cancel[phone] = context.WithCancel(context.Background())

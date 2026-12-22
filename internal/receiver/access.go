@@ -16,12 +16,24 @@ const (
 	UsePointer
 	UseMedia
 	OpenApps
-	FullAccess    = ReceiveFiles | SendFiles | UseInput | UsePointer | UseMedia | OpenApps
-	DefaultAccess = FullAccess
+	ViewDashboard
+	legacyFullAccess    = ReceiveFiles | SendFiles | UseInput | UsePointer | UseMedia | OpenApps
+	FullAccess          = legacyFullAccess | ViewDashboard
+	DefaultAccess       = FullAccess
+	RemoteControlAccess = UsePointer | UseMedia | OpenApps
 )
 
 const SessionLifetime = 8 * time.Hour
 const presenceLifetime = 35 * time.Second
+
+type DeviceConnection struct {
+	Access        Access
+	Expires       time.Time
+	Online        bool
+	Remembered    bool
+	RememberedKey string
+	Control       RemoteControlStatus
+}
 
 func (a Access) Has(required Access) bool { return a&required == required }
 
@@ -51,17 +63,37 @@ func (s *Server) revokeLocked(token string, phone *phoneSession) {
 }
 
 func (s *Server) DeviceAccess(id uint64) (Access, time.Time, bool) {
+	info, ok := s.DeviceConnection(id)
+	return info.Access, info.Expires, ok
+}
+
+func (s *Server) DeviceConnection(id uint64) (DeviceConnection, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for token, phone := range s.sessions {
 		if phone.device.ID == id && s.sessionLocked(token) != nil {
-			return phone.access, phone.expires, true
+			now := time.Now()
+			return DeviceConnection{
+				Access: phone.access, Expires: phone.expires,
+				Online: now.Sub(phone.lastSeen) < presenceLifetime, Remembered: phone.rememberedKey != "",
+				RememberedKey: phone.rememberedKey, Control: s.remoteControlStatusLocked(phone, now),
+			}, true
 		}
 	}
-	return 0, time.Time{}, false
+	return DeviceConnection{}, false
 }
 
 func (s *Server) SetDeviceAccess(id uint64, rights Access) error {
+	return s.setDeviceAccess(id, rights, false)
+}
+
+// SaveDeviceAccess changes the session's rights and saves the three remote
+// control permissions for remembered phones.
+func (s *Server) SaveDeviceAccess(id uint64, rights Access) error {
+	return s.setDeviceAccess(id, rights, true)
+}
+
+func (s *Server) setDeviceAccess(id uint64, rights Access, saveControl bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for token, phone := range s.sessions {
@@ -69,11 +101,20 @@ func (s *Server) SetDeviceAccess(id uint64, rights Access) error {
 			continue
 		}
 		previous := phone.access
-		phone.access = rights & FullAccess
+		rights &= FullAccess
+		if store := s.options.Remembered; saveControl && store != nil && phone.rememberedKey != "" {
+			if err := store.saveControlAccess(phone.rememberedKey, rights); err != nil {
+				return err
+			}
+		}
+		phone.access = rights
+		if previous&^rights&(UseMedia|OpenApps) != 0 {
+			phone.controlUntil = time.Time{}
+		}
 		if previous.Has(ReceiveFiles) && !rights.Has(ReceiveFiles) {
 			s.removePhoneInbox(phone)
 		}
-		if !rights.Has(UsePointer) {
+		if !rights.Has(UsePointer) || (previous.Has(UseInput) && !rights.Has(UseInput)) {
 			s.releaseTrackpad(phone)
 		}
 		if previous&^rights&(UseInput|SendFiles) != 0 {
@@ -81,6 +122,8 @@ func (s *Server) SetDeviceAccess(id uint64, rights Access) error {
 			s.clearPhoneParts(phone)
 		}
 		if !rights.Has(UseInput) {
+			phone.media.capture = nil
+			phone.media.captureSequence = 0
 			if phone.share != nil {
 				delete(s.shares, phone.share.token)
 				phone.share = nil

@@ -1,11 +1,17 @@
 "use strict";
 
 const inboxWords = {
-  inboxTitle: ["Tệp nhận từ PC", "Files from PC"],
-  inboxEmpty: ["Chọn hoặc kéo tệp vào cửa sổ SyncVoice trên PC để gửi về đây.", "Choose or drop a file in SyncVoice on your PC to send it here."],
+  inboxTitle: ["Từ máy tính gửi xuống", "Files from PC"],
+  inboxEmpty: ["Chọn hoặc kéo tệp vào cửa sổ StatHop trên PC để gửi về đây.", "Choose or drop a file in StatHop on your PC to send it here."],
   inboxRetry: ["Mất kết nối với PC. Đang thử lại…", "Lost connection to the PC. Retrying…"],
-  inboxDownload: ["Tải về", "Download"],
+  inboxDownload: ["Tải xuống", "Download"],
+  inboxRelease: ["Bỏ bản tải tạm", "Clear temporary copy"],
+  inboxCacheFull: ["Bộ nhớ tải tạm đã đầy. Lưu tệp cần giữ rồi chọn Bỏ bản tải tạm để tải thêm.", "Temporary downloads are full. Save the files you need, then clear a temporary copy to download more."],
+  inboxDownloading: ["Đang tải…", "Downloading…"],
+  inboxDownloadRetry: ["Thử tải lại", "Retry download"],
+  inboxSaveFile: ["Lưu vào Tệp", "Save file"],
   inboxSwipe: ["Vuốt tệp sang phải để hiện nút Xóa.", "Swipe a file right to reveal Remove."],
+  inboxActions: ["Thao tác cho", "Actions for"],
   inboxDelete: ["Xóa", "Remove"],
   inboxDeleteFailed: ["Chưa xóa được tệp. Hãy thử lại.", "Could not remove the file. Try again."],
 };
@@ -14,6 +20,7 @@ function phoneInbox({ language, unauthorized, received }) {
   const panel = document.querySelector("#inbox");
   const list = document.querySelector("#inbox-files");
   const count = document.querySelector("#inbox-count");
+  const sectionCount = document.querySelector("#inbox-section-count");
   const status = document.querySelector("#inbox-status");
   let token = "";
   let version;
@@ -24,6 +31,7 @@ function phoneInbox({ language, unauthorized, received }) {
   let openRow = null;
   let deleting = null;
   let failedRemoval = "";
+  const rowMenus = new WeakMap();
 
   function renderStatus() {
     const removalFailed = failedRemoval && files.some((file) => file.id === failedRemoval);
@@ -34,9 +42,13 @@ function phoneInbox({ language, unauthorized, received }) {
   }
 
   function revealDelete(row, show) {
-    if (openRow && openRow !== row) openRow.dataset.deleteOpen = "false";
+    if (openRow && openRow !== row) {
+      openRow.dataset.deleteOpen = "false";
+      rowMenus.get(openRow)?.setAttribute("aria-expanded", "false");
+    }
     openRow = show ? row : null;
     row.dataset.deleteOpen = String(show);
+    rowMenus.get(row)?.setAttribute("aria-expanded", String(show));
   }
 
   function swipeToReveal(row, card, actions, remove) {
@@ -45,7 +57,7 @@ function phoneInbox({ language, unauthorized, received }) {
     row.addEventListener("pointerdown", (event) => {
       if (start || event.isPrimary === false) return;
       blockClick = false;
-      if (event.target === remove || (event.pointerType !== "touch" && event.pointerType !== "pen") ||
+      if (event.target === remove || event.target?.className === "inbox-more" || (event.pointerType !== "touch" && event.pointerType !== "pen") ||
         window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches) return;
       start = { id: event.pointerId, x: event.clientX, y: event.clientY, wasOpen: openRow === row, width: 0 };
     });
@@ -96,14 +108,19 @@ function phoneInbox({ language, unauthorized, received }) {
     }, true);
   }
 
-  let prepared, downloadRequest;
+  const prepared = new Map();
+  const failedDownloads = new Map();
+  const maxPreparedBytes = 128 * 2 ** 20;
+  const maxPreparedFiles = 12;
+  let downloadRequest;
   const acknowledged = new Map();
   const pendingReceipts = new Map();
   let posting = false;
 
-  function discardDownload() {
-    if (prepared) URL.revokeObjectURL(prepared.url);
-    prepared = undefined;
+  function discardDownload(id) {
+    const saved = prepared.get(id);
+    if (saved) URL.revokeObjectURL(saved.url);
+    prepared.delete(id);
   }
 
   async function postReceipts() {
@@ -129,38 +146,69 @@ function phoneInbox({ language, unauthorized, received }) {
   }
 
   function visibleReceipts() {
-    if (!token || document.hidden || document.querySelector("#panel-images").hidden || document.querySelector("#phone-settings").open) return;
+    if (!token || panel.hidden || document.hidden || document.querySelector("#panel-images").hidden || document.querySelector("#phone-settings").open) return;
     for (const file of files) {
       if (!acknowledged.has(file.id) && !pendingReceipts.has(file.id)) pendingReceipts.set(file.id, {state:"visible",size:0});
     }
     void postReceipts();
   }
 
-  async function fetchFile(event, file, link) {
-    if (prepared?.id === file.id) return;
+  async function fetchFile(event, file) {
+    if (prepared.has(file.id)) return;
     event.preventDefault();
     if (downloadRequest) return;
+    const used = Array.from(prepared.values()).reduce((sum, entry) => sum + entry.size, 0);
+    if (prepared.size >= maxPreparedFiles || used + file.size > maxPreparedBytes) {
+      failedDownloads.set(file.id, "inboxCacheFull");
+      renderFiles();
+      return;
+    }
     const session = token;
-    const current = new AbortController();
+    const controller = new AbortController();
+    const current = { controller, id: file.id, loaded: 0, progress: null };
     downloadRequest = current;
-    const timeout = setTimeout(() => current.abort(), 185000);
-    link.textContent = language.english ? "Downloading…" : "Đang tải…";
+    failedDownloads.delete(file.id);
+    const timeout = setTimeout(() => controller.abort(), 185000);
+    renderFiles();
     try {
-      const response = await fetch(file.download, { signal: current.signal, credentials:"omit", cache:"no-store", referrerPolicy:"no-referrer" });
+      const response = await fetch(file.download, { signal: controller.signal, credentials:"omit", cache:"no-store", referrerPolicy:"no-referrer" });
       if (!response.ok || response.status !== 200) throw new Error("download");
-      const blob = await response.blob();
+      const reader = response.body?.getReader();
+      let blob;
+      if (reader) {
+        const chunks = [];
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            current.loaded += value.byteLength;
+            if (current.loaded > file.size) {
+              controller.abort();
+              throw new Error("size");
+            }
+            chunks.push(value);
+            if (current.progress) current.progress.value = current.loaded;
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        blob = new Blob(chunks, { type: response.headers.get("Content-Type") || "application/octet-stream" });
+      } else {
+        blob = await response.blob();
+      }
       if (blob.size !== file.size) throw new Error("size");
       if (session !== token || !files.some(item => item.id === file.id)) return;
-      discardDownload();
-      prepared = {id:file.id, url:URL.createObjectURL(blob)};
+      prepared.set(file.id, { url: URL.createObjectURL(blob), size: blob.size });
       pendingReceipts.set(file.id,{state:"received",size:blob.size});
       void postReceipts();
-      renderFiles();
     } catch {
-      if (session === token) link.textContent = language.english ? "Retry download" : "Thử tải lại";
+      if (session === token && files.some(item => item.id === file.id)) failedDownloads.set(file.id, "inboxDownloadRetry");
     } finally {
       clearTimeout(timeout);
-      if (downloadRequest === current) downloadRequest = undefined;
+      if (downloadRequest === current) {
+        downloadRequest = undefined;
+        renderFiles();
+      }
     }
   }
 
@@ -168,6 +216,7 @@ function phoneInbox({ language, unauthorized, received }) {
 
   function fileRow(file) {
     const row = document.createElement("li");
+    row.dataset.inboxRow = file.id;
     const actions = document.createElement("div");
     actions.className = "inbox-file-actions";
     const remove = document.createElement("button");
@@ -180,6 +229,14 @@ function phoneInbox({ language, unauthorized, received }) {
     actions.append(remove);
     const card = document.createElement("div");
     card.className = "inbox-file";
+    const info = document.createElement("div");
+    info.className = "inbox-file-info";
+    const name = document.createElement("strong");
+    name.textContent = file.name;
+    name.dir = "auto";
+    const size = document.createElement("small");
+    const unit = file.size >= 1024 ** 2 ? ["MiB", 1024 ** 2] : file.size >= 1024 ? ["KiB", 1024] : ["B", 1];
+    size.textContent = (file.size / unit[1]).toLocaleString(language.english ? "en" : "vi", { maximumFractionDigits: 1 }) + " " + unit[0];
     if (file.preview) {
       const preview = document.createElement("img");
       preview.alt = "";
@@ -188,32 +245,81 @@ function phoneInbox({ language, unauthorized, received }) {
       preview.src = file.preview;
       preview.addEventListener("error", () => { preview.hidden = true; });
       card.append(preview);
+    } else {
+      card.dataset.extension = file.name.match(/\.([A-Za-z0-9]{1,5})$/)?.[1].toUpperCase() || "FILE";
     }
-    const info = document.createElement("div");
-    const name = document.createElement("strong");
-    name.textContent = file.name;
-    const size = document.createElement("small");
-    const unit = file.size >= 1024 ** 2 ? ["MiB", 1024 ** 2] : file.size >= 1024 ? ["KiB", 1024] : ["B", 1];
-    size.textContent = (file.size / unit[1]).toLocaleString(language.english ? "en" : "vi", { maximumFractionDigits: 1 }) + " " + unit[0];
     info.append(name, size);
+    const saved = prepared.get(file.id);
+    if (saved) {
+      const receipt = document.createElement("small");
+      receipt.className = "inbox-receipt";
+      receipt.textContent = language.english ? "✓ Fully downloaded" : "✓ Đã tải đủ";
+      info.append(receipt);
+      const release = document.createElement("button");
+      release.type = "button";
+      release.className = "inbox-release";
+      release.textContent = language.text("inboxRelease");
+      release.setAttribute("aria-label", release.textContent + " " + file.name);
+      release.addEventListener("click", () => {
+        discardDownload(file.id);
+        for (const [id, reason] of failedDownloads) if (reason === "inboxCacheFull") failedDownloads.delete(id);
+        renderFiles();
+        Array.from(list.children).find((item) => item.dataset.inboxRow === file.id)?.querySelector("a")?.focus?.();
+      });
+      info.append(release);
+    } else if (failedDownloads.get(file.id) === "inboxCacheFull") {
+      const hint = document.createElement("small");
+      hint.textContent = language.text("inboxCacheFull");
+      hint.className = "inbox-receipt";
+      info.append(hint);
+    }
     const download = document.createElement("a");
-    download.href = prepared?.id === file.id ? prepared.url : file.download;
+    download.href = saved ? saved.url : file.download;
     download.download = file.name;
     download.referrerPolicy = "no-referrer";
-    download.textContent = prepared?.id === file.id ? (language.english ? "Save file" : "Lưu vào Tệp") : language.text("inboxDownload");
-    download.addEventListener("click",event => fetchFile(event,file,download));
+    const isDownloading = downloadRequest?.id === file.id;
+    download.textContent = language.text(saved ? "inboxSaveFile" :
+      isDownloading ? "inboxDownloading" : failedDownloads.get(file.id) === "inboxDownloadRetry" ? "inboxDownloadRetry" : "inboxDownload");
+    if (isDownloading) download.setAttribute("aria-disabled", "true");
+    download.addEventListener("click", event => fetchFile(event, file));
     download.setAttribute("aria-label", download.textContent + " " + file.name);
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "inbox-more reconnect";
+    more.textContent = "⋯";
+    more.setAttribute("aria-label", language.text("inboxActions") + " " + file.name);
+    more.setAttribute("aria-expanded", "false");
+    rowMenus.set(row, more);
+    more.addEventListener("click", () => {
+      if (openRow === row) revealDelete(row, false);
+      else { revealDelete(row, true); remove.focus?.(); }
+    });
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && openRow === row) {
+        event.preventDefault();
+        revealDelete(row, false);
+        more.focus();
+      }
+    });
     card.append(info);
     swipeToReveal(row, card, actions, remove);
-    row.append(actions, card, download);
+    row.append(actions, card, download, more);
+    if (isDownloading) {
+      const bar = document.createElement("progress");
+      bar.max = Math.max(1, file.size);
+      bar.value = downloadRequest.loaded;
+      bar.setAttribute("aria-label", download.textContent + " " + file.name);
+      downloadRequest.progress = bar;
+      row.append(bar);
+    }
     return row;
   }
 
   function renderFiles() {
     openRow = null;
     list.replaceChildren(...files.map(fileRow));
-    count.textContent = String(files.length);
-    count.hidden = files.length === 0;
+    count.textContent = sectionCount.textContent = String(files.length);
+    count.hidden = sectionCount.hidden = files.length === 0;
     renderStatus();
   }
 
@@ -241,6 +347,9 @@ function phoneInbox({ language, unauthorized, received }) {
       version = undefined;
       offline = false;
       files = files.filter((entry) => entry.id !== file.id);
+      if (downloadRequest?.id === file.id) downloadRequest.controller.abort();
+      discardDownload(file.id);
+      failedDownloads.delete(file.id);
       renderFiles();
       poll();
     } catch {
@@ -291,8 +400,10 @@ function phoneInbox({ language, unauthorized, received }) {
         const old = new Set(files.map((file) => file.id));
         version = data.version;
         files = data.files;
-        if (prepared && !files.some(file => file.id === prepared.id)) discardDownload();
         const present = new Set(files.map(file=>file.id));
+        for (const id of prepared.keys()) if (!present.has(id)) discardDownload(id);
+        for (const id of failedDownloads.keys()) if (!present.has(id)) failedDownloads.delete(id);
+        if (downloadRequest && !present.has(downloadRequest.id)) downloadRequest.controller.abort();
         for (const id of acknowledged.keys()) if (!present.has(id)) acknowledged.delete(id);
         for (const id of pendingReceipts.keys()) if (!present.has(id)) pendingReceipts.delete(id);
         renderFiles();
@@ -330,8 +441,10 @@ function phoneInbox({ language, unauthorized, received }) {
   return {
     update(session) {
       if (token !== session) {
-        downloadRequest?.abort();
-        discardDownload();
+        downloadRequest?.controller.abort();
+        downloadRequest = undefined;
+        for (const id of prepared.keys()) discardDownload(id);
+        failedDownloads.clear();
         acknowledged.clear();
         pendingReceipts.clear();
         pause();
@@ -342,7 +455,6 @@ function phoneInbox({ language, unauthorized, received }) {
         version = undefined;
         files = [];
         offline = false;
-        panel.hidden = !token;
         renderFiles();
       }
       poll();

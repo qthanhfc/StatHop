@@ -256,3 +256,67 @@ func TestCancelledRequestsCannotStartControlOrExecuteDelayedInput(t *testing.T) 
 		t.Fatalf("cancelled input ran or drag was not released: calls=%d releases=%d", calls.Load(), releases.Load())
 	}
 }
+
+func TestTrackpadModifiersRequireBothPermissionsAndWhitelistedKeys(t *testing.T) {
+	s, calls, releases := trackpadTestServer(t, Sent)
+	s.options.Trackpad.Modifiers = true
+	device := s.Devices()[0].ID
+	if err := s.SetDeviceAccess(device, UsePointer); err != nil {
+		t.Fatal(err)
+	}
+	if start := startTrackpadTest(t, s, phoneToken, trackpadTestID); start.Modifiers {
+		t.Fatal("advertised modifier access without input permission")
+	}
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 1, TrackpadEvent{Kind: "keyDown", Key: "ctrl"}), http.StatusForbidden)
+	if calls.Load() != 0 {
+		t.Fatal("unapproved input reached adapter")
+	}
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 1, TrackpadEvent{Kind: "move", DX: 1}), http.StatusOK)
+	if err := s.SetDeviceAccess(device, UseInput|UsePointer); err != nil {
+		t.Fatal(err)
+	}
+	if start := startTrackpadTest(t, s, phoneToken, trackpadTestID); !start.Modifiers {
+		t.Fatal("modifier capability missing")
+	}
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 2, TrackpadEvent{Kind: "keyDown", Key: "escape"}), http.StatusBadRequest)
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 2, TrackpadEvent{Kind: "keyDown", Key: "shift", DX: 1}), http.StatusBadRequest)
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 2, TrackpadEvent{Kind: "keyDown", Key: "shift"}), http.StatusOK)
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 2, TrackpadEvent{Kind: "keyDown", Key: "shift"}), http.StatusOK)
+	if calls.Load() != 2 {
+		t.Fatal("unexpected number of injections:", calls.Load())
+	}
+	if err := s.SetDeviceAccess(device, UsePointer); err != nil {
+		t.Fatal(err)
+	}
+	if releases.Load() != 1 {
+		t.Fatal("revoking input did not release held keys")
+	}
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 3, TrackpadEvent{Kind: "keyUp", Key: "shift"}), http.StatusConflict)
+}
+
+func TestTrackpadPreferencesAndGesturePermissions(t *testing.T) {
+	s, calls, _ := trackpadTestServer(t, Sent)
+	s.options.Trackpad.Modifiers = true
+	settings := DefaultTrackpadPreferences()
+	settings.SwipeUp = "task-view"
+	s.SetTrackpadPreferences(settings)
+	device := s.Devices()[0].ID
+	if err := s.SetDeviceAccess(device, UsePointer); err != nil {
+		t.Fatal(err)
+	}
+	if start := startTrackpadTest(t, s, phoneToken, trackpadTestID); start.Preferences == nil || start.Preferences.SwipeUp != "task-view" {
+		t.Fatal("missing trackpad preferences")
+	}
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 1, TrackpadEvent{Kind: "gesture", Key: "task-view"}), http.StatusForbidden)
+	if calls.Load() != 0 {
+		t.Fatal("gesture was delivered without input permission")
+	}
+	if err := s.SetDeviceAccess(device, UsePointer|UseInput); err != nil {
+		t.Fatal(err)
+	}
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 1, TrackpadEvent{Kind: "gesture", Key: "other"}), http.StatusBadRequest)
+	assertStatus(t, trackpadTestFrame(s, phoneToken, trackpadTestID, 1, TrackpadEvent{Kind: "gesture", Key: "task-view"}), http.StatusOK)
+	if calls.Load() != 1 {
+		t.Fatal("valid gesture was not delivered")
+	}
+}

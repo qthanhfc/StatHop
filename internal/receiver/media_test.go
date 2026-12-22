@@ -7,6 +7,103 @@ import (
 	"testing"
 )
 
+func TestMediaShortcutRequiresConfiguredConfirmation(t *testing.T) {
+	s := newServer(testAddress, "PC", nil, nil)
+	defer s.Close()
+	id := strings.Repeat("a", 32)
+	launched := 0
+	s.options.Media = MediaOptions{
+		Apps:   func() []MediaApp { return []MediaApp{{ID: id, Name: "Example", Confirm: true}} },
+		Launch: func(string) MediaLaunchResult { launched++; return MediaLaunchRequested },
+	}
+	assertStatus(t, pairRequest(s, qrCode(t, s), phoneToken), http.StatusOK)
+	plain := `{"sequence":1,"action":"launch_app","appId":"` + id + `"}`
+	assertStatus(t, request(s, http.MethodPost, "/api/media/actions", phoneToken, plain), http.StatusForbidden)
+	if launched != 0 {
+		t.Fatal("unconfirmed shortcut executed")
+	}
+	confirmed := `{"sequence":1,"action":"launch_app","appId":"` + id + `","confirmed":true}`
+	assertStatus(t, request(s, http.MethodPost, "/api/media/actions", phoneToken, confirmed), http.StatusOK)
+	assertStatus(t, request(s, http.MethodPost, "/api/media/actions", phoneToken, confirmed), http.StatusOK)
+	if launched != 1 {
+		t.Fatalf("confirmed shortcut executed %d times", launched)
+	}
+}
+
+func TestMediaTrackCoverAndSeekHonorPermissions(t *testing.T) {
+	s := newServer(testAddress, "PC", nil, nil)
+	defer s.Close()
+	seeks := 0
+	s.options.Media = MediaOptions{
+		NowPlaying: func() MediaTrack {
+			return MediaTrack{Title: "Song", Artist: "Artist", Playback: "playing", Position: 15, Duration: 90, CanSeek: true, PlaybackAvailable: true}
+		},
+		Playback: func(MediaAction) bool { return true },
+		Seek:     func(position int64) bool { seeks++; return position == 30 },
+		Cover:    func() ([]byte, string) { return []byte("sample"), "image/png" },
+		Apps:     func() []MediaApp { return nil }, Launch: func(string) MediaLaunchResult { return MediaAppUnavailable },
+	}
+	assertStatus(t, pairRequest(s, qrCode(t, s), phoneToken), http.StatusOK)
+	id := s.Devices()[0].ID
+	if err := s.SetDeviceAccess(id, OpenApps); err != nil {
+		t.Fatal(err)
+	}
+	assertStatus(t, request(s, "GET", "/api/media/cover", phoneToken, ""), http.StatusForbidden)
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, `{"sequence":1,"action":"seek","position":30}`), http.StatusForbidden)
+	if seeks != 0 {
+		t.Fatal("seek ran without Media permission")
+	}
+	if err := s.SetDeviceAccess(id, UseMedia); err != nil {
+		t.Fatal(err)
+	}
+	info := request(s, "GET", "/api/media", phoneToken, "")
+	if info.Code != http.StatusOK || !strings.Contains(info.Body.String(), `"artist":"Artist"`) || !strings.Contains(info.Body.String(), `"canSeek":true`) {
+		t.Fatal(info.Body.String())
+	}
+	cover := request(s, "GET", "/api/media/cover", phoneToken, "")
+	if cover.Code != http.StatusOK || cover.Header().Get("Content-Type") != "image/png" {
+		t.Fatal(cover.Code, cover.Header())
+	}
+	seek := `{"sequence":1,"action":"seek","position":30}`
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, seek), http.StatusOK)
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, seek), http.StatusOK)
+	if seeks != 1 {
+		t.Fatalf("seek replayed %d times", seeks)
+	}
+}
+
+func TestSystemCaptureRequiresPermissionConfirmationAndNoReplay(t *testing.T) {
+	s := newServer(testAddress, "PC", nil, nil)
+	defer s.Close()
+	captures := 0
+	allowed := true
+	s.options.Media = MediaOptions{
+		Playback:        func(MediaAction) bool { return true },
+		SystemAvailable: func(action MediaAction) bool { return allowed && action == MediaSystemCapture },
+		System:          func(MediaAction) bool { return false },
+		Capture:         func() []byte { captures++; return []byte("fake-png") },
+	}
+	assertStatus(t, pairRequest(s, qrCode(t, s), phoneToken), http.StatusOK)
+	id := s.Devices()[0].ID
+	if err := s.SetDeviceAccess(id, UseMedia); err != nil {
+		t.Fatal(err)
+	}
+	confirmed := `{"sequence":1,"action":"system_capture","confirmed":true}`
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, confirmed), http.StatusForbidden)
+	if err := s.SetDeviceAccess(id, UseMedia|UseInput); err != nil {
+		t.Fatal(err)
+	}
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, `{"sequence":1,"action":"system_capture"}`), http.StatusForbidden)
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, confirmed), http.StatusOK)
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, confirmed), http.StatusOK)
+	if captures != 1 {
+		t.Fatalf("capture count %d", captures)
+	}
+	assertStatus(t, request(s, "GET", "/api/media/capture/1", phoneToken, ""), http.StatusOK)
+	allowed = false
+	assertStatus(t, request(s, "GET", "/api/media/capture/1", phoneToken, ""), http.StatusNotFound)
+}
+
 func TestMediaUsesPairedSessionsAndReplaysCompletedActions(t *testing.T) {
 	server := newServer(testAddress, "PC", nil, nil)
 	appID, otherID := strings.Repeat("a", 32), strings.Repeat("b", 32)
@@ -93,5 +190,37 @@ func TestMediaUsesPairedSessionsAndReplaysCompletedActions(t *testing.T) {
 	server.Disconnect(server.Devices()[0].ID)
 	if icon := request(server, http.MethodGet, iconPath, phone, ""); icon.Code != http.StatusUnauthorized {
 		t.Fatalf("disconnected phone received icon: %d", icon.Code)
+	}
+}
+
+func TestMediaNowPlayingTitleRequiresMediaPermission(t *testing.T) {
+	s := newServer(testAddress, "PC", nil, nil)
+	t.Cleanup(s.Close)
+	calls := 0
+	title := "  Test track\nName  "
+	s.options.Media = MediaOptions{NowPlayingTitle: func() string { calls++; return title }, Apps: func() []MediaApp { return nil }, Launch: func(string) MediaLaunchResult { return MediaAppUnavailable }}
+	assertStatus(t, request(s, http.MethodGet, "/api/media", "", ""), http.StatusUnauthorized)
+	assertStatus(t, pairRequest(s, qrCode(t, s), phoneToken), http.StatusOK)
+	id := s.Devices()[0].ID
+	if err := s.SetDeviceAccess(id, OpenApps); err != nil {
+		t.Fatal(err)
+	}
+	info := func() map[string]any {
+		res := request(s, http.MethodGet, "/api/media", phoneToken, "")
+		assertStatus(t, res, http.StatusOK)
+		return decodeJSON[map[string]any](t, res)
+	}
+	if got := info()["title"]; got != nil || calls != 0 {
+		t.Fatal(got, calls)
+	}
+	if err := s.SetDeviceAccess(id, UseMedia); err != nil {
+		t.Fatal(err)
+	}
+	if got := info()["title"]; got != "Test track Name" {
+		t.Fatal(got)
+	}
+	title = " "
+	if got := info()["title"]; got != nil || calls != 2 {
+		t.Fatal(got, calls)
 	}
 }

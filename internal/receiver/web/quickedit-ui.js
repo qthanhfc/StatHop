@@ -20,7 +20,7 @@ function quickEditController(options) {
   const storageKey = "syncvoice-recent";
   const operationKey = "syncvoice-recent-operation";
   const words = {
-    title: ["Sửa nhanh đoạn vừa nói", "Quick edit your last text"],
+    title: ["Sửa nhanh bản nháp", "Quick edit draft"],
     help: ["Đọc hoặc gõ lệnh vào ô bên dưới, ví dụ: đổi hai giây thành năm giây. Lệnh chỉ tạo bản xem trước.", "Dictate or type a command below, for example: replace two seconds with five seconds. The command only creates a preview."],
     command: ["Lệnh sửa", "Edit command"],
     preview: ["Xem bản sửa", "Preview edit"],
