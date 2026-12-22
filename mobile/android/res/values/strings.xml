@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SyncVoice</string>
-    <string name="share_action">Send to SyncVoice</string>
-    <string name="setup_hint">Scan the computer’s QR code. On the paired phone page, open Send from other apps and copy the Android connection link here.</string>
+    <string name="mic_copy_draft">Copy draft</string>
+    <string name="mic_draft_copied">Draft copied. Paste it in StatHop to edit or send.</string>
+    <string name="app_name">StatHop</string>
+    <string name="share_action">Send to StatHop</string>
+    <string name="setup_hint">Scan the QR code on your computer. On your phone, open PC → Set up sending from other apps → Show connection details. Paste the Android link below.</string>
     <string name="setup_link">Android connection link</string>
     <string name="save_connection">Save connection</string>
     <string name="connecting">Checking connection…</string>
     <string name="connected">Connected to %1$s</string>
-    <string name="invalid_link">Paste the Android connection link from SyncVoice.</string>
-    <string name="setup_required">Connect this app to SyncVoice on your computer.</string>
+    <string name="saved_connection">Saved connection · %1$s</string>
+    <string name="invalid_link">Paste the Android connection link from StatHop.</string>
+    <string name="setup_required">Connect this app to StatHop on your computer.</string>
     <string name="setup">Set up connection</string>
     <string name="restore_pending">Open pending text</string>
     <string name="target">Destination: %1$s</string>
@@ -18,7 +21,22 @@
     <string name="retry">Retry</string>
     <string name="close">Close</string>
     <string name="unknown_send">Could not confirm the send. Check the destination, then tap Retry.</string>
-    <string name="offline">Could not reach your computer. Check the Wi-Fi and that SyncVoice is open.</string>
+    <string name="offline">Could not reach your computer. Check the Wi-Fi and that StatHop is open.</string>
     <string name="local_save_failed">Could not save this selection on your phone. Try again.</string>
     <string name="message_key">messageEn</string>
+    <string name="mic_title">SyncVoice microphone</string>
+    <string name="mic_pc">Windows microphone</string>
+    <string name="mic_link">Paste the Windows microphone link</string>
+    <string name="mic_start">Start PC microphone</string>
+    <string name="mic_stop">Stop microphone</string>
+    <string name="mic_text">Text</string>
+    <string name="mic_dictate">Dictate Vietnamese offline</string>
+    <string name="mic_review">Review text before sending</string>
+    <string name="mic_permission">Allow microphone access.</string>
+    <string name="mic_offline">Offline Vietnamese is unavailable. Check the Vietnamese speech pack on your phone.</string>
+    <string name="mic_listening">Listening…</string>
+    <string name="mic_no_words">No speech recognized.</string>
+    <string name="mic_connecting">Connecting microphone…</string>
+    <string name="mic_live">Microphone streaming on the local network.</string>
+    <string name="mic_failed">Could not connect. Check the new link, local Wi-Fi, Android 10 or later and VB-CABLE on the PC.</string>
 </resources>
