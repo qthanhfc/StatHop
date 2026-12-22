@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "initiatorDomains": ["www.youtube.com"],
+      "requestDomains": ["doubleclick.net", "googleadservices.com", "googlesyndication.com"],
+      "excludedResourceTypes": ["main_frame"]
+    }
+  },
+  {
+    "id": 2,
+    "action": { "type": "block" },
+    "condition": {
+      "initiatorDomains": ["www.youtube.com"],
+      "urlFilter": "||www.youtube.com/pagead/",
+      "excludedResourceTypes": ["main_frame"]
+    }
+  }
+]

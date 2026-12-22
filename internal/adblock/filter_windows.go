@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/miekg/dns"
 	"golang.org/x/sys/windows"
 )
 
@@ -33,6 +32,7 @@ type WindowsFilter struct {
 	resolver      *resolver
 	listener      *dnsListeners
 	guard         *guard
+	wifi          *wifiShare
 	until         time.Time
 	timer         *time.Timer
 }
@@ -222,9 +222,7 @@ func (f *WindowsFilter) activate(ctx context.Context, owner uintptr, allowed []s
 		return err
 	}
 	r := newResolver(plan.upstreams, allowed)
-	probe := new(dns.Msg)
-	probe.SetQuestion("example.com.", dns.TypeA)
-	if response := r.forward(probe, "udp"); response == nil || response.Rcode != dns.RcodeSuccess {
+	if !r.upstreamReachable() {
 		return fmt.Errorf("%w: the existing DNS servers did not answer the connectivity check", errDNSNetwork)
 	}
 	if err := ctx.Err(); err != nil {
@@ -240,7 +238,7 @@ func (f *WindowsFilter) activate(ctx context.Context, owner uintptr, allowed []s
 		return err
 	}
 	f.mu.Lock()
-	r.setPolicy(f.allowed, time.Time{})
+	r.setPolicy(f.allowed, f.until)
 	f.resolver, f.listener, f.guard = r, listener, worker
 	f.mu.Unlock()
 	if err := worker.awaitReady(); err != nil {
@@ -266,10 +264,14 @@ func (f *WindowsFilter) Shutdown(owner uintptr) error {
 func (f *WindowsFilter) stop(owner uintptr, quitting bool) error {
 	f.operation.Lock()
 	defer f.operation.Unlock()
+	var sharingErr error
+	if quitting {
+		sharingErr = f.stopWiFiShare()
+	}
 	f.mu.Lock()
 	if f.closed {
 		f.mu.Unlock()
-		return nil
+		return sharingErr
 	}
 	var preferenceErr error
 	if !quitting {
@@ -280,7 +282,7 @@ func (f *WindowsFilter) stop(owner uintptr, quitting bool) error {
 	if worker == nil {
 		f.closed = quitting
 		f.mu.Unlock()
-		return preferenceErr
+		return errors.Join(preferenceErr, sharingErr)
 	}
 	f.changing = true
 	f.mu.Unlock()
@@ -296,7 +298,7 @@ func (f *WindowsFilter) stop(owner uintptr, quitting bool) error {
 	f.changing = false
 	f.closed = quitting && restoreErr == nil
 	f.mu.Unlock()
-	return errors.Join(preferenceErr, restoreErr)
+	return errors.Join(preferenceErr, restoreErr, sharingErr)
 }
 
 func (f *WindowsFilter) saveAutomatic(automatic bool) error {
@@ -314,6 +316,7 @@ func (f *WindowsFilter) saveAutomatic(automatic bool) error {
 func (f *WindowsFilter) Close() {
 	f.operation.Lock()
 	defer f.operation.Unlock()
+	_ = f.stopWiFiShare()
 	f.mu.Lock()
 	f.closed = true
 	worker := f.guard
@@ -326,22 +329,31 @@ func (f *WindowsFilter) Close() {
 
 func (f *WindowsFilter) closeListener() {
 	f.mu.Lock()
-	if f.timer != nil {
-		f.timer.Stop()
-		f.timer = nil
-	}
 	listener, worker := f.listener, f.guard
 	f.listener, f.guard, f.resolver = nil, nil, nil
-	f.until = time.Time{}
+	f.clearPauseIfIdle()
 	f.mu.Unlock()
 	listener.close()
 	worker.close()
 }
 
+func (f *WindowsFilter) clearPauseIfIdle() {
+	if f.resolver != nil || f.wifi != nil {
+		return
+	}
+	if f.timer != nil {
+		f.timer.Stop()
+		f.timer = nil
+	}
+	f.until = time.Time{}
+}
+
 func (f *WindowsFilter) TogglePause() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.changing || f.guard == nil || f.guard.stopped() {
+	pcActive := f.guard != nil && !f.guard.stopped()
+	wifiActive := f.wifi != nil && !f.wifi.firewall.stopped()
+	if f.changing || (!pcActive && !wifiActive) {
 		return
 	}
 	if f.timer != nil {
@@ -370,5 +382,8 @@ func (f *WindowsFilter) updatePolicy() {
 	if f.resolver != nil {
 		f.resolver.setPolicy(f.allowed, f.until)
 		_ = windows.SetEvent(f.guard.flush)
+	}
+	if f.wifi != nil {
+		f.wifi.resolver.setPolicy(f.allowed, f.until)
 	}
 }

@@ -2,3 +2,4 @@
 /dist/
 /syncvoice
 /cmd/syncvoice/*.syso
+/extensions/chrome/youtube-filter/_metadata/

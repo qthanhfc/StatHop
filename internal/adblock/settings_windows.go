@@ -128,7 +128,15 @@ func launchGuard(owner uintptr, plan dnsPlan) (*guard, error) {
 	if err != nil {
 		return nil, err
 	}
-	name := `Local\SyncVoice.DNS.` + rand.Text()
+	planInit := "$plan=@(ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" +
+		base64.StdEncoding.EncodeToString(snapshot) + "'))))\n"
+	rollback := commandArguments("$mode='restore'\n" + planInit + settingsScript)
+	script := "$mode='guard'\n$restoreArguments='" + strings.ReplaceAll(rollback, "'", "''") + "'\n" + planInit + settingsScript
+	return launchNetworkGuard(owner, "DNS", script)
+}
+
+func launchNetworkGuard(owner uintptr, scope, script string) (*guard, error) {
+	name := `Local\SyncVoice.` + scope + "." + rand.Text()
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
 		return nil, err
@@ -156,12 +164,8 @@ func launchGuard(owner uintptr, plan dnsPlan) (*guard, error) {
 		return nil, err
 	}
 	ticks := uint64(created.HighDateTime)<<32 | uint64(created.LowDateTime)
-	planInit := "$plan=@(ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" +
-		base64.StdEncoding.EncodeToString(snapshot) + "'))))\n"
-	rollback := commandArguments("$mode='restore'\n" + planInit + settingsScript)
-	start := fmt.Sprintf("$mode='guard'\n$processId=%d\n$processCreated=%dL\n$eventName='%s'\n$restoreArguments='%s'\n",
-		windows.GetCurrentProcessId(), ticks, name, strings.ReplaceAll(rollback, "'", "''"))
-	g.process, err = elevatedPowerShell(owner, commandArguments(start+planInit+settingsScript))
+	start := fmt.Sprintf("$processId=%d\n$processCreated=%dL\n$eventName='%s'\n", windows.GetCurrentProcessId(), ticks, name)
+	g.process, err = elevatedPowerShell(owner, commandArguments(start+script))
 	if err != nil {
 		g.close()
 		return nil, err
@@ -233,6 +237,12 @@ func guardResult(process windows.Handle) error {
 		return errApply
 	case 23:
 		return errRestore
+	case 30:
+		return ErrWiFiPrivateNetwork
+	case 31:
+		return errors.New("Windows could not allow Wi-Fi DNS through the firewall")
+	case 32:
+		return errors.New("Windows could not remove the SyncVoice Wi-Fi DNS firewall rules")
 	default:
 		return fmt.Errorf("Windows DNS helper stopped with status %d", code)
 	}
