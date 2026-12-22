@@ -158,6 +158,7 @@ func refreshUtility[T any](d *desktop, key string, read *utilityRead[T], now tim
 				read.data, read.updated = result, finished
 			}
 			d.studio.sourceCheck.finish(key, read.status(finished), utilityProblem(d, err), finished)
+			d.logSource(key, err == nil, err)
 			d.publishPhoneExtras(finished)
 			d.studio.refresh()
 		})

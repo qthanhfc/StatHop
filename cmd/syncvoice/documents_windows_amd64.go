@@ -90,6 +90,9 @@ func (p *windowsFilePaste) copyFile(path string, expected uintptr) receiver.File
 func (d *desktop) fileReceived(path string, device receiver.Device, size int64) {
 	file := receivedFile{Path: path, When: time.Now(), From: device.Label, FromEN: device.LabelEN, Size: size}
 	err := d.receivedHistory.record(file)
+	if err != nil {
+		d.logger().Error("received file not added to history", "error", err)
+	}
 	d.onUI(func() {
 		d.showReceivedHistory(err)
 		if err == nil {

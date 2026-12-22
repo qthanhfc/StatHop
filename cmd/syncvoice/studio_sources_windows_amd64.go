@@ -176,6 +176,7 @@ func (d *desktop) recordSourceRead(key string, ok bool, now time.Time) {
 		o.sourceReads = make(map[string]sourceRead)
 	}
 	o.sourceReads[key] = sourceRead{OK: ok, At: now}
+	d.logSource(key, ok, nil)
 	status, detail := "ok", ""
 	if !ok {
 		status = "failed"

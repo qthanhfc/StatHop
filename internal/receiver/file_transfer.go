@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"os"
@@ -255,6 +256,7 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request, kind fileKin
 		if revoked {
 			status = http.StatusUnauthorized
 		}
+		s.logFile(phone, kind, result, status)
 		writeFileResponse(w, status, fileResponse{Result: result})
 		return
 	}
@@ -272,7 +274,16 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request, kind fileKin
 	} else {
 		response, status = s.deliverImage(ctx, phone, receipt, file, folder, prepareImage, failure, fillPicker)
 	}
+	s.logFile(phone, kind, response.Result, status)
 	writeFileResponse(w, status, response)
+}
+
+func (s *Server) logFile(phone *phoneSession, kind fileKind, result FileResult, status int) {
+	level := slog.LevelInfo
+	if status != http.StatusOK {
+		level = slog.LevelWarn
+	}
+	s.log().Log(context.Background(), level, "file upload", "device", phone.device.ID, "kind", string(kind), "result", string(result), "status", status)
 }
 
 func (s *Server) replayFile(w http.ResponseWriter, phone *phoneSession, last *fileReceipt, digest [sha256.Size]byte, original string) {

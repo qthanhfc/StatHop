@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"net"
 	"net/http"
@@ -25,6 +26,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	"syncvoice/internal/applog"
 	"syncvoice/internal/imagestore"
 	"syncvoice/internal/locale"
 	"syncvoice/internal/overview"
@@ -89,6 +91,8 @@ type SendOptions struct {
 	RemoteLAN           netip.Prefix
 	OutboundFiles       bool
 	Dashboard           func() overview.PhoneDashboard
+	// Log receives connection and delivery results without their content.
+	Log *slog.Logger
 }
 
 type receipt struct {
@@ -363,6 +367,13 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	return server
 }
 
+func (s *Server) log() *slog.Logger {
+	if s.options.Log == nil {
+		return applog.Discard
+	}
+	return s.options.Log
+}
+
 func (s *Server) NewPairing() (url string, expires time.Time) {
 	rights := DefaultAccess
 	if !s.options.OutboundFiles {
@@ -556,6 +567,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	}
 	token, expires, ok := s.claimPairing(input.Code, input.Token, r.UserAgent(), input.RememberKey)
 	if !ok {
+		s.log().Warn("pairing refused", "reason", "expired or used code")
 		writeJSON(w, http.StatusGone, errorInfo{"pair_expired"})
 		return
 	}
@@ -610,6 +622,8 @@ func (s *Server) openSessionLocked(token, userAgent string, rights Access, lifet
 		inboxChanged:  make(chan struct{}),
 	}
 	s.sessions[token] = phone
+	s.log().Info("session started", "device", device.ID, "platform", phonePlatform(userAgent), "access", rights.String(),
+		"remembered", remembered.Key != "", "hours", int(lifetime/time.Hour))
 	phone.expiryTimer = time.AfterFunc(lifetime, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -621,18 +635,20 @@ func (s *Server) openSessionLocked(token, userAgent string, rights Access, lifet
 
 func pairedDevice(userAgent string, id uint64) Device {
 	suffix := " (" + strconv.FormatUint(id, 10) + ")"
-	var platform string
-	switch {
-	case strings.Contains(userAgent, "iPhone"):
-		platform = "iPhone"
-	case strings.Contains(userAgent, "iPad"):
-		platform = "iPad"
-	case strings.Contains(userAgent, "Android"):
-		platform = "Android"
-	default:
+	platform := phonePlatform(userAgent)
+	if platform == "" {
 		return Device{ID: id, Label: "Điện thoại" + suffix, LabelEN: "Phone" + suffix}
 	}
 	return Device{ID: id, Label: platform + suffix}
+}
+
+func phonePlatform(userAgent string) string {
+	for _, platform := range []string{"iPhone", "iPad", "Android"} {
+		if strings.Contains(userAgent, platform) {
+			return platform
+		}
+	}
+	return ""
 }
 
 func (s *Server) session(w http.ResponseWriter, r *http.Request) {
@@ -785,6 +801,7 @@ func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state 
 
 	if destination != textCursor {
 		result := s.deliverText(session, destination, text)
+		s.logText(string(result))
 		state.last = receipt{sequence, digest, result}
 		return sendInfo{result, sequence + 1}, http.StatusOK
 	}
@@ -817,6 +834,7 @@ func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state 
 	translated, valid := singleLine(translated)
 	if err != nil || !valid {
 		state.pending = nil
+		s.logText(string(TranslationFailed))
 		return sendInfo{TranslationFailed, next}, http.StatusOK
 	}
 	state.pending.text = translated
@@ -839,6 +857,14 @@ func (s *Server) translateWithoutLock(ctx context.Context, language translation.
 	return translated, focus, err
 }
 
+func (s *Server) logText(result string) {
+	switch Delivery(result) {
+	case Sent, textCopied, textSaved:
+	default:
+		s.log().Warn("text not confirmed", "result", result)
+	}
+}
+
 // The caller holds s.mu, which also serializes typing across phones.
 func (s *Server) insert(state *sendState, sequence uint64, digest [sha256.Size]byte, text string, formatted bool) sendInfo {
 	state.pending = nil
@@ -854,6 +880,7 @@ func (s *Server) insert(state *sendState, sequence uint64, digest [sha256.Size]b
 	} else {
 		state.last.result = s.deliver(text)
 	}
+	s.logText(string(state.last.result))
 	if state.last.result == Sent {
 		s.recent = &recentInsertion{state: state, sequence: sequence, revision: 1, text: text, editor: editor}
 	}

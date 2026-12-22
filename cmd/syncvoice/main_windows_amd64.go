@@ -78,6 +78,7 @@ type desktop struct {
 	outputHint          *walk.Label
 	output              translation.Settings
 	preferencesPath     string
+	logs                desktopLog
 	outputCodes         []translation.Language
 	updatingOutput      bool
 	statusText          locale.Text
@@ -137,6 +138,11 @@ func run(background bool) error {
 	}
 	defer app.dnsFilter.Close()
 	app.restorePreferences(desktopPreferencesPath())
+	app.openLog(desktopLogDir())
+	defer app.closeLog()
+	if rememberedErr != nil {
+		app.logger().Error("remembered phones unavailable", "error", rememberedErr)
+	}
 	app.filePaste.editor = app.editor
 	app.remoteMedia.configure(app.remote.MediaSource, app.remote.MediaDevice, app.remote.MediaCover)
 	app.remoteMedia.setSystem(app.remote.System)
@@ -368,6 +374,7 @@ func (d *desktop) revokeAllPhones() {
 	}
 	d.phoneMic.stop()
 	d.clearQR()
+	d.logger().Warn("all devices revoked", "saved", err == nil)
 	if err != nil {
 		d.setStatus("Đã ngắt các điện thoại nhưng chưa xóa được danh sách ghi nhớ. Hãy thử lại trước khi thoát StatHop.",
 			"Phones were disconnected, but the remembered list could not be cleared. Try again before you quit StatHop.")
@@ -404,7 +411,9 @@ func (d *desktop) showWindow() {
 
 // The PC may be unattended, so a phone's shutdown request brings its cancel button forward.
 func (d *desktop) showShutdown() {
-	if d.remoteMedia.shutdownIn() > 0 {
+	left := d.remoteMedia.shutdownIn()
+	d.logger().Warn("shutdown countdown changed", "pending", left > 0)
+	if left > 0 {
 		d.showWindow()
 	}
 	d.studio.refresh()

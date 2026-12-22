@@ -56,6 +56,7 @@ func (d *desktop) checkForUpdates(ctx context.Context) {
 		}
 		d.onUI(func() {
 			d.updateView.state = state
+			d.logger().Info("update check", "state", state.State)
 			d.renderUpdate()
 			if state.State == updates.Available {
 				// The banner remains available if Windows suppresses the balloon.

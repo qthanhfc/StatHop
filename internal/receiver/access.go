@@ -38,6 +38,19 @@ type DeviceConnection struct {
 	Control       RemoteControlStatus
 }
 
+func (a Access) String() string {
+	switch a {
+	case FullAccess:
+		return "full"
+	case FilesOnly:
+		return "files"
+	case 0:
+		return "none"
+	default:
+		return "custom"
+	}
+}
+
 func (a Access) Has(required Access) bool { return a&required == required }
 
 func (s *Server) sessionLocked(token string) *phoneSession {
@@ -50,6 +63,13 @@ func (s *Server) sessionLocked(token string) *phoneSession {
 }
 
 func (s *Server) revokeLocked(token string, phone *phoneSession) {
+	reason := "disconnected"
+	if s.closed {
+		reason = "receiver stopped"
+	} else if !time.Now().Before(phone.expires) {
+		reason = "expired"
+	}
+	s.log().Info("session ended", "device", phone.device.ID, "reason", reason)
 	phone.disconnected = true
 	phone.expiryTimer.Stop()
 	s.releaseTrackpad(phone)

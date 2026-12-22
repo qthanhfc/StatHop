@@ -60,6 +60,7 @@ func (d *desktop) startPhoneMic() {
 				m.cancel()
 				m.cancel = nil
 			}
+			d.logger().Info("microphone", "status", status)
 			m.view = studioPhoneMic{Status: status, QR: qr}
 			m.link = link
 			d.studio.refresh()

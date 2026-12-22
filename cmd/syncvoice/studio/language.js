@@ -1,6 +1,9 @@
 "use strict";
 
 const studioEnglishLabels = {
+  "Lưu trên máy này để tìm lỗi. Không ghi nội dung chữ, tên tệp, liên kết hay mã ghép đôi.": "Kept on this PC for troubleshooting. It never contains text, file names, links or pairing codes.",
+  "Cập nhật & hỗ trợ": "Updates & support",
+  "Cập nhật và hỗ trợ": "Updates and support",
   "Thẻ bên dưới": "Cards below",
   "Hiện khi nguồn đã được kết nối. Trên điện thoại, cuộn xuống dưới các widget để xem.": "Shown once a source is connected. On the phone, scroll below the widgets to see them.",
   "AI bổ sung": "More AI services",
