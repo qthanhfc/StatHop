@@ -14,13 +14,13 @@ Không cần HTTPS, chứng chỉ cài trên điện thoại hay cloud. Âm than
 ## 2. Đọc vào bản nháp mà không mở bàn phím
 
 - Trong app Android hoặc iPhone, mở mục **Văn bản** và bấm **Nói**. Micro tự bắt đầu sau khi cấp quyền; chữ xuất hiện trong bản nháp, không tự gửi. Chỉ dùng bộ nhận dạng ngoại tuyến của thiết bị; cần thiết bị có gói tiếng Việt ngoại tuyến (Android 12 trở lên).
-- Để gửi, dùng **liên kết chia sẻ văn bản** được tạo trong SyncVoice, không dùng liên kết mic. Trên Android lưu liên kết ở màn hình chính của app. Trên iPhone dán liên kết vào mục Văn bản. Khi dùng HTTP LAN cho gửi chữ theo luồng chia sẻ cũ, chữ không được mã hóa như luồng mic; chỉ dùng mạng tin cậy.
+- Để gửi, dùng **liên kết chia sẻ văn bản** được tạo trong StatHop, không dùng liên kết mic. Trên Android lưu liên kết ở màn hình chính của app. Trên iPhone dán liên kết vào mục Văn bản. Khi dùng HTTP LAN cho gửi chữ theo luồng chia sẻ cũ, chữ không được mã hóa như luồng mic; chỉ dùng mạng tin cậy.
 - Nút **Nói** trên web dùng nhận dạng ngoại tuyến khi trình duyệt hỗ trợ. Khi thiếu hỗ trợ, **Mở StatHop Mic** đưa bạn đến mục Văn bản nếu app đã cài. Bạn có thể sao chép bản nháp từ app rồi dán lại vào tab Văn bản để dùng các công cụ chỉnh sửa trên web.
 
 ## Bản cài thử
 
 - Windows: bản StatHop gộp có bộ nhận trực tiếp trong Điều khiển từ xa.
 - Android: `StatHop-Android-debug.apk` (bản debug; không phải bản phát hành).
-- iPhone: mã nguồn ở `mobile/ios`. Trên Mac có Xcode và XcodeGen, vào thư mục đó, chạy `xcodegen generate`, mở `SyncVoiceMic.xcodeproj`, chọn Signing Team và chạy trên iPhone. Chưa có IPA ký sẵn. Kiểm tra mic và nhận dạng ngoại tuyến trên thiết bị thật trước khi phát hành.
+- iPhone: mã nguồn ở `mobile/ios`. Trên Mac có Xcode và XcodeGen, vào thư mục đó, chạy `xcodegen generate`, mở `StatHopMic.xcodeproj`, chọn Signing Team và chạy trên iPhone. Chưa có IPA ký sẵn. Kiểm tra mic và nhận dạng ngoại tuyến trên thiết bị thật trước khi phát hành.
 
 Bản thử không cài VB-CABLE, không thay thiết bị âm thanh mặc định và không tự ghi âm.

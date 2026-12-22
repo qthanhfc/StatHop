@@ -53,7 +53,16 @@ func DefaultFolder() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, "Pictures", "SyncVoice")
+	return ReceivingFolder(filepath.Join(home, "Pictures"))
+}
+
+// ReceivingFolder keeps using the folder created before the app was renamed.
+func ReceivingFolder(pictures string) string {
+	previous := filepath.Join(pictures, "SyncVoice")
+	if info, err := os.Stat(previous); err == nil && info.IsDir() {
+		return previous
+	}
+	return filepath.Join(pictures, "StatHop")
 }
 
 func OpenSettings(defaultFolder string) *Settings {

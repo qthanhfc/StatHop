@@ -215,7 +215,7 @@ func (g *guard) close() {
 
 var (
 	errDNSNetwork = errors.New("no reachable Windows DNS server yet")
-	errGuardBusy  = errors.New("another SyncVoice DNS session is running")
+	errGuardBusy  = errors.New("another StatHop DNS session is running")
 	errPending    = errors.New("a previous DNS snapshot still needs to be restored")
 	errApply      = errors.New("Windows rejected the DNS changes or its network settings changed")
 	errRestore    = errors.New("Windows could not restore all previous DNS settings")
@@ -242,7 +242,7 @@ func guardResult(process windows.Handle) error {
 	case 31:
 		return errors.New("Windows could not allow Wi-Fi DNS through the firewall")
 	case 32:
-		return errors.New("Windows could not remove the SyncVoice Wi-Fi DNS firewall rules")
+		return errors.New("Windows could not remove the StatHop Wi-Fi DNS firewall rules")
 	default:
 		return fmt.Errorf("Windows DNS helper stopped with status %d", code)
 	}

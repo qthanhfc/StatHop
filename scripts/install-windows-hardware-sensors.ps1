@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 if ($identity.User.Value -ne $UserSid) {
-    throw 'Elevate using the same Windows account that runs SyncVoice.'
+    throw 'Elevate using the same Windows account that runs StatHop.'
 }
 if ($PSVersionTable.PSEdition -ne 'Desktop') {
     throw 'Run this installer in Windows PowerShell.'
@@ -23,7 +23,7 @@ $snapshot = Join-Path $installPath 'hardware-sensors.json'
 $reader = Join-Path $installPath 'read-windows-hardware-sensors.ps1'
 $library = Join-Path $installPath 'LibreHardwareMonitorLib.dll'
 if ((Test-Path -LiteralPath $installPath) -or (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
-    throw 'The SyncVoice hardware reader is already installed or its installation path is occupied.'
+    throw 'The StatHop hardware reader is already installed or its installation path is occupied.'
 }
 
 # This hash is for the official .NET Framework build of LibreHardwareMonitor 0.9.6.
@@ -71,7 +71,7 @@ try {
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval ([TimeSpan]::FromMinutes(1))
     Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Trigger $trigger -Principal $principal `
-        -Settings $settings -Description 'Read local CPU temperature and fan RPM for the SyncVoice dashboard.' | Out-Null
+        -Settings $settings -Description 'Read local CPU temperature and fan RPM for the StatHop dashboard.' | Out-Null
     $registered = $true
     Start-ScheduledTask -TaskName $taskName -TaskPath '\'
 } catch {

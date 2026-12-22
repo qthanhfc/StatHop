@@ -7,7 +7,6 @@ import (
 	"image"
 	"image/draw"
 	"image/png"
-	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
@@ -283,7 +282,7 @@ func requestClipboardPaste() receiver.FileResult {
 func windowsImageFolder() string {
 	pictures, err := windows.KnownFolderPath(windows.FOLDERID_Pictures, windows.KF_FLAG_DONT_VERIFY)
 	if err == nil && pictures != "" {
-		return filepath.Join(pictures, "SyncVoice")
+		return imagestore.ReceivingFolder(pictures)
 	}
 	return imagestore.DefaultFolder()
 }

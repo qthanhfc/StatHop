@@ -15,7 +15,7 @@ import (
 var wifiFirewallScript string
 
 var (
-	ErrWiFiAddress        = errors.New("the SyncVoice network has no private IPv4 address")
+	ErrWiFiAddress        = errors.New("the StatHop network has no private IPv4 address")
 	ErrWiFiPrivateNetwork = errors.New("the selected Windows network is not Private")
 )
 

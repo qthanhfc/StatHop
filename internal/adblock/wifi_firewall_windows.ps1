@@ -54,7 +54,7 @@ function Invoke-WiFiGuard {
         foreach ($protocol in @('UDP', 'TCP')) {
             if ($stop.WaitOne(0) -or $parent.HasExited) { throw 'Wi-Fi DNS activation cancelled' }
             $name = "SyncVoice.WiFiDNS.$protocol"
-            New-NetFirewallRule @scope -Name $name -DisplayName "SyncVoice Wi-Fi DNS ($protocol)" -Protocol $protocol | Out-Null
+            New-NetFirewallRule @scope -Name $name -DisplayName "StatHop Wi-Fi DNS ($protocol)" -Protocol $protocol | Out-Null
         }
 
         $null = $ready.Set()

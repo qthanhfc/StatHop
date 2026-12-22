@@ -33,7 +33,7 @@ func listenForReopen(className *uint16, reopen func()) (func(), error) {
 		}),
 	}
 	if win.RegisterClassEx(&class) == 0 {
-		return nil, fmt.Errorf("register SyncVoice launch window: %w", windows.GetLastError())
+		return nil, fmt.Errorf("register StatHop launch window: %w", windows.GetLastError())
 	}
 	unregister := func() {
 		unregisterWindowClass.Call(uintptr(unsafe.Pointer(className)), uintptr(class.HInstance))
@@ -42,7 +42,7 @@ func listenForReopen(className *uint16, reopen func()) (func(), error) {
 	if hwnd == 0 {
 		err := windows.GetLastError()
 		unregister()
-		return nil, fmt.Errorf("create SyncVoice launch window: %w", err)
+		return nil, fmt.Errorf("create StatHop launch window: %w", err)
 	}
 	return func() {
 		win.DestroyWindow(hwnd)

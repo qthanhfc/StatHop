@@ -2,4 +2,4 @@ AdAway default blocklist
 Contributions by Kicelo, Dominik Schuermann, and the AdAway contributors.
 Source: https://raw.githubusercontent.com/AdAway/adaway.github.io/7b5368f03b35ec74e3984a8958494c6b88aa256b/hosts.txt
 License: Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/)
-SyncVoice uses the original list as data for local DNS filtering.
+StatHop uses the original list as data for local DNS filtering.
