@@ -1,6 +1,10 @@
 "use strict";
 
 const studioEnglishLabels = {
+  "Sao lưu cấu hình": "Settings backup",
+  "Bố cục, cảnh báo, nguồn, VPS, lối tắt và tùy chọn. Không gồm khóa, mật khẩu, ứng dụng hay điện thoại đã ghép.": "Layouts, alerts, sources, VPS, shortcuts and preferences. No keys, passwords, apps or paired phones.",
+  "Nhập tệp…": "Import file…",
+  "Xuất tệp…": "Export file…",
   "Lưu trên máy này để tìm lỗi. Không ghi nội dung chữ, tên tệp, liên kết hay mã ghép đôi.": "Kept on this PC for troubleshooting. It never contains text, file names, links or pairing codes.",
   "Cập nhật & hỗ trợ": "Updates & support",
   "Cập nhật và hỗ trợ": "Updates and support",

@@ -29,7 +29,7 @@ const layoutEditor = (() => {
   const form = byID("layout-coordinates");
   let editProfile = "work", selected = 3, property = "data", seq = Date.now();
   let snapshot = {}, state, initialized = false, lastReply = 0, versionsKey, targetsKey;
-  let pending;
+  let pending, importedDrafts = 0;
   let previewReady = false, portrait = false, gesture;
   const current = () => drafts[editProfile];
   const report = message => { byID("layout-status").textContent = message; };
@@ -238,8 +238,10 @@ const layoutEditor = (() => {
   function render(data) {
     snapshot = data.Snapshot || {};
     const next = data.Layout;
-    if (next && !initialized) {
+    if (next && (!initialized || importedDrafts !== (next.Imported || 0))) {
       initialized = true;
+      importedDrafts = next.Imported || 0;
+      for (const profile of Object.keys(drafts)) { drafts[profile] = defaults(); undo[profile] = []; }
       for (const profile of Object.keys(drafts)) if (next.drafts?.[profile]) drafts[profile] = next.drafts[profile];
       paint();
     }

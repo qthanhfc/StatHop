@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 )
@@ -46,6 +47,11 @@ type TrackpadPreferences struct {
 
 func DefaultTrackpadPreferences() TrackpadPreferences {
 	return TrackpadPreferences{Speed: 2, NaturalScroll: true, TwoFinger: "right", SwipeHorizontal: "off", SwipeUp: "off", HoldDrag: true}
+}
+
+func (p TrackpadPreferences) Valid() bool {
+	return p.Speed >= 0.5 && p.Speed <= 3 && slices.Contains([]string{"right", "left", "off"}, p.TwoFinger) &&
+		slices.Contains([]string{"switch", "off"}, p.SwipeHorizontal) && slices.Contains([]string{"task-view", "off"}, p.SwipeUp)
 }
 
 func (o TrackpadOptions) available() bool { return o.Apply != nil && o.Release != nil }

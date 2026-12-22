@@ -310,6 +310,10 @@ func (s *studioView) desktopAction(r studioAction) bool {
 		d.storageSettings(d.window)
 	case "folder":
 		d.chooseImageFolder()
+	case "config-export":
+		d.exportConfigFile()
+	case "config-import":
+		d.importConfigFile()
 	case "open-logs":
 		d.openLogFolder()
 	case "open-folder":

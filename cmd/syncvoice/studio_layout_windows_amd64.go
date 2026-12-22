@@ -28,6 +28,8 @@ type studioLayoutEditor struct {
 	path  string
 	err   error
 	reply studioLayoutReply
+	// imported tells the open editor to load the drafts again.
+	imported int
 }
 
 type studioLayoutReply struct {
@@ -41,6 +43,7 @@ type studioLayoutState struct {
 	Targets  []receiver.DashboardTarget
 	Reply    studioLayoutReply
 	ReadOnly bool
+	Imported int
 }
 
 type studioLayoutRequest struct {
@@ -52,6 +55,35 @@ type studioLayoutRequest struct {
 
 func studioLayoutProfile(profile string) bool {
 	return profile == "work" || profile == "evening" || profile == "weekend"
+}
+
+func (file studioLayoutFile) validate() error {
+	for profile, draft := range file.Drafts {
+		if !studioLayoutProfile(profile) || draft.Validate() != nil {
+			return errors.New("invalid layout profile")
+		}
+	}
+	for _, version := range file.Versions {
+		if !studioLayoutProfile(version.Profile) || version.Draft.Validate() != nil {
+			return errors.New("invalid layout history")
+		}
+	}
+	return nil
+}
+
+// importLayouts replaces the drafts on this PC. Phones keep the layout they
+// have until one is applied to them.
+func (s *studioView) importLayouts(file studioLayoutFile) error {
+	if file.Drafts == nil {
+		file.Drafts = make(map[string]overview.DashboardLayout)
+	}
+	file.Versions = file.Versions[:min(len(file.Versions), 20)]
+	if err := writeOverviewJSON(s.layouts.path, file); err != nil {
+		return err
+	}
+	s.layouts.studioLayoutFile, s.layouts.err = file, nil
+	s.layouts.imported++
+	return nil
 }
 
 func (s *studioView) loadLayouts() {
@@ -73,20 +105,7 @@ func (s *studioView) loadLayouts() {
 	}
 	var file studioLayoutFile
 	if err = json.Unmarshal(data, &file); err == nil {
-		for profile, draft := range file.Drafts {
-			if !studioLayoutProfile(profile) || draft.Validate() != nil {
-				err = errors.New("invalid layout profile")
-				break
-			}
-		}
-	}
-	if err == nil {
-		for _, version := range file.Versions {
-			if !studioLayoutProfile(version.Profile) || version.Draft.Validate() != nil {
-				err = errors.New("invalid layout history")
-				break
-			}
-		}
+		err = file.validate()
 	}
 	if err != nil {
 		store.err = err
@@ -106,7 +125,7 @@ func (s *studioView) layoutState() *studioLayoutState {
 	}
 	return &studioLayoutState{
 		studioLayoutFile: s.layouts.studioLayoutFile, Targets: targets,
-		Reply: s.layouts.reply, ReadOnly: s.layouts.err != nil,
+		Reply: s.layouts.reply, ReadOnly: s.layouts.err != nil, Imported: s.layouts.imported,
 	}
 }
 
