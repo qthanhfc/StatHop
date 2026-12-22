@@ -74,7 +74,7 @@ From the repository directory, run the script with the version label you want in
 pwsh -File scripts/build.ps1 -Version v0.8.3
 ```
 
-The script prints the path to `dist/v0.8.3/SyncVoice.exe` and builds `SyncVoice-v0.8.3-windows-x64.zip` with a SHA-256 checksum. The version label identifies the build. The source comes from your current checkout.
+The script prints the path to `dist/v0.8.3/StatHop.exe` and builds `SyncVoice-v0.8.3-windows-x64.zip` with a SHA-256 checksum. The version label identifies the build. The source comes from your current checkout.
 
 ### Build on macOS or Linux
 
@@ -93,7 +93,7 @@ Install JDK 17, Android SDK Platform 36, and Android SDK Build-Tools 36.1.0. Use
 pwsh -File scripts/build-android.ps1
 ```
 
-If needed, supply `-AndroidSdk` and `-Jdk` paths. The result is `dist/SyncVoice-Android-debug.apk`. Keep the signing key under `.build/android/` if you want to update a previous local build of the companion.
+If needed, supply `-AndroidSdk` and `-Jdk` paths. The result is `dist/StatHop-Android-debug.apk`. Keep the signing key under `.build/android/` if you want to update a previous local build of the companion.
 
 ### Run tests and package a release
 
