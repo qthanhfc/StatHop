@@ -29,7 +29,7 @@ private struct MicView: View {
                         }
                         if !model.status.isEmpty {Text(model.status)}
                     }
-                }.navigationTitle("Mic cho Windows")
+                }.navigationTitle("Mic cho Windows (thử nghiệm)")
             }.navigationViewStyle(.stack).tabItem {Label("Mic cho PC",systemImage:"mic")}.tag(0)
             NavigationView {
                 Form {

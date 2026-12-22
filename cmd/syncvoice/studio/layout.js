@@ -267,6 +267,7 @@ const layoutEditor = (() => {
     if (!previewReady || !dialog.open) return;
     frame.contentWindow.postMessage({
       type: "stathop-layout-preview",
+      english: studioEnglish,
       screen: byID("layout-preview-screen").value,
       draft: includeDraft ? current() : undefined,
       snapshot,

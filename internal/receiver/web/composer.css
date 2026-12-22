@@ -16,7 +16,7 @@ html[data-phone-dashboard=true][data-mode-rail=bottom] #phone-dashboard { paddin
 html[data-mode-rail=bottom] #db-layout-mode { display: none; }
 /* Landscape has no bar, so the PC heading is the way into the other pages. */
 html[data-mode-rail=side] #db-host-title {
-  position: relative; padding: 3rem 9rem; border: 1rem solid #2f3947; border-radius: 9rem;
+  position: relative; margin-block: -4rem; padding: 3rem 9rem; border: 1rem solid #2f3947; border-radius: 9rem;
   background: var(--sv-selected); color: var(--sv-accent); cursor: pointer;
 }
 html[data-mode-rail=side] #db-host-title::before { content: "☰"; margin-inline-end: 6rem; }

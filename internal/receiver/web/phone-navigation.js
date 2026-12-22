@@ -319,6 +319,16 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
 
   function showSettings(invoker) {
     settingsInvoker = invoker;
+    renderHint();
+    focusPending = false;
+    fullscreen.update(false);
+    trackpad.setVisible(false);
+    media.setVisible(false);
+    if (editing()) document.activeElement.blur();
+    settings.showModal();
+    syncViewport();
+  }
+  function renderHint() {
     const hint = document.querySelector("#mode-hint");
     hint.hidden = state.dashboard;
     const tips = {
@@ -328,13 +338,6 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
       files: ["Chạm đích gửi để đổi cách gửi. Trình duyệt chỉ đọc tệp bạn chọn và giữ nguyên ảnh gốc.", "Tap the destination to change it. The browser only reads selected files and keeps the originals."],
     };
     hint.textContent = tips[selectedMode()]?.[language.english ? 1 : 0] || "";
-    focusPending = false;
-    fullscreen.update(false);
-    trackpad.setVisible(false);
-    media.setVisible(false);
-    if (editing()) document.activeElement.blur();
-    settings.showModal();
-    syncViewport();
   }
   openSettings.addEventListener("click", () => showSettings(openSettings));
   closeSettings.addEventListener("click", () => settings.close());
@@ -354,7 +357,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
   document.addEventListener("visibilitychange", () => { if (!document.hidden) retryFocus(); });
   document.addEventListener("focusin", syncViewport);
   document.addEventListener("focusout", () => { void Promise.resolve().then(syncViewport); });
-  language.onChange(render);
+  language.onChange(() => { render(); renderHint(); });
   trackpad.setVisible(false);
   render();
   syncViewport();

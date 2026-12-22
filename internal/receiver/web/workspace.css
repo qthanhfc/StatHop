@@ -358,3 +358,30 @@ html[data-control=true] #panel-media { display:flex; flex-direction:column; gap:
 #share-setup .shortcut-guide ol { list-style:none; padding:0; counter-reset:step }
 #share-setup .shortcut-guide li { position:relative; padding:12px 12px 12px 46px; background:var(--sv-card); border:1px solid var(--sv-line); border-radius:12px; counter-increment:step }
 #share-setup .shortcut-guide li::before { content:counter(step); position:absolute; top:11px; left:10px; width:26px; line-height:26px; text-align:center; border-radius:8px; background:var(--sv-selected); color:var(--sv-accent); font-family:var(--sv-number) }
+
+/* Touch targets are at least 44 × 44. Dense rows keep their drawn size and
+   extend the area that accepts a tap instead. */
+:is(.dash-refresh,.dash-weather-info,.dash-pomodoro-action,.dash-vps-nav button,.work-segment button,.work-file-tabs button,
+  .sv-destinations button,.sv-delivery > label,#media-speaker,#media-guide,
+  #inbox-files .inbox-release,#scan-current,#file-source-toggle) { position:relative; }
+:is(.dash-refresh,.dash-weather-info,.dash-pomodoro-action,.dash-vps-nav button,.work-segment button,.work-file-tabs button,
+  .sv-destinations button,.sv-delivery > label,#media-speaker,#media-guide,
+  #inbox-files .inbox-release,#scan-current,#file-source-toggle)::after {
+  content:""; position:absolute; top:50%; left:50%; width:max(100%,44px); height:max(100%,44px); transform:translate(-50%,-50%);
+}
+#mode-rail #mode-pc { height:44px; min-height:44px; }
+#panel-mouse .work-keys button { width:44px; height:44px; }
+#panel-mouse :is(#trackpad-tune,#trackpad-fullscreen) { min-height:44px; }
+#panel-media .media-playback button { min-width:44px; }
+#panel-media #media-seek { height:44px; margin-block:-10px; }
+#panel-media #media-guide { min-height:44px; z-index:1; }
+#panel-media .media-row { column-gap:12px; }
+#panel-media #media-speaker { width:28px; }
+#panel-mouse #trackpad-speed { height:44px; margin-block:-10px; }
+#panel-ocr #scan-ocr-option { min-height:44px; margin-block:-6px; }
+#panel-images #image-queue li { min-height:44px; }
+#panel-images #image-queue .image-name { min-height:44px; }
+#panel-images #image-queue .image-remove { width:44px; min-height:44px; }
+#draft-tools-enable { min-height:44px; }
+#panel-text .sv-tools button { min-width:44px; }
+#phone-settings summary { min-height:44px; align-content:center; }

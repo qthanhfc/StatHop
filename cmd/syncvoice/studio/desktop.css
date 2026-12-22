@@ -261,6 +261,7 @@ body:has(#received-notice:not([hidden])) #desktop-toast { bottom:172px }
 #layout-preview-dialog::backdrop, #layout-target-dialog::backdrop { background:#000b; }
 .layout-preview-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
 .layout-preview-toolbar strong { margin-right:auto; }
+.layout-preview-toolbar .in { width:auto; }
 #layout-preview-scroll { overflow:auto; display:grid; justify-items:safe center; align-items:start; padding:10px; height:72vh; max-height:680px; background:#090b0f; border-radius:12px; }
 #layout-preview-size { position:relative; }
 #layout-preview-phone { position:absolute; top:0; left:0; transform-origin:top left; border:0; border-radius:12px; background:#07090c; }

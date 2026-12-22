@@ -68,3 +68,4 @@ main :has(>table) { overflow-x:auto; }
   main .btn { white-space:normal; }
   #setup section { padding:14px!important; }
 }
+.chip.warn { color:#fcd58a; background:#2a2011; }

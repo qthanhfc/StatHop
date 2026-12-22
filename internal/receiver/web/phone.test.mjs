@@ -34,6 +34,7 @@ function element() {
       if (!descendants.has(selector)) descendants.set(selector, element());
       return descendants.get(selector);
     },
+    querySelectorAll() { return []; },
     replaceChildren(...children) { this.children = children; },
     append(...children) { this.children.push(...children); },
     addEventListener(type, listener) {
@@ -2595,6 +2596,19 @@ test("an unsupported screen-awake browser is announced once on this phone", asyn
   assert.equal(other["page-screen-awake"].hidden, false);
   timers.at(-1)();
   assert.equal(other["page-screen-awake"].hidden, true);
+});
+
+test("Overview follows the interface language without waiting for new data", async () => {
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({ weather: { code: 3 }, hostSampleAgeMs: 0, host: { fanSource: "gpu" }, vps: { offline: true } }) :
+    response({name: "PC", next: 1, dashboard: true}), pairedStorage());
+  await phone.ready; await settle();
+  const read = () => ["host-status", "weather-status", "fan-label", "vps-status", "timer-status"].map(id => phone["db-" + id].textContent);
+  assert.deepEqual(read(), ["Trực tuyến", "Nhiều mây", "Quạt GPU", "Mất kết nối", "Tập trung · còn lại"]);
+  phone.language.dispatch("click");
+  assert.deepEqual(read(), ["Online", "Overcast", "GPU fan", "Disconnected", "Focus · remaining"]);
+  assert.equal(phone["phone-dashboard"].lang, "en");
+  phone.language.dispatch("click");
+  assert.equal(phone["db-host-status"].textContent, "Trực tuyến");
 });
 
 test("a dashboard-only session cannot open a restricted mode", async () => {

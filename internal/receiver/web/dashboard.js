@@ -1,6 +1,6 @@
 "use strict";
 
-function phoneDashboard({ request, recheckSession, preview = false }) {
+function phoneDashboard({ request, recheckSession, language, preview = false }) {
   const root = document.documentElement;
   const page = document.querySelector("#phone-dashboard");
   const theme = document.querySelector('meta[name="theme-color"]');
@@ -9,6 +9,7 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
   const vpsStack = node("vps-stack");
   const vpsCard = node("vps-card");
   const dash = "—";
+  const say = (vi, en) => language?.english ? en : vi;
   const two = (n) => String(n).padStart(2, "0");
   const setText = (element, value) => {
     if (element.textContent !== value) element.textContent = value;
@@ -16,8 +17,12 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
   const put = (id, value) => setText(node(id), value);
   const sized = (value, unit, precision = 0) => Number.isFinite(value) ? value.toFixed(precision) + unit : dash;
   const count = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 });
-  const fullCount = new Intl.NumberFormat("vi");
-  const weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  const fullCount = { vi: new Intl.NumberFormat("vi"), en: new Intl.NumberFormat("en") };
+  const weekdays = {
+    vi: ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"],
+    en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  };
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const hours = (date) => two(date.getUTCHours()) + ":" + two(date.getUTCMinutes());
   const range = (value, unit, divisor) => {
     if (!(value?.total > 0) || !Number.isFinite(value.used)) return dash;
@@ -50,7 +55,7 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     }
     clockPlace = localClock && location?.name ? location.name : "Hà Nội";
     node("clock-location").title = clockPlace;
-    node("weather-card").setAttribute("aria-label", "Thời tiết · " + clockPlace);
+    node("weather-card").setAttribute("aria-label", say("Thời tiết · ", "Weather · ") + clockPlace);
     clock(Date.now());
   }
 
@@ -76,9 +81,9 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     put("clock-location", clockPlace + " · " + (localClock ? gmtOffset(now, local) : "GMT+7"));
     put("clock", hours(local));
     put("seconds", ":" + two(seconds));
-    put("period", hour < 12 ? "Sáng" : hour < 18 ? "Chiều" : "Tối");
-    put("weekday", weekdays[local.getUTCDay()]);
-    put("date", local.getUTCDate() + " tháng " + (local.getUTCMonth() + 1) + ", " + local.getUTCFullYear());
+    put("period", hour < 12 ? say("Sáng", "Morning") : hour < 18 ? say("Chiều", "Afternoon") : say("Tối", "Evening"));
+    put("weekday", say(weekdays.vi, weekdays.en)[local.getUTCDay()]);
+    put("date", local.getUTCDate() + say(" tháng " + (local.getUTCMonth() + 1) + ", ", " " + months[local.getUTCMonth()] + " ") + local.getUTCFullYear());
     put("day-percent", progress + "%");
     node("day").value = progress;
   }
@@ -128,14 +133,14 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     put("timer", two(Math.floor(remaining / 60)) + ":" + two(remaining % 60));
     put("completed", timer.completed + "/4");
     for (let i = 1; i <= 4; i++) node("step-" + i).dataset.status = i <= timer.completed ? "done" : "";
-    let status = "Tập trung · còn lại";
+    let status = say("Tập trung · còn lại", "Focus · remaining");
     if (!timer.ends) {
-      if (timer.remaining < timer.duration) status = "Đã tạm dừng";
-      else if (timer.completed === 4) status = "Đã xong 4 phiên";
-      else if (timer.completed > 0) status = "Đã xong phiên";
+      if (timer.remaining < timer.duration) status = say("Đã tạm dừng", "Paused");
+      else if (timer.completed === 4) status = say("Đã xong 4 phiên", "4 sessions done");
+      else if (timer.completed > 0) status = say("Đã xong phiên", "Session done");
     }
     put("timer-status", status);
-    node("pomodoro").setAttribute("aria-label", timer.ends ? "Tạm dừng" : timer.remaining < timer.duration ? "Tiếp tục" : "Bắt đầu phiên tập trung");
+    node("pomodoro").setAttribute("aria-label", timer.ends ? say("Tạm dừng", "Pause") : timer.remaining < timer.duration ? say("Tiếp tục", "Resume") : say("Bắt đầu phiên tập trung", "Start focus session"));
     node("play").toggleAttribute("hidden", Boolean(timer.ends));
     node("pause").toggleAttribute("hidden", !timer.ends);
   }
@@ -162,14 +167,14 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
 
   function weather(w) {
     put("weather-temperature", sized(w?.temperature, "°"));
-    put("weather-range", "C" + sized(w?.high, "°") + " · T" + sized(w?.low, "°"));
+    put("weather-range", say("C", "H") + sized(w?.high, "°") + say(" · T", " · L") + sized(w?.low, "°"));
     put("humidity", sized(w?.humidity, "%"));
     put("wind", sized(w?.wind, " km/h"));
     put("uv", sized(w?.uv, ""));
     const code = w?.code;
-    const conditions = { 0: "Trời quang", 1: "Ít mây", 2: "Mây rải rác", 3: "Nhiều mây" };
-    const description = conditions[code] || (code >= 95 ? "Dông" : code >= 85 || code >= 71 && code <= 77 ? "Tuyết" :
-      code >= 51 ? "Mưa" : code >= 45 ? "Sương mù" : "Thời tiết");
+    const conditions = { 0: say("Trời quang", "Clear"), 1: say("Ít mây", "Mostly clear"), 2: say("Mây rải rác", "Partly cloudy"), 3: say("Nhiều mây", "Overcast") };
+    const description = conditions[code] || (code >= 95 ? say("Dông", "Thunderstorm") : code >= 85 || code >= 71 && code <= 77 ? say("Tuyết", "Snow") :
+      code >= 51 ? say("Mưa", "Rain") : code >= 45 ? say("Sương mù", "Fog") : say("Thời tiết", "Weather"));
     put("weather-status", description);
     node("weather-sun").toggleAttribute("hidden", Number.isFinite(code) && code >= 3);
   }
@@ -177,14 +182,14 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
   function resetTime(unix, weekly, showDate) {
     if (!(unix > 0)) return dash;
     const minutes = Math.ceil((unix * 1000 - Date.now()) / 60000);
-    if (minutes <= 0) return "đang cập nhật";
+    if (minutes <= 0) return say("đang cập nhật", "updating");
     if (!weekly) {
-      if (minutes >= 1440) return Math.floor(minutes / 1440) + " ngày";
-      return Math.floor(minutes / 60) + "g " + two(minutes % 60) + "p";
+      if (minutes >= 1440) return Math.floor(minutes / 1440) + say(" ngày", "d");
+      return Math.floor(minutes / 60) + say("g ", "h ") + two(minutes % 60) + say("p", "m");
     }
     const reset = dashboardDate(unix * 1000);
     if (showDate) return two(reset.getUTCDate()) + "/" + two(reset.getUTCMonth() + 1) + " " + hours(reset);
-    const day = reset.getUTCDay() === 0 ? "CN" : "T" + (reset.getUTCDay() + 1);
+    const day = say(reset.getUTCDay() === 0 ? "CN" : "T" + (reset.getUTCDay() + 1), weekdays.en[reset.getUTCDay()].slice(0, 3));
     return day + " " + hours(reset);
   }
 
@@ -212,7 +217,7 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
       tile.style.setProperty("--dash-quota-width", value + "%");
       bar.value = value;
     }
-    const description = known ? label + " còn lại" : unavailable ? "Hạn mức không áp dụng" : "Chưa có số liệu";
+    const description = known ? label + say(" còn lại", " left") : unavailable ? say("Hạn mức không áp dụng", "Limit not applicable") : say("Chưa có số liệu", "No data");
     const accessible = group ? description + " · " + group : description;
     if (bar.getAttribute("aria-valuetext") !== accessible) bar.setAttribute("aria-valuetext", accessible);
     if (tile.title !== (group || "")) tile.title = group || "";
@@ -228,13 +233,13 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
       const provider = node(id + "-plan").closest?.(".dash-provider");
       if (provider) {
         provider.toggleAttribute("data-usage-stale", !!service?.stale);
-        provider.setAttribute("aria-label", provider.querySelector("h3").textContent + (service?.stale ? " · Dữ liệu cũ" : ""));
+        provider.setAttribute("aria-label", provider.querySelector("h3").textContent + (service?.stale ? say(" · Dữ liệu cũ", " · Old data") : ""));
       }
       put(id + "-plan", service?.plan || group || dash);
       put(id + "-today", Number.isFinite(service?.today) ? count.format(service.today) : dash);
       put(id + "-tokens", Number.isFinite(service?.weekTokens) ? count.format(service.weekTokens) : dash);
       const requests = service?.requests;
-      put(id + "-requests", Number.isFinite(requests) ? (requests >= 10000 ? count : fullCount).format(requests) : dash);
+      put(id + "-requests", Number.isFinite(requests) ? (requests >= 10000 ? count : say(fullCount.vi, fullCount.en)).format(requests) : dash);
       quota(id, "short", service);
       quota(id, "week", service);
     }
@@ -271,15 +276,15 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     const age = Number.isFinite(hostSampleAge) ? hostSampleAge : Date.now() - Date.parse(identity?.updated);
     const data = online && age >= 0 && age < 15000 ? identity : null;
     put("host-name", [identity?.name || fallbackName, identity?.os].filter(Boolean).join(" · ") || dash);
-    put("host-status", online ? "Trực tuyến" : "Mất kết nối");
+    put("host-status", online ? say("Trực tuyến", "Online") : say("Mất kết nối", "Disconnected"));
     node("host-dot").dataset.status = online ? "ok" : "down";
     gauge("cpu", data?.cpu, "%", sized(data?.cpuClockGHz, " GHz", 1));
     gauge("ram", ratio(data?.memory), "%", range(data?.memory, "G", 2 ** 30));
     gauge("gpu", data?.gpu, "%", range(data?.gpuMemory, "G", 2 ** 30));
-    const heatSource = data?.temperatureSource === "gpu" ? "GPU" : Number.isFinite(data?.temperature) ? "CPU pkg" : "Chưa có số liệu";
+    const heatSource = data?.temperatureSource === "gpu" ? "GPU" : Number.isFinite(data?.temperature) ? "CPU pkg" : say("Chưa có số liệu", "No data");
     gauge("heat", data?.temperature, "°", heatSource);
     const drive = identity?.diskName;
-    const driveLabel = drive === "all" ? "Tất cả ổ" : /^[A-Z]:$/.test(drive) ? "Ổ " + drive : "Ổ C:";
+    const driveLabel = drive === "all" ? say("Tất cả ổ", "All drives") : say("Ổ ", "Drive ") + (/^[A-Z]:$/.test(drive) ? drive : "C:");
     put("drive-name", driveLabel);
     const driveBar = node("drive-bar");
     if (driveBar.getAttribute("aria-label") !== driveLabel) driveBar.setAttribute("aria-label", driveLabel);
@@ -287,8 +292,8 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     network("host", data);
     const uptime = data?.uptimeSeconds;
     put("host-uptime", Number.isFinite(uptime) ? Math.floor(uptime / 86400) + "d " + two(Math.floor(uptime / 3600) % 24) + "h" : dash);
-    put("fan-label", data?.fanSource === "gpu" ? "Quạt GPU" : data?.fanSource === "board" ? "Quạt bo mạch" : "Quạt");
-    put("fan", Number.isFinite(data?.fanRPM) ? sized(data.fanRPM, " rpm") : "Chưa có RPM");
+    put("fan-label", data?.fanSource === "gpu" ? say("Quạt GPU", "GPU fan") : data?.fanSource === "board" ? say("Quạt bo mạch", "Board fan") : say("Quạt", "Fan"));
+    put("fan", Number.isFinite(data?.fanRPM) ? sized(data.fanRPM, " rpm") : say("Chưa có RPM", "No RPM"));
   }
 
   function service(id, name, status, warning = false) {
@@ -297,7 +302,7 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     dot.dataset.status = state;
     put(id + "-service", name);
     node(id + "-service").parentElement?.setAttribute("aria-label", name +
-      (state === "down" ? " · ngừng hoạt động" : state === "warning" ? " · cảnh báo" : state === "ok" ? " · hoạt động" : " · chưa có dữ liệu"));
+      (state === "down" ? say(" · ngừng hoạt động", " · down") : state === "warning" ? say(" · cảnh báo", " · warning") : state === "ok" ? say(" · hoạt động", " · running") : say(" · chưa có dữ liệu", " · no data")));
   }
 
   function vps(data) {
@@ -305,8 +310,8 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     const fresh = configured && data.updated && !data.offline;
     const sampled = configured && data.updated;
     put("vps-name", [data?.label || data?.name, data?.os].filter(Boolean).join(" · ") || dash);
-    put("vps-status", fresh ? sized(Number.isFinite(data.uptimeSeconds) ? Math.floor(data.uptimeSeconds / 86400) : null, " ngày") :
-      sampled ? "Đã cũ" : data?.offline ? "Mất kết nối" : configured ? "Chờ dữ liệu" : "Chưa cấu hình");
+    put("vps-status", fresh ? sized(Number.isFinite(data.uptimeSeconds) ? Math.floor(data.uptimeSeconds / 86400) : null, say(" ngày", "d")) :
+      sampled ? say("Đã cũ", "Outdated") : data?.offline ? say("Mất kết nối", "Disconnected") : configured ? say("Chờ dữ liệu", "Waiting for data") : say("Chưa cấu hình", "Not set up"));
     node("vps-dot").dataset.status = fresh ? "ok" : sampled ? "warning" : data?.offline ? "down" : "";
     put("vcpus", Number.isFinite(data?.vcpus) ? " · " + data.vcpus + " vCPU" : "");
     put("vps-cpu", sized(data?.cpu, "%"));
@@ -315,7 +320,7 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     capacity("vps-disk", data?.disk, " GiB");
     network("vps", data);
     put("ping", sized(data?.pingMS, "ms"));
-    node("ping-label").title = data?.pingSource === "ssh" ? "Độ trễ TCP từ máy tính tới cổng SSH của VPS" : "Độ trễ do nguồn giám sát VPS báo về";
+    node("ping-label").title = data?.pingSource === "ssh" ? say("Độ trễ TCP từ máy tính tới cổng SSH của VPS", "TCP latency from the computer to the VPS SSH port") : say("Độ trễ do nguồn giám sát VPS báo về", "Latency reported by the VPS monitoring source");
     const history = data?.cpuHistory?.length ? data.cpuHistory : Number.isFinite(data?.cpu) ? [data.cpu] : [];
     const chartY = (percent) => (38 - percent * .36).toFixed(2);
     const points = history.length < 2 ? "" : history.map((p, i) =>
@@ -474,8 +479,9 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     }
   }
 
-  let computer = "";
+  let computer = "", lastAI, repaint = () => {};
   function render(data, online, keepUsage = false, retainLayout = false) {
+    repaint = () => render(data, online, keepUsage, true);
     const nextVersion = data?.layout;
     if (!preview && !keepUsage && !retainLayout && version !== nextVersion?.revision) {
       version = nextVersion?.revision;
@@ -484,7 +490,8 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     if (data || !keepUsage && !retainLayout) setDashboardLocation(data?.location);
     host(data?.host, computer, online, data?.hostSampleAgeMs);
     weather(data?.weather);
-    if (!keepUsage) usage(data?.ai);
+    if (!keepUsage) lastAI = data?.ai;
+    usage(lastAI);
     const incoming = Array.isArray(data?.vpsList) && data.vpsList.length ? data.vpsList : data?.vps ?
       [{ id: "primary", ...data.vps }] : [];
     // A brief network failure can keep the existing cards with a stale status.
@@ -531,6 +538,20 @@ function phoneDashboard({ request, recheckSession, preview = false }) {
     background.setAttribute("aria-pressed", String(light));
     theme?.setAttribute("content", active && light ? "#f5f6f7" : "#07090c");
   }
+
+  const labels = [...page.querySelectorAll("[data-en]")].map(element => [element, element.textContent, element.dataset.en]);
+  const names = [page, ...page.querySelectorAll("[data-en-label]")].flatMap(element =>
+    ["aria-label", "title"].filter(name => element.getAttribute(name)).map(name => [element, name, element.getAttribute(name), element.dataset.enLabel]));
+  function translate() {
+    page.lang = say("vi", "en");
+    for (const [element, vi, en] of labels) setText(element, say(vi, en));
+    for (const [element, name, vi, en] of names) element.setAttribute(name, say(vi, en));
+    setDashboardLocation(timeZone ? { timezone: timeZone, name: clockPlace } : undefined);
+    pomodoro(Date.now());
+    repaint();
+  }
+  language?.onChange(translate);
+  translate();
 
   if (!preview) node("refresh").addEventListener("click", poll);
   document.addEventListener("pointerdown", event => {
