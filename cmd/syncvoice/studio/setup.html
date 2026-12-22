@@ -6,9 +6,9 @@
 </div>
 <div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 6px;">
 <h1 style="margin: 0px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em;">Thiết lập dashboard cho điện thoại</h1>
-<p style="margin: 0px; font-size: 14px; color: rgb(154, 162, 173);">Bốn bước, khoảng 3 phút. Mọi thứ đều sửa lại được sau trong StatHop.</p>
+<p style="margin: 0px; font-size: 14px; color: rgb(154, 162, 173);">Ba bước, khoảng 3 phút. Mọi thứ đều sửa lại được sau trong StatHop.</p>
 </div>
-<ol aria-label="Các bước" style="width: 100%; max-width: 1040px; margin: 0px; padding: 0px; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0px, 1fr)); gap: 10px;">
+<ol aria-label="Các bước" style="width: 100%; max-width: 1040px; margin: 0px; padding: 0px; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 10px;">
 <li>
 <button data-step="1" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0px 0px; border-width: 3px medium medium; border-style: solid none none; border-image: initial; background: transparent;  font: 500 13.5px Inter, sans-serif; cursor: pointer; text-align: left; min-height: 44px;">
 <span class="mono" style="width: 26px; height: 26px; border-radius: 50%;   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">1</span>
@@ -21,15 +21,15 @@ Ghép đôi điện thoại
 Kết nối nguồn dữ liệu
 </button>
 </li>
-<li>
+<!-- planned --><li>
 <button data-step="3" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0px 0px; border-width: 3px medium medium; border-style: solid none none; border-image: initial; background: transparent;  font: 500 13.5px Inter, sans-serif; cursor: pointer; text-align: left; min-height: 44px;">
 <span class="mono" style="width: 26px; height: 26px; border-radius: 50%;   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">3</span>
 Chọn mẫu bố cục
 </button>
-</li>
+</li><!-- /planned -->
 <li>
-<button data-step="4" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0px 0px; border-width: 3px medium medium; border-style: solid none none; border-image: initial; background: transparent;  font: 500 13.5px Inter, sans-serif; cursor: pointer; text-align: left; min-height: 44px;">
-<span class="mono" style="width: 26px; height: 26px; border-radius: 50%;   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">4</span>
+<button data-step="3" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0px 0px; border-width: 3px medium medium; border-style: solid none none; border-image: initial; background: transparent;  font: 500 13.5px Inter, sans-serif; cursor: pointer; text-align: left; min-height: 44px;">
+<span class="mono" style="width: 26px; height: 26px; border-radius: 50%;   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">3</span>
 Hoàn tất
 </button>
 </li>
@@ -45,8 +45,8 @@ Hoàn tất
 <li>Chạm vào liên kết để mở StatHop</li>
 </ol>
 <div class="row" style="min-height: 56px; flex-wrap:wrap;">
-<span class="lbl" aria-disabled="true" title="Chưa hỗ trợ xác nhận bằng 6 số">Mã xác nhận</span>
-<span class="mono" style="font-size: 24px; font-weight: 700; letter-spacing: 0.12em;">—</span>
+<!-- planned --><span class="lbl" aria-disabled="true" title="Chưa hỗ trợ xác nhận bằng 6 số">Mã xác nhận</span>
+<span class="mono" style="font-size: 24px; font-weight: 700; letter-spacing: 0.12em;">—</span><!-- /planned -->
 <div class="setup-regenerate"><button class="link" data-act="pair">Tạo mã mới</button><span class="mono" id="setup-clock"></span></div>
 <span class="lbl" data-field="pairing" style="margin-left: auto; display: flex; align-items: center; gap: 8px;">—</span>
 </div>
@@ -88,7 +88,7 @@ Hoàn tất
 <button class="btn" data-page-link="sources" style="height: 38px; background: rgb(23, 27, 33); border-color: rgb(23, 27, 33); color: rgb(232, 235, 239);">Chi tiết</button>
 </div>
 </div>
-</section><section class="card" data-stage="3" hidden="" style="width: 100%; max-width: 1040px; padding: 28px; display: flex; flex-direction: column; gap: 22px;">
+</section><!-- planned --><section class="card" data-stage="3" hidden="" style="width: 100%; max-width: 1040px; padding: 28px; display: flex; flex-direction: column; gap: 22px;">
 <div style="display: flex; flex-direction: column; gap: 16px;">
 <div>
 <h2 style="margin: 0px; font-size: 20px; font-weight: 600;">Chọn mẫu bố cục</h2>
@@ -137,18 +137,18 @@ Hoàn tất
 </button>
 </div>
 </div>
-</section><section class="card" data-stage="4" hidden="" style="width: 100%; max-width: 1040px; padding: 28px; display: flex; flex-direction: column; gap: 22px;">
+</section><!-- /planned --><section class="card" data-stage="3" hidden="" style="width: 100%; max-width: 1040px; padding: 28px; display: flex; flex-direction: column; gap: 22px;">
 <div style="display: flex; flex-direction: column; gap: 10px; align-items: flex-start;">
 <h2 style="margin: 0px; font-size: 20px; font-weight: 600;">Sẵn sàng</h2>
 <p class="lbl" style="margin: 0px 0px 6px; font-size: 13.5px;">Kiểm tra thiết bị và nguồn dữ liệu. Tổng quan trên điện thoại giữ nguyên bố cục hiện tại.</p>
 <div class="row" style="align-self: stretch;"><span data-field="pairing" style="font-size: 14px;">—</span></div>
 <div class="row" style="align-self: stretch;"><span data-field="summary" style="font-size: 14px;">—</span></div>
-<div class="row" style="align-self: stretch;"><svg aria-hidden="true" fill="none" height="20" stroke="#4ADE80" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24" width="20"><path d="M20 6 9 17l-5-5"></path></svg><span style="font-size: 14px;">Mẫu Nhà phát triển AI</span></div>
+<div class="row" style="align-self: stretch;"><svg aria-hidden="true" fill="none" height="20" stroke="#4ADE80" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24" width="20"><path d="M20 6 9 17l-5-5"></path></svg><span style="font-size: 14px;">Bố cục mặc định, sửa được trong Bố cục màn hình</span></div>
 </div>
 </section>
 <div style="width: 100%; max-width: 1040px; display: flex; align-items: center; gap: 10px;">
 <button class="btn" data-prev="">Quay lại</button>
-<span class="lbl" id="step-label" style="margin-left: auto;">Bước 1 / 4</span>
-<button class="btn" id="setup-push" hidden disabled title="Chưa hỗ trợ">Đẩy lên điện thoại</button>
+<span class="lbl" id="step-label" style="margin-left: auto;">Bước 1 / 3</span>
+<!-- planned --><button class="btn" id="setup-push" hidden disabled title="Chưa hỗ trợ">Đẩy lên điện thoại</button><!-- /planned -->
 <button class="btn pri" data-next="">Tiếp tục</button>
 </div></div>

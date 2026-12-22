@@ -143,8 +143,8 @@ function renderSourceReadings(data) {
 }
 
 function showTool(key, openCalendarGuide = false, extraAIID = 0) {
-  const names = {connection:studioText("Kết nối nâng cao"),pc:studioText("Máy tính này"),claude:"Claude",codex:"Codex",antigravity:"Antigravity",settings:studioText("Tùy chọn StatHop"),targets:studioText("Chọn điện thoại nhận tệp")};
-  const panels = {connection:"conn",pc:"pc",settings:"settings",targets:"target"};
+  const names = {connection:studioText("Kết nối nâng cao"),pc:studioText("Máy tính này"),claude:"Claude",codex:"Codex",antigravity:"Antigravity",targets:studioText("Chọn điện thoại nhận tệp")};
+  const panels = {connection:"conn",pc:"pc",targets:"target"};
   if (utilityCards.has(key)) {
     names[key] = studioText(key === "calendar" ? "Lịch" : "GitHub CI");
     panels[key] = key;
@@ -595,8 +595,6 @@ for (const [id,cmd,value] of [
   ["language-status","language",el=>el.selectedIndex ? "en":"vi"],
   ["output","output",el=>el.value], ["networks","network",el=>el.value]
 ]) document.getElementById(id).onchange = event=>action(cmd,0,"",{Value:value(event.target)});
-document.getElementById("preview-notices").onclick = () => byID("notice-preview").showModal();
-document.getElementById("close-preview").onclick = () => byID("notice-preview").close();
 
 let lastReceipt = "", receiptTimer;
 function renderReceipt(file) {
@@ -643,7 +641,7 @@ function renderDesktop(data) {
   byID("release").hidden = !data.UpdateAvailable;
   byID("check-updates").disabled = !!data.Checking;
   byID("check-updates").textContent = data.Checking ? studioText("Đang kiểm tra…") : studioText("Kiểm tra cập nhật");
-  byID("youtube").disabled = !data.Extension;
+  byID("youtube-row").hidden = !data.Extension;
   setField("versionStatus", data.UpdateText || studioText("Phiên bản Windows"));
   const networks = data.Networks || [];
   populate(byID("networks"),networks,networks[data.Network]?.Code);
@@ -654,8 +652,11 @@ function renderDesktop(data) {
   if (data.Outputs) populate(byID("output"),data.Outputs,data.Output);
   byID("output").disabled = !data.Outputs?.length;
   byID("output").title = data.OutputHint || studioText("Ngôn ngữ đầu ra");
+  byID("output-hint").textContent = data.OutputHint || "";
+  byID("output-hint").hidden = !data.OutputHint;
   byID("receive-folder").textContent = data.Folder || studioText("Chọn thư mục");
   byID("receive-folder").title = data.Folder || "";
+  byID("settings-folder").textContent = data.Folder || "—";
   renderTransfers(data);
   for (const el of document.querySelectorAll("[data-check]")) {
     const key = el.dataset.check;

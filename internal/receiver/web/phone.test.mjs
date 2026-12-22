@@ -7,7 +7,7 @@ import { webcrypto } from "node:crypto";
 
 const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./phone-navigation.js", "./dashboard.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
   .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
-const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").replace(/<!-- planned -->[\s\S]*?<!-- \/planned -->/g, "");
 const token = "q".repeat(32);
 
 function pairedStorage() {

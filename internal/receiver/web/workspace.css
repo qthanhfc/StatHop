@@ -198,7 +198,7 @@ html[data-mode=ocr] #page-screen-awake { display:none; }
 #panel-ocr #scan-summary { color:var(--sv-muted); font-size:11px; }
 #panel-ocr #scan-ocr-option { color:var(--sv-muted); margin:0; min-height:14px; gap:6px; font:11px var(--sv-ui); }
 #scan-ocr-option input { margin:0; width:14px; height:14px; accent-color:var(--sv-accent); }
-#panel-ocr .scan-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+#panel-ocr .scan-shortcuts { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; }
 #panel-ocr .scan-shortcuts button { height:44px; color:var(--sv-detail); }
 #panel-ocr #scan-pdf-actions button { display:flex; align-items:center; justify-content:center; flex:1; gap:8px; padding:0 6px; height:46px; border-radius:13px; font:600 14px var(--sv-ui); }
 #panel-ocr #scan-pdf-actions:has(#scan-skip-ocr:not([hidden])) button { font-size:12px; }

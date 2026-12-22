@@ -193,7 +193,7 @@
           <div class="scan-heading">
             <span id="scan-edge-status" class="sv-chip"></span>
             <button type="button" id="scan-current" aria-controls="scan-tools" aria-expanded="false" hidden></button>
-            <button class="flash" type="button" disabled aria-label="Đèn flash"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"></path></svg></button>
+            <!-- planned --><button class="flash" type="button" disabled aria-label="Đèn flash"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"></path></svg></button><!-- /planned -->
             <h3 class="visually-hidden" id="scan-title" data-text="scanTitle">Quét tài liệu</h3>
           </div>
           <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
@@ -203,10 +203,10 @@
             <button id="scan-thumb" type="button" aria-controls="scan-tools" aria-label="Chỉnh các trang" hidden><img id="scan-thumb-image" alt=""></button>
             <button id="scan-take" type="button" data-text="scanTake">Chụp trang</button>
             <button id="scan-import" type="button" class="reconnect" data-text="scanImport">Chọn ảnh có sẵn</button>
-            <div class="work-segment scan-types">
-              <button type="button" aria-pressed="true" id="scan-document" data-text="scanDoc">Tài liệu</button>
+            <!-- planned --><div class="work-segment scan-types">
+              <button type="button" aria-pressed="true" data-text="scanDoc">Tài liệu</button>
               <button disabled data-text="scanBoard">Bảng</button><button disabled data-text="scanCard">Thẻ</button>
-            </div>
+            </div><!-- /planned -->
           </div>
           <div id="scan-editor" hidden>
             <img id="scan-preview" class="scan-preview" alt="">
@@ -265,13 +265,13 @@
           </label>
           <div class="scan-shortcuts">
             <button id="scan-edit" type="button" data-text="scanEdit" disabled>Sửa</button>
-            <button data-text="scanTranslate" disabled>Dịch</button>
+            <!-- planned --><button data-text="scanTranslate" disabled>Dịch</button><!-- /planned -->
             <button id="scan-add" data-text="scanAdd" type="button">+ Trang</button>
           </div>
           <div class="work-segment scan-formats">
             <button id="ocr-to-text" type="button" aria-pressed="false" disabled>Văn bản</button>
             <button id="scan-format" type="button" aria-pressed="true">PDF có chữ</button>
-            <button type="button" disabled>Word</button>
+            <!-- planned --><button type="button" disabled>Word</button><!-- /planned -->
           </div>
           <div id="scan-pdf-actions" class="scan-actions" hidden>
             <button id="scan-recognize" type="button" data-text="scanRecognize">Nhận dạng chữ</button>
@@ -366,7 +366,7 @@
             <button id="trackpad-key-alt" type="button" aria-pressed="false" disabled>Alt</button>
             <button id="trackpad-key-shift" type="button" aria-pressed="false" disabled>Shift</button>
             <button id="trackpad-key-win" type="button" aria-pressed="false" disabled>Win</button>
-            <button disabled aria-label="Mở bàn phím"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <!-- planned --><button disabled aria-label="Mở bàn phím"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button><!-- /planned -->
           </div>
         </div>
         <div id="trackpad-options" hidden>

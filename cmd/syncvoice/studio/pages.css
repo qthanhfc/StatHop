@@ -29,9 +29,9 @@ td{font-size:13px;padding:10px 12px;border-top:1px solid #1E232B;vertical-align:
 #setup [data-field=notice]:empty { display:none; }
 #setup [data-stage="1"] [data-field=pairing]::before { content:""; width:8px; height:8px; border-radius:50%; background:#fbbf24; }
 #setup [data-stage="1"] [data-field=pairing][data-available=true]::before { background:#4ade80; }
-#setup [data-stage="4"] [data-field] { display:flex; align-items:center; gap:14px; color:var(--sv-ink)!important; }
-#setup [data-stage="4"] [data-field]::before { content:"…"; flex:none; width:20px; color:#fbbf24; text-align:center; }
-#setup [data-stage="4"] [data-available=true]::before { content:"✓"; font-size:18px; color:#4ade80; }
+#setup [data-stage="3"] [data-field] { display:flex; align-items:center; gap:14px; color:var(--sv-ink)!important; }
+#setup [data-stage="3"] [data-field]::before { content:"…"; flex:none; width:20px; color:#fbbf24; text-align:center; }
+#setup [data-stage="3"] [data-available=true]::before { content:"✓"; font-size:18px; color:#4ade80; }
 #setup-qr { image-rendering:pixelated; }
 .setup-regenerate { display:flex; flex-wrap:wrap; align-items:center; gap:12px; font-size:13px; }
 .setup-regenerate button { min-height:40px; }
@@ -67,5 +67,4 @@ main :has(>table) { overflow-x:auto; }
   main section,main aside { max-width:100%; overflow:auto; box-sizing:border-box; }
   main .btn { white-space:normal; }
   #setup section { padding:14px!important; }
-  #setup [data-stage="3"] > div > div { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
 }

@@ -4,6 +4,7 @@ package uiassets
 import (
 	"embed"
 	"encoding/base64"
+	"regexp"
 	"strings"
 )
 
@@ -12,6 +13,14 @@ var assets embed.FS
 
 //go:embed stathop-icon-64.png
 var appIconPNG []byte
+
+var plannedMarkup = regexp.MustCompile(`(?s)<!-- planned -->.*?<!-- /planned -->`)
+
+// Released drops controls whose feature is not finished. They stay in the source
+// between planned comments, so finishing a feature only removes its markers.
+func Released(page string) string {
+	return plannedMarkup.ReplaceAllString(page, "")
+}
 
 func AppIconPNG() []byte {
 	return appIconPNG

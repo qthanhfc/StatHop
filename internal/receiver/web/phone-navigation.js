@@ -319,9 +319,9 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
     const hint = document.querySelector("#mode-hint");
     hint.hidden = state.dashboard;
     const tips = {
-      control: ["Chạm Trackpad để chỉnh độ nhạy và mở toàn màn hình. Các phím mờ chưa hỗ trợ.", "Tap Trackpad for sensitivity and fullscreen. Dimmed keys are unavailable."],
+      control: ["Chạm Trackpad để chỉnh độ nhạy và mở toàn màn hình.", "Tap Trackpad for sensitivity and fullscreen."],
       text: ["Chọn đích gửi bên dưới bản nháp. Nếu cần dịch, bật Dịch trước khi gửi và xem bản dịch.", "Choose a destination below the draft. To translate, turn on Translate before sending and review the result."],
-      ocr: ["Chạm ảnh nhỏ để sửa trang. Đèn flash, dịch tại chỗ và xuất Word chưa được hỗ trợ.", "Tap the thumbnail to edit pages. Flash, inline translation and Word export are unavailable."],
+      ocr: ["Chạm ảnh nhỏ để sửa trang. Muốn dịch, chuyển chữ sang Văn bản.", "Tap the thumbnail to edit pages. To translate, move the text to Text."],
       files: ["Chạm đích gửi để đổi cách gửi. Trình duyệt chỉ đọc tệp bạn chọn và giữ nguyên ảnh gốc.", "Tap the destination to change it. The browser only reads selected files and keeps the originals."],
     };
     hint.textContent = tips[selectedMode()]?.[language.english ? 1 : 0] || "";

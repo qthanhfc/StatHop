@@ -48,6 +48,9 @@ func studioWindowSize(w *walk.MainWindow, fallback walk.Size) walk.Size {
 func studioPage(nonce string) string {
 	read := func(name string) string {
 		data, _ := studioAssets.ReadFile("studio/" + name)
+		if strings.HasSuffix(name, ".html") {
+			return ui.Released(string(data))
+		}
 		return string(data)
 	}
 	pages := read("layout.html") + read("sources.html") + read("alerts.html") + read("remote.html") + read("inbox.html") + read("settings.html")

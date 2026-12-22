@@ -7,7 +7,7 @@ import { runInNewContext } from "node:vm";
 
 const source = ["./vendor/js-sha256-0.11.1/sha256.js", "./images.js"]
   .map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
-const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").replace(/<!-- planned -->[\s\S]*?<!-- \/planned -->/g, "");
 const image = (name, type = "image/png") => new File(["data"], name, { type });
 const response = (result, next, extra = {}, status = 200) => ({ status, json: async () => ({ result, next, ...extra }) });
 const settle = () => new Promise(setImmediate);

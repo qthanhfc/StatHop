@@ -101,7 +101,7 @@ function createRow(file) {
 }
 function renderDetail(file) {
   const detail = byID("file-detail");
-  const key = JSON.stringify([file,desktopData.Copying,byID("pick-files").disabled]);
+  const key = JSON.stringify([file,!!desktopData.English,desktopData.Copying,byID("pick-files").disabled]);
   if (key===detailSignature) return;
   detailSignature=key;
   byID("file-title").textContent = file?.Name || studioText("Chi tiết");
