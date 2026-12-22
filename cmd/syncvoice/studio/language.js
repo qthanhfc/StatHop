@@ -1,6 +1,10 @@
 "use strict";
 
 const studioEnglishLabels = {
+  "Thẻ bên dưới": "Cards below",
+  "Hiện khi nguồn đã được kết nối. Trên điện thoại, cuộn xuống dưới các widget để xem.": "Shown once a source is connected. On the phone, scroll below the widgets to see them.",
+  "AI bổ sung": "More AI services",
+  "Tiêu đề sự kiện hiện trên Tổng quan của mọi điện thoại có quyền xem.": "Event titles appear on the Overview of every phone that can view it.",
   "Quyền cho mã này": "Access for this code",
   "Chỉ gửi nhận tệp": "Files only",
   "Đầy đủ": "Full access",

@@ -333,3 +333,25 @@ html[data-phone-dashboard="true"] body > main:not(.dashboard) { display: content
 }
 .dash-vps-nav button:focus-visible { outline:2px solid var(--dash-blue); outline-offset:-2px; }
 .dash-vps-nav button:last-child span { transform:translateY(-.16em); }
+
+/* Calendar, CI and additional AI follow the main grid. In landscape the grid
+   gives up a few pixels so the top of these cards shows there is more below. */
+.dash-extras { grid-column:1 / -1; display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260rem), 1fr)); gap:10rem; min-width:0; align-items:start; }
+/* Leave room for the fullscreen button in the corner. */
+@media (orientation: landscape) and (min-width: 641px) { .dash-extras { margin-bottom:46rem; } }
+.dash-extra { justify-content:flex-start; gap:8rem; }
+.dash-extra-list { list-style:none; margin:0; padding:0; display:grid; gap:9rem; }
+.dash-extra-list li { display:flex; align-items:baseline; gap:8rem; min-width:0; }
+.dash-extra-text { display:grid; gap:2rem; flex:1; min-width:0; }
+.dash-extra-text > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dash-extra-text strong { font-size:12rem; font-weight:600; }
+.dash-extra-list .dash-dot { align-self:start; margin-top:4rem; }
+.dash-extra-meta { flex:none; }
+#db-extra-ai-list .dash-extra-text .dash-label { white-space:normal; }
+.dashboard[data-extras] { grid-template-rows:minmax(calc(var(--dash-height) - 4 * var(--dash-vertical-space) - 26rem), auto) auto; }
+.dashboard[data-extras][data-custom-layout] { grid-template-rows:repeat(4, minmax(calc((var(--dash-height) - 4 * var(--dash-vertical-space) - 56rem) / 4), auto)) auto; }
+.dashboard[data-custom-layout] .dash-extras { grid-row:5; }
+@media (orientation: portrait), (max-width: 640px) {
+  .dashboard[data-extras] { grid-template-rows:none; }
+  .dashboard[data-custom-layout] .dash-extras { grid-row:auto; order:99; }
+}

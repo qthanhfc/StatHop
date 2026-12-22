@@ -11,6 +11,7 @@ type DashboardLayout struct {
 	Minutes   int            `json:"minutes,omitempty"`
 	HideAI    []string       `json:"hideAI,omitempty"`
 	HideStats []string       `json:"hideStats,omitempty"`
+	HideExtra []string       `json:"hideExtra,omitempty"`
 }
 
 type LayoutWidget struct {
@@ -44,7 +45,8 @@ func (layout DashboardLayout) Validate() error {
 	if len(layout.Widgets) != len(defaults) || !utf8.ValidString(layout.VPS) || len(layout.VPS) > 96 ||
 		layout.Minutes != 0 && (layout.Minutes < 1 || layout.Minutes > 120) ||
 		!layoutSet(layout.HideAI, "claude", "codex", "antigravity") ||
-		!layoutSet(layout.HideStats, "short", "week", "today", "tokens", "requests") {
+		!layoutSet(layout.HideStats, "short", "week", "today", "tokens", "requests") ||
+		!layoutSet(layout.HideExtra, "calendar", "ci", "ai") {
 		return errors.New("invalid dashboard layout")
 	}
 	var occupied [4][12]bool

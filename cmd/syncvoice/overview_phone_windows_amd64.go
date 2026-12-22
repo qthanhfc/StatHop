@@ -138,6 +138,7 @@ func (d *desktop) publishPhoneDashboard(now time.Time, supplemental overview.Pho
 		}
 	}
 	o.setPhoneVPS(snapshot, now)
+	o.setPhoneExtras(snapshot, now)
 	if o.weather != nil && now.Sub(o.weather.Updated) < 90*time.Minute {
 		snapshot.Weather = o.weather
 	}
@@ -158,5 +159,31 @@ func (o *desktopOverview) setPhoneVPS(snapshot *overview.PhoneDashboard, now tim
 	snapshot.VPS = nil
 	if len(snapshot.VPSList) > 0 {
 		snapshot.VPS = &snapshot.VPSList[0]
+	}
+}
+
+// publishPhoneExtras updates the calendar, CI and additional AI cards without
+// waiting for the next full snapshot.
+func (d *desktop) publishPhoneExtras(now time.Time) {
+	o := &d.dashboard.overview
+	if current := o.phoneSnapshot.Load(); current != nil {
+		next := *current
+		o.setPhoneExtras(&next, now)
+		o.phoneSnapshot.Store(&next)
+	}
+}
+
+func (o *desktopOverview) setPhoneExtras(snapshot *overview.PhoneDashboard, now time.Time) {
+	snapshot.Calendar, snapshot.CI, snapshot.ExtraAI = nil, nil, nil
+	u := &o.utilities
+	if u.calendarKind() != "" {
+		snapshot.Calendar = overview.NewPhoneCalendar(u.calendar.data, u.calendar.updated, u.calendar.stale(now), now)
+	}
+	if u.settings.Repo != "" {
+		snapshot.CI = overview.NewPhoneCI(u.settings.Repo, u.github.data, u.github.updated, u.github.stale(now))
+	}
+	for _, monitor := range o.additionalAI {
+		snapshot.ExtraAI = append(snapshot.ExtraAI, overview.PhoneExtraAI{Name: monitor.config.Name,
+			Updated: monitor.read.updated, Stale: monitor.read.stale(now), Usage: monitor.read.data})
 	}
 }

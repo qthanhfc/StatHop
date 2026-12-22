@@ -93,6 +93,11 @@ func (r *utilityRead[T]) status(now time.Time) string {
 	return sourceStatus(!r.updated.IsZero(), r.updated, now, 2*utilityPeriod, sourceRead{OK: r.err == nil, At: r.started}, !r.started.IsZero())
 }
 
+// stale reports that the last read failed or that no read has worked for a while.
+func (r *utilityRead[T]) stale(now time.Time) bool {
+	return r.err != nil || !r.updated.IsZero() && now.Sub(r.updated) > 2*utilityPeriod+time.Minute
+}
+
 func utilityProblem(d *desktop, err error) string {
 	switch {
 	case err == nil:
@@ -153,6 +158,7 @@ func refreshUtility[T any](d *desktop, key string, read *utilityRead[T], now tim
 				read.data, read.updated = result, finished
 			}
 			d.studio.sourceCheck.finish(key, read.status(finished), utilityProblem(d, err), finished)
+			d.publishPhoneExtras(finished)
 			d.studio.refresh()
 		})
 	}()
@@ -248,6 +254,7 @@ func (s *studioView) editUtility(r studioAction) {
 	} else {
 		d.refreshUtilitySources(key, time.Now(), true)
 	}
+	d.publishPhoneExtras(time.Now())
 	s.utilitySaved++
 }
 

@@ -2611,6 +2611,40 @@ test("Overview follows the interface language without waiting for new data", asy
   assert.equal(phone["db-host-status"].textContent, "Trực tuyến");
 });
 
+test("connected calendar, CI and AI sources appear below the widgets", async () => {
+  const start = new Date(Date.now() + 2 * 86400000).toISOString();
+  let data = {};
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response(data) :
+    response({name: "PC", next: 1, dashboard: true}), pairedStorage());
+  await phone.ready; await settle();
+  const refresh = async next => { data = next; await phone["db-refresh"].dispatch("click"); await settle(); };
+  const cards = () => ["db-extras", "db-calendar-card", "db-ci-card", "db-extra-ai-card"].map(id => phone[id].hidden);
+  const words = node => [node.textContent, ...(node.children || []).flatMap(words)].filter(Boolean);
+  assert.deepEqual(cards(), [true, true, true, true]);
+
+  const sources = {
+    calendar: { updated: start, events: [{ title: "<img src=x onerror=alert(1)>", start }] },
+    ci: { repo: "owner/repo", stale: true, runs: [{ name: "Build", branch: "main", state: "failure", created: new Date(Date.now() - 7200000).toISOString() }] },
+    extraAI: [{ name: "OpenRouter", updated: start, usage: { spentTodayUSD: 1.5, remainingUSD: 8, limitUSD: 10 } }],
+  };
+  await refresh(sources);
+  assert.deepEqual(cards(), [false, false, false, false]);
+  assert.ok(words(phone["db-calendar-list"]).includes("<img src=x onerror=alert(1)>"));
+  assert.deepEqual(words(phone["db-ci-list"]), ["Build", "Lỗi · main", "2 giờ"]);
+  assert.equal(phone["db-ci-status"].textContent, "Chưa đọc được");
+  assert.ok(words(phone["db-extra-ai-list"]).includes("Hôm nay $1.50 · Còn $8.00 / $10.00"));
+
+  phone.language.dispatch("click");
+  assert.deepEqual(words(phone["db-ci-list"]), ["Build", "Failed · main", "2h"]);
+  phone.language.dispatch("click");
+
+  await refresh({ calendar: { updated: start, events: [] } });
+  assert.deepEqual(cards(), [false, false, true, true]);
+  assert.match(words(phone["db-calendar-list"])[0], /Không có sự kiện/);
+  await refresh({});
+  assert.deepEqual(cards(), [true, true, true, true]);
+});
+
 test("a dashboard-only session cannot open a restricted mode", async () => {
   const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
     response({name:"PC", next:1, dashboard:true, input:false}), pairedStorage());

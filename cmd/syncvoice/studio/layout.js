@@ -17,6 +17,7 @@ const layoutEditor = (() => {
   ];
   const providers = [["claude", "Claude"], ["codex", "Codex"], ["antigravity", "Antigravity"]];
   const stats = [["short", "Hạn mức 5 giờ"], ["week", "Hạn mức tuần"], ["today", "Token hôm nay"], ["tokens", "Token tuần này"], ["requests", "Số yêu cầu"]];
+  const extraCards = [["calendar", "Lịch"], ["ci", "GitHub CI"], ["ai", "AI bổ sung"]];
   const defaults = () => ({ widgets: initial.map(([kind, x, y, w, h]) => ({kind, x, y, w, h})) });
   const drafts = { work: defaults(), evening: defaults(), weekend: defaults() };
   const undo = { work: [], evening: [], weekend: [] };
@@ -332,7 +333,7 @@ const layoutEditor = (() => {
     grip.setAttribute("aria-hidden", "true");
     cards[i].append(grip);
   }
-  for (const [group, fields, key] of [["layout-ai-fields", providers, "hideAI"], ["layout-stat-fields", stats, "hideStats"]]) {
+  for (const [group, fields, key] of [["layout-ai-fields", providers, "hideAI"], ["layout-stat-fields", stats, "hideStats"], ["layout-extra-fields", extraCards, "hideExtra"]]) {
     for (const [value, name] of fields) {
       const label = document.createElement("label"), check = document.createElement("input");
       label.className = "row";

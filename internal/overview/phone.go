@@ -18,6 +18,9 @@ type PhoneDashboard struct {
 	AI              PhoneAI                 `json:"ai"`
 	VPS             *PhoneVPS               `json:"vps,omitempty"`
 	VPSList         []PhoneVPS              `json:"vpsList,omitempty"`
+	Calendar        *PhoneCalendar          `json:"calendar,omitempty"`
+	CI              *PhoneCI                `json:"ci,omitempty"`
+	ExtraAI         []PhoneExtraAI          `json:"extraAI,omitempty"`
 }
 
 type PhoneHost struct {

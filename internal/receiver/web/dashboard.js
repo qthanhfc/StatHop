@@ -340,6 +340,124 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     service("ssl", "SSL", sslDays < 0 ? 0 : s?.ssl, sslDays !== null && sslDays <= 14);
   }
 
+  // Cards for sources added on the PC. They sit below the main grid, so adding
+  // one never moves or covers a widget that was placed there.
+  const extras = { calendar: node("calendar-card"), ci: node("ci-card"), ai: node("extra-ai-card") };
+  let hiddenExtras = [];
+
+  function extraRow(state, title, detail, meta) {
+    const row = document.createElement("li"), dot = document.createElement("span");
+    const text = document.createElement("span"), name = document.createElement("strong");
+    dot.className = "dash-dot";
+    dot.dataset.status = state;
+    name.textContent = title;
+    text.className = "dash-extra-text";
+    text.append(name);
+    if (detail) {
+      const line = document.createElement("span");
+      line.className = "dash-label";
+      line.textContent = detail;
+      text.append(line);
+    }
+    row.append(dot, text);
+    if (meta) {
+      const end = document.createElement("span");
+      end.className = "dash-label dash-mono dash-extra-meta";
+      end.textContent = meta;
+      row.append(end);
+    }
+    return row;
+  }
+
+  function extraNote(text) {
+    const row = document.createElement("li");
+    row.className = "dash-label";
+    row.textContent = text;
+    return row;
+  }
+
+  function extraStatus(source) {
+    if (!source.updated) return source.stale ? say("Chưa đọc được", "Unavailable") : say("Đang đọc…", "Reading…");
+    return source.stale ? say("Cũ · ", "Old · ") + hours(dashboardDate(Date.parse(source.updated))) : "";
+  }
+
+  function eventDay(date, now) {
+    const today = dashboardDate(now);
+    const days = Math.round((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) -
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) / 86400000);
+    if (days <= 0) return say("Hôm nay", "Today");
+    if (days === 1) return say("Ngày mai", "Tomorrow");
+    return say(weekdays.vi, weekdays.en)[date.getUTCDay()] + say(", " + date.getUTCDate() + "/" + (date.getUTCMonth() + 1),
+      " " + date.getUTCDate() + " " + months[date.getUTCMonth()]);
+  }
+
+  function ago(when, now) {
+    const minutes = Math.max(0, Math.floor((now - Date.parse(when)) / 60000));
+    if (!Number.isFinite(minutes)) return dash;
+    if (minutes < 60) return minutes + say(" phút", "m");
+    if (minutes < 1440) return Math.floor(minutes / 60) + say(" giờ", "h");
+    return Math.floor(minutes / 1440) + say(" ngày", "d");
+  }
+
+  function extraUsage(usage) {
+    const money = value => "$" + value.toFixed(value >= 100 ? 0 : 2);
+    const quota = (name, limit) => Number.isFinite(limit?.remaining) ? name + say(" còn ", " left ") + Math.round(limit.remaining) + "%" : "";
+    return [
+      quota("5h", usage?.fiveHours), quota(say("Tuần", "Week"), usage?.week),
+      Number.isFinite(usage?.spentTodayUSD) ? say("Hôm nay ", "Today ") + money(usage.spentTodayUSD) : "",
+      Number.isFinite(usage?.spentWeekUSD) ? say("Tuần này ", "This week ") + money(usage.spentWeekUSD) : "",
+      Number.isFinite(usage?.remainingUSD) ? say("Còn ", "Left ") + money(usage.remainingUSD) +
+        (Number.isFinite(usage.limitUSD) ? " / " + money(usage.limitUSD) : "") : "",
+      Number.isFinite(usage?.todayTokens) ? count.format(usage.todayTokens) + say(" token hôm nay", " tokens today") :
+        Number.isFinite(usage?.weekTokens) ? count.format(usage.weekTokens) + say(" token tuần này", " tokens this week") : "",
+      Number.isFinite(usage?.requestsToday) ? count.format(usage.requestsToday) + say(" yêu cầu", " requests") : "",
+    ].filter(Boolean).join(" · ");
+  }
+
+  const ciStates = {
+    success: ["ok", "Đạt", "Passed"], failure: ["down", "Lỗi", "Failed"], running: ["warning", "Đang chạy", "Running"],
+    queued: ["", "Đang chờ", "Queued"], neutral: ["", "Đã dừng", "Stopped"],
+  };
+
+  let extraSignature = "";
+  function renderExtras(data) {
+    const now = Date.now();
+    const { calendar, ci } = data ?? {};
+    const services = Array.isArray(data?.extraAI) ? data.extraAI : [];
+    const show = { calendar: calendar && !hiddenExtras.includes("calendar"), ci: ci && !hiddenExtras.includes("ci"),
+      ai: services.length > 0 && !hiddenExtras.includes("ai") };
+    const signature = JSON.stringify([show, calendar, ci, services, page.lang, timeZone, Math.floor(now / 60000)]);
+    if (signature === extraSignature) return;
+    extraSignature = signature;
+    for (const [key, card] of Object.entries(extras)) card.hidden = !show[key];
+    const any = Object.values(show).some(Boolean);
+    node("extras").hidden = !any;
+    page.toggleAttribute("data-extras", any);
+    if (show.calendar) {
+      put("calendar-status", extraStatus(calendar));
+      node("calendar-list").replaceChildren(...(calendar.events?.length ? calendar.events.map(event => {
+        const at = event.day ? new Date(event.day + "T00:00:00Z") : dashboardDate(Date.parse(event.start));
+        const current = !event.day && Date.parse(event.start) <= now;
+        return extraRow(current ? "ok" : "", event.title || say("Không có tiêu đề", "Untitled"),
+          eventDay(at, now), event.day ? say("Cả ngày", "All day") : hours(at));
+      }) : [extraNote(calendar.updated ? say("Không có sự kiện trong 30 ngày tới.", "No events in the next 30 days.") :
+        say("Chưa có dữ liệu lịch.", "No calendar data yet."))]));
+    }
+    if (show.ci) {
+      put("ci-repo", ci.repo || "");
+      put("ci-status", extraStatus(ci));
+      node("ci-list").replaceChildren(...(ci.runs?.length ? ci.runs.map(run => {
+        const [state, vi, en] = ciStates[run.state] || ciStates.neutral;
+        return extraRow(state, run.name || "Workflow", [say(vi, en), run.branch].filter(Boolean).join(" · "), ago(run.created, now));
+      }) : [extraNote(ci.updated ? say("Chưa có lượt chạy nào.", "No runs yet.") : say("Chưa có dữ liệu CI.", "No CI data yet."))]));
+    }
+    if (show.ai) {
+      node("extra-ai-list").replaceChildren(...services.map(service => extraRow(
+        service.stale ? "warning" : service.updated ? "ok" : "", service.name + (service.usage?.plan ? " · " + service.usage.plan : ""),
+        extraUsage(service.usage) || say("Chưa có số liệu", "No data"), extraStatus(service))));
+    }
+  }
+
   let servers = [];
   let selectedVPS = "";
   let vpsIndex = 0;
@@ -465,6 +583,7 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
         container.hidden = Boolean(draft?.hideStats?.includes(key));
       }
     }
+    hiddenExtras = draft?.hideExtra ?? [];
     const minutes = draft?.minutes || 25;
     focusTime = minutes * 60000;
     if (!timer.ends && (timer.remaining === timer.duration || preview)) {
@@ -479,7 +598,7 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     }
   }
 
-  let computer = "", lastAI, repaint = () => {};
+  let computer = "", lastAI, lastExtras, repaint = () => {};
   function render(data, online, keepUsage = false, retainLayout = false) {
     repaint = () => render(data, online, keepUsage, true);
     const nextVersion = data?.layout;
@@ -492,6 +611,9 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     weather(data?.weather);
     if (!keepUsage) lastAI = data?.ai;
     usage(lastAI);
+    // A brief network failure keeps the last cards, like the AI limits above.
+    if (!keepUsage) lastExtras = data;
+    renderExtras(lastExtras);
     const incoming = Array.isArray(data?.vpsList) && data.vpsList.length ? data.vpsList : data?.vps ?
       [{ id: "primary", ...data.vps }] : [];
     // A brief network failure can keep the existing cards with a stale status.

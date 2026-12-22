@@ -231,4 +231,5 @@ func (s *studioView) editAdditionalAI(r studioAction) {
 	o.additionalAI = next
 	s.aiSaved++
 	d.refreshAdditionalAI(key, time.Now(), true)
+	d.publishPhoneExtras(time.Now())
 }
