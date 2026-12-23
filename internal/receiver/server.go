@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"net"
 	"net/http"
@@ -25,6 +26,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	"syncvoice/internal/applog"
 	"syncvoice/internal/imagestore"
 	"syncvoice/internal/locale"
 	"syncvoice/internal/overview"
@@ -89,6 +91,13 @@ type SendOptions struct {
 	RemoteLAN           netip.Prefix
 	OutboundFiles       bool
 	Dashboard           func() overview.PhoneDashboard
+	Calendar            CalendarOptions
+	Appearance          func() ui.Appearance
+	// ConfirmPairing asks a new phone for the number passed to PairingCode.
+	ConfirmPairing func() bool
+	PairingCode    func(*Server, PairingCode)
+	// Log receives connection and delivery results without their content.
+	Log *slog.Logger
 }
 
 type receipt struct {
@@ -161,6 +170,7 @@ type Server struct {
 	mu           sync.Mutex
 	closed       bool
 	code         string
+	confirming   *pendingPairing
 	pairAccess   Access
 	pairLifetime time.Duration
 	deadline     time.Time
@@ -363,6 +373,13 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	return server
 }
 
+func (s *Server) log() *slog.Logger {
+	if s.options.Log == nil {
+		return applog.Discard
+	}
+	return s.options.Log
+}
+
 func (s *Server) NewPairing() (url string, expires time.Time) {
 	rights := DefaultAccess
 	if !s.options.OutboundFiles {
@@ -384,6 +401,7 @@ func (s *Server) NewPairingFor(rights Access, lifetime time.Duration) (url strin
 		return "", time.Time{}
 	}
 	s.pairAccess, s.pairLifetime = rights, lifetime
+	s.endConfirmLocked()
 	var random [pairingBytes]byte
 	rand.Read(random[:])
 	s.code = base64.RawURLEncoding.EncodeToString(random[:])
@@ -396,6 +414,7 @@ func (s *Server) CancelPairing() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.code = ""
+	s.endConfirmLocked()
 }
 
 func (s *Server) Origin() string { return s.origin }
@@ -458,10 +477,31 @@ func (s *Server) Disconnect(id uint64) {
 	}
 }
 
+// RevokeAll ends every session, forgets every remembered phone and cancels the
+// current QR code. When the list cannot be saved, phones still lose access
+// until the receiver restarts.
+func (s *Server) RevokeAll() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.code = ""
+	s.endConfirmLocked()
+	var err error
+	if store := s.options.Remembered; store != nil {
+		err = store.ForgetAll()
+	}
+	clear(s.pausedPhones)
+	clear(s.proofs)
+	for token, phone := range s.sessions {
+		s.revokeLocked(token, phone)
+	}
+	return err
+}
+
 func (s *Server) Close() {
 	s.mu.Lock()
 	s.closed = true
 	s.code = ""
+	s.endConfirmLocked()
 	s.releaseTrackpad(nil)
 	for token, session := range s.sessions {
 		s.revokeLocked(token, session)
@@ -520,6 +560,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		Code        string `json:"code"`
 		Token       string `json:"token"`
 		RememberKey string `json:"rememberKey,omitempty"`
+		Confirm     string `json:"confirm,omitempty"`
 	}
 	if !readJSON(w, r, &input) {
 		return
@@ -535,8 +576,16 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	token, expires, ok := s.claimPairing(input.Code, input.Token, r.UserAgent(), input.RememberKey)
+	s.mu.Lock()
+	if status, answer := s.confirmPairingLocked(input.Code, input.Token, r.UserAgent(), input.Confirm); status != 0 {
+		s.mu.Unlock()
+		writeJSON(w, status, answer)
+		return
+	}
+	token, expires, ok := s.claimPairingLocked(input.Code, input.Token, r.UserAgent(), input.RememberKey)
+	s.mu.Unlock()
 	if !ok {
+		s.log().Warn("pairing refused", "reason", "expired or used code")
 		writeJSON(w, http.StatusGone, errorInfo{"pair_expired"})
 		return
 	}
@@ -546,9 +595,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	s.sessionResponse(w, token, token != input.Token)
 }
 
-func (s *Server) claimPairing(code, token, userAgent, rememberKey string) (sessionToken string, expires time.Time, ok bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *Server) claimPairingLocked(code, token, userAgent, rememberKey string) (sessionToken string, expires time.Time, ok bool) {
 	switch {
 	case s.closed:
 		return "", time.Time{}, false
@@ -559,7 +606,7 @@ func (s *Server) claimPairing(code, token, userAgent, rememberKey string) (sessi
 	}
 	s.code = ""
 	var remembered RememberedPhone
-	if store := s.options.Remembered; store != nil && rememberKey != "" {
+	if store := s.options.Remembered; store != nil && rememberKey != "" && (s.pairAccess != FilesOnly || store.has(rememberKey)) {
 		if phone, err := store.remember(rememberKey, userAgent, s.options.RememberedInterface, s.pairAccess, s.pairLifetime); err == nil {
 			remembered = phone
 			delete(s.pausedPhones, rememberKey)
@@ -591,6 +638,8 @@ func (s *Server) openSessionLocked(token, userAgent string, rights Access, lifet
 		inboxChanged:  make(chan struct{}),
 	}
 	s.sessions[token] = phone
+	s.log().Info("session started", "device", device.ID, "platform", phonePlatform(userAgent), "access", rights.String(),
+		"remembered", remembered.Key != "", "hours", int(lifetime/time.Hour))
 	phone.expiryTimer = time.AfterFunc(lifetime, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -602,18 +651,20 @@ func (s *Server) openSessionLocked(token, userAgent string, rights Access, lifet
 
 func pairedDevice(userAgent string, id uint64) Device {
 	suffix := " (" + strconv.FormatUint(id, 10) + ")"
-	var platform string
-	switch {
-	case strings.Contains(userAgent, "iPhone"):
-		platform = "iPhone"
-	case strings.Contains(userAgent, "iPad"):
-		platform = "iPad"
-	case strings.Contains(userAgent, "Android"):
-		platform = "Android"
-	default:
+	platform := phonePlatform(userAgent)
+	if platform == "" {
 		return Device{ID: id, Label: "Điện thoại" + suffix, LabelEN: "Phone" + suffix}
 	}
 	return Device{ID: id, Label: platform + suffix}
+}
+
+func phonePlatform(userAgent string) string {
+	for _, platform := range []string{"iPhone", "iPad", "Android"} {
+		if strings.Contains(userAgent, platform) {
+			return platform
+		}
+	}
+	return ""
 }
 
 func (s *Server) session(w http.ResponseWriter, r *http.Request) {
@@ -657,6 +708,7 @@ func (s *Server) sessionResponse(w http.ResponseWriter, token string, includeTok
 		Media         bool                 `json:"media,omitempty"`
 		Inbox         bool                 `json:"inbox,omitempty"`
 		Dashboard     bool                 `json:"dashboard,omitempty"`
+		Style         string               `json:"style"`
 	}{
 		sessionInfo:   info,
 		Output:        output,
@@ -673,6 +725,7 @@ func (s *Server) sessionResponse(w http.ResponseWriter, token string, includeTok
 		Media:         s.options.Media.available() && session.access&(UseMedia|OpenApps) != 0,
 		Inbox:         s.options.OutboundFiles && session.access.Has(ReceiveFiles),
 		Dashboard:     s.options.Dashboard != nil && session.access.Has(ViewDashboard),
+		Style:         s.appearance().Version(),
 	})
 }
 
@@ -766,6 +819,7 @@ func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state 
 
 	if destination != textCursor {
 		result := s.deliverText(session, destination, text)
+		s.logText(string(result))
 		state.last = receipt{sequence, digest, result}
 		return sendInfo{result, sequence + 1}, http.StatusOK
 	}
@@ -798,6 +852,7 @@ func (s *Server) submitLocked(ctx context.Context, session *phoneSession, state 
 	translated, valid := singleLine(translated)
 	if err != nil || !valid {
 		state.pending = nil
+		s.logText(string(TranslationFailed))
 		return sendInfo{TranslationFailed, next}, http.StatusOK
 	}
 	state.pending.text = translated
@@ -820,6 +875,14 @@ func (s *Server) translateWithoutLock(ctx context.Context, language translation.
 	return translated, focus, err
 }
 
+func (s *Server) logText(result string) {
+	switch Delivery(result) {
+	case Sent, textCopied, textSaved:
+	default:
+		s.log().Warn("text not confirmed", "result", result)
+	}
+}
+
 // The caller holds s.mu, which also serializes typing across phones.
 func (s *Server) insert(state *sendState, sequence uint64, digest [sha256.Size]byte, text string, formatted bool) sendInfo {
 	state.pending = nil
@@ -835,6 +898,7 @@ func (s *Server) insert(state *sendState, sequence uint64, digest [sha256.Size]b
 	} else {
 		state.last.result = s.deliver(text)
 	}
+	s.logText(string(state.last.result))
 	if state.last.result == Sent {
 		s.recent = &recentInsertion{state: state, sequence: sequence, revision: 1, text: text, editor: editor}
 	}

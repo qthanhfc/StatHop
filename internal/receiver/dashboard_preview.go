@@ -8,6 +8,17 @@ import (
 	ui "syncvoice/internal/receiver/web"
 )
 
+// Letters outside Vietnamese and Latin-1 fall back to a system font in the
+// preview. The font for them would add 150 KB to the Windows page.
+var previewSkippedFont = regexp.MustCompile(`@font-face \{[^}]*inter-latin-ext[^}]*\}\r?\n`)
+
+var glyphTemplates = regexp.MustCompile(`<template id="media-icon-[^>]*>.*?</template>`)
+
+// ShortcutGlyphs shares the pictures of web pages and key shortcuts with the PC window.
+func ShortcutGlyphs() string {
+	return strings.Join(glyphTemplates.FindAllString(string(phonePage), -1), "\n")
+}
+
 var previewResources = regexp.MustCompile(`(?s)<script\b[^>]*>.*?</script>|<link\b[^>]*>`)
 
 // DashboardPreview is the phone document rendered without session, network or
@@ -21,7 +32,7 @@ func DashboardPreview(nonce string) string {
 	dataURL := func(mimeType, content string) string {
 		return "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString([]byte(content))
 	}
-	styles := string(phoneStyle) + read("dashboard.css") + read("studio.css") + read("composer.css") + read("workspace.css")
+	styles := string(phoneStyle) + previewSkippedFont.ReplaceAllString(read("dashboard.css"), "") + read("studio.css") + read("composer.css") + read("workspace.css")
 	fonts, _ := dashboardAssets.ReadDir("web/dashboard-fonts")
 	for _, font := range fonts {
 		name := "dashboard-fonts/" + font.Name()

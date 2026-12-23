@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Quét mã Mic do bạn tạo trên máy tính để kết nối.";
+"NSMicrophoneUsageDescription" = "Thu mic khi bạn chủ động bật truyền sang PC hoặc đọc thành văn bản.";
+"NSSpeechRecognitionUsageDescription" = "Nhận dạng tiếng Việt trên thiết bị để tạo bản nháp.";
+"NSLocalNetworkUsageDescription" = "Kết nối trực tiếp với máy Windows StatHop trong cùng mạng.";

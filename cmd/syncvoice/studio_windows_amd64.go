@@ -45,7 +45,7 @@ func studioWindowSize(w *walk.MainWindow, fallback walk.Size) walk.Size {
 }
 
 // No management URL is created. Only this embedded page can post device actions.
-func studioPage(nonce string) string {
+func studioPage(nonce string, english bool) string {
 	read := func(name string) string {
 		data, _ := studioAssets.ReadFile("studio/" + name)
 		if strings.HasSuffix(name, ".html") {
@@ -54,8 +54,12 @@ func studioPage(nonce string) string {
 		return string(data)
 	}
 	pages := read("layout.html") + read("sources.html") + read("alerts.html") + read("remote.html") + read("inbox.html") + read("settings.html")
-	page := strings.NewReplacer("__NONCE__", nonce, "__CSS__", ui.DesktopStyles()+read("devices.css")+read("pages.css")+read("desktop.css"),
-		"__PAGES__", pages, "__SETUP__", read("setup.html"), "__JS__", strings.Join([]string{read("language.js"), read("pages.js"), read("desktop.js"), read("utilities.js"), read("weather.js"), read("additional-ai.js"), read("transfers.js"), read("devices.js"), read("layout.js"), read("alerts.js"), read("remote.js")}, "\n")).Replace(read("devices.html"))
+	lang := "vi"
+	if english {
+		lang = "en"
+	}
+	page := strings.NewReplacer("__LANG__", lang, "__NONCE__", nonce, "__CSS__", ui.DesktopStyles()+read("devices.css")+read("pages.css")+read("desktop.css"),
+		"__PAGES__", pages+receiver.ShortcutGlyphs(), "__SETUP__", read("setup.html"), "__JS__", strings.Join([]string{read("language.js"), read("pages.js"), read("desktop.js"), read("utilities.js"), read("weather.js"), read("additional-ai.js"), read("transfers.js"), read("devices.js"), read("layout.js"), read("alerts.js"), read("remote.js"), read("settings.js")}, "\n")).Replace(read("devices.html"))
 	icon := "data:image/png;base64," + base64.StdEncoding.EncodeToString(studioIconPNG)
 	preview := base64.StdEncoding.EncodeToString([]byte(receiver.DashboardPreview(nonce)))
 	providerIcon := func(provider string) string {
@@ -83,7 +87,8 @@ type studioView struct {
 	nonce, previous, qr                   string
 	page, pageFile                        string
 	remoteFeedback                        string
-	mediaChoicesBusy                      bool
+	mediaChoicesBusy, iconsBusy           bool
+	iconsPosted                           int
 	mediaChoicesRead                      time.Time
 	mediaSources, mediaDevices            []mediaChoice
 	server                                *receiver.Server
@@ -202,7 +207,7 @@ func studioControllerReady(h *studioHandler, code uintptr, c *wv.ICoreWebView2Co
 		}
 	}
 	s.firstNavigation = true
-	if err := b.NavigateToString(studioPage(s.nonce)); err != nil {
+	if err := b.NavigateToString(studioPage(s.nonce, s.owner.english)); err != nil {
 		s.unavailable()
 	}
 	return 0
@@ -332,6 +337,16 @@ func (s *studioView) action(r studioAction) {
 	if !s.ready || r.Generation != s.generation || d.server != s.server || !d.window.Visible() {
 		return
 	}
+	if d.locked {
+		switch r.Action {
+		case "unlock":
+			d.unlock()
+		case "cancel-shutdown":
+			s.desktopAction(r)
+			s.refresh()
+		}
+		return
+	}
 	if s.desktopAction(r) {
 		s.refresh()
 		return
@@ -343,12 +358,22 @@ func (s *studioView) action(r studioAction) {
 			s.page = r.Page
 			s.feedback = ""
 			s.remoteFeedback = ""
+			if r.Page == "setup" {
+				// First setup is for the owner's phone.
+				d.setPairFilesOnly(false)
+			}
 			if r.Page != "setup" {
 				_ = os.WriteFile(s.pageFile, []byte(r.Page), 0600)
 			}
 		}
 	case "pair":
 		d.reloadNetworks()
+	case "pair-access":
+		if r.Value == "full" || r.Value == "files" {
+			d.setPairFilesOnly(r.Value == "files")
+		}
+	case "revoke-all":
+		d.revokeAllPhones()
 	case "remote":
 		d.chooseMediaApps()
 	case "remote-pause", "remote-resume", "remote-border", "remote-idle", "trackpad-setting", "media-setting", "system-setting",
@@ -399,10 +424,17 @@ type studioState struct {
 	Expired                  bool
 	Page, Name, Version      string
 	English, Startup         bool
+	PairFilesOnly            bool
+	PairDigits, PairDevice   string
+	Options                  desktopOptions
+	Locked, Unlocking        bool
+	PhoneStyle               string `json:",omitempty"`
 	Apps                     []string
 	Snapshot                 *overview.PhoneDashboard
 	Remote                   studioRemoteControl
 	Shortcuts                []shortcutEdit
+	ShortcutIcons            map[string]string // PNG data by ID. Null means that nothing changed.
+	iconRevision             int
 }
 
 func (s *studioView) refresh() {
@@ -418,8 +450,22 @@ func (s *studioView) refresh() {
 		s.server = d.server
 		s.generation++
 	}
+	if d.locked {
+		s.post(studioState{Generation: s.generation, Phones: []studioDevice{}, English: d.english, Locked: true, Unlocking: d.unlocking,
+			ShutdownIn: d.remoteMedia.shutdownIn().Milliseconds(), studioDesktop: studioDesktop{Feedback: s.feedback}})
+		return
+	}
 	state := studioState{Generation: s.generation, Phones: []studioDevice{}, Notice: d.statusText.In(d.english), Expired: d.dashboard.qrExpired}
 	state.Page, state.Name, state.Version = s.page, d.name, d.updateView.state.CurrentVersion
+	state.PairFilesOnly = d.pairFilesOnly
+	state.Options, state.Unlocking = d.options, d.unlocking
+	if code := d.pairingCode; code.Digits != "" {
+		state.PairDigits, state.PairDevice = code.Digits, code.Device
+		if d.english {
+			state.PairDevice = code.DeviceEN
+		}
+		state.Expires = code.Expires.UnixMilli()
+	}
 	state.English, state.Startup = d.english, d.startupAction != nil && d.startupAction.Checked()
 	if d.mediaApps != nil {
 		d.mediaApps.mu.RLock()
@@ -430,11 +476,24 @@ func (s *studioView) refresh() {
 			if kind == "" {
 				kind = "app"
 			}
-			state.Shortcuts = append(state.Shortcuts, shortcutEdit{ID: app.id(), Name: app.Name, Kind: kind, Target: app.Target, Color: app.Color, Confirm: app.Confirm, WorkingDir: app.WorkingDir, Arguments: app.Arguments, Packaged: app.PackageID != ""})
+			state.Shortcuts = append(state.Shortcuts, shortcutEdit{ID: app.id(), Name: app.Name, Kind: kind, Target: app.Target, Color: app.Color, Confirm: app.Confirm, WorkingDir: app.WorkingDir, Arguments: app.Arguments, Packaged: app.PackageID != "", Glyph: app.glyph()})
 		}
 		d.mediaApps.mu.RUnlock()
+		if s.page == "remote" {
+			var missing []string
+			state.ShortcutIcons, state.iconRevision, missing = d.mediaApps.iconChanges(s.iconsPosted)
+			s.loadShortcutIcons(missing)
+		}
 	}
 	state.Snapshot = d.dashboard.overview.phoneSnapshot.Load()
+	if s.page == "layout" {
+		// The editor previews exactly what the phone shows.
+		if state.Snapshot != nil {
+			view := d.phoneView(*state.Snapshot, time.Now())
+			state.Snapshot = &view
+		}
+		state.PhoneStyle = d.options.Appearance.CSS()
+	}
 	if d.qr != nil && time.Now().Before(d.expires) {
 		state.QR = s.qr
 		state.Expires = d.expires.UnixMilli()
@@ -463,6 +522,8 @@ func (s *studioView) refresh() {
 			}
 			if info.Access == receiver.FullAccess {
 				phone.Profile = d.text("Đầy đủ", "Full access")
+			} else if info.Access == receiver.FilesOnly {
+				phone.Profile = d.text("Chỉ gửi nhận tệp", "Files only")
 			} else if info.Access == 0 {
 				phone.Profile = d.text("Tạm khóa", "Paused")
 			}
@@ -476,13 +537,22 @@ func (s *studioView) refresh() {
 	}
 	state.Remote = s.remoteState(remotePhones)
 	s.desktopState(&state)
+	s.post(state)
+}
+
+func (s *studioView) post(state studioState) {
 	payload, err := json.Marshal(state)
 	if err != nil || string(payload) == s.previous {
 		return
 	}
 	if s.browser.PostWebMessageAsString(string(payload)) == nil {
 		s.previous = string(payload)
-		s.jump = ""
+		if state.iconRevision != 0 {
+			s.iconsPosted = state.iconRevision
+		}
+		if state.Jump != "" {
+			s.jump = ""
+		}
 	}
 }
 

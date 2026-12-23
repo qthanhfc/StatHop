@@ -22,7 +22,7 @@ import (
 )
 
 func TestStudioAssets(t *testing.T) {
-	page := studioPage("testNonce")
+	page := studioPage("testNonce", true)
 	if os.Getenv("SYNCVOICE_STUDIO_PREVIEW") == "1" {
 		target := filepath.Join("..", "..", ".build", "studio-phase5", "studio.html")
 		if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
@@ -171,7 +171,7 @@ func TestStudioFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer server.Close()
-	if err = os.WriteFile(filepath.Join(root, "studio.html"), []byte(studioPage("testNonce")), 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(root, "studio.html"), []byte(studioPage("testNonce", true)), 0600); err != nil {
 		t.Fatal(err)
 	}
 	// The browser may still request the scanner worker after sending text.

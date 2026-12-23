@@ -55,6 +55,15 @@ type PhoneWeather struct {
 	UV          *float64  `json:"uv,omitempty"`
 	Code        *int      `json:"code,omitempty"`
 	Updated     time.Time `json:"updated"`
+	// Days is the forecast from today on, for the calendar page.
+	Days []PhoneWeatherDay `json:"days,omitempty"`
+}
+
+type PhoneWeatherDay struct {
+	Day  string   `json:"day"`
+	High *float64 `json:"high,omitempty"`
+	Low  *float64 `json:"low,omitempty"`
+	Code *int     `json:"code,omitempty"`
 }
 
 var weatherClient = &http.Client{
@@ -93,7 +102,7 @@ func ReadWeather(ctx context.Context, place WeatherPlace) (PhoneWeather, error) 
 	query := url.Values{
 		"latitude": {strconv.FormatFloat(place.Latitude, 'f', -1, 64)}, "longitude": {strconv.FormatFloat(place.Longitude, 'f', -1, 64)},
 		"current": {"temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,uv_index"},
-		"daily":   {"temperature_2m_max,temperature_2m_min"}, "timezone": {place.Timezone}, "timeformat": {"unixtime"}, "forecast_days": {"1"},
+		"daily":   {"temperature_2m_max,temperature_2m_min,weather_code"}, "timezone": {place.Timezone}, "timeformat": {"unixtime"}, "forecast_days": {"7"},
 	}
 	var sample PhoneWeather
 	loc, _ := time.LoadLocation(place.Timezone)
@@ -135,6 +144,7 @@ func decodeWeather(body io.Reader, now time.Time, loc *time.Location) (PhoneWeat
 			Time []int64
 			High []*float64 `json:"temperature_2m_max"`
 			Low  []*float64 `json:"temperature_2m_min"`
+			Code []*int     `json:"weather_code"`
 		}
 	}
 	if err := json.NewDecoder(body).Decode(&data); err != nil {
@@ -147,9 +157,19 @@ func decodeWeather(body io.Reader, now time.Time, loc *time.Location) (PhoneWeat
 	w := PhoneWeather{Temperature: data.Current.Temperature, Humidity: data.Current.Humidity,
 		Wind: data.Current.Wind, Code: data.Current.Code, UV: data.Current.UV, Updated: at}
 	for i, day := range data.Daily.Time {
-		if time.Unix(day, 0).In(loc).Format(time.DateOnly) == now.In(loc).Format(time.DateOnly) && i < len(data.Daily.High) && i < len(data.Daily.Low) {
-			w.High, w.Low = data.Daily.High[i], data.Daily.Low[i]
+		if i >= len(data.Daily.High) || i >= len(data.Daily.Low) || i >= 16 {
 			break
+		}
+		forecast := PhoneWeatherDay{Day: time.Unix(day, 0).In(loc).Format(time.DateOnly), High: data.Daily.High[i], Low: data.Daily.Low[i]}
+		if i < len(data.Daily.Code) {
+			forecast.Code = data.Daily.Code[i]
+		}
+		today := now.In(loc).Format(time.DateOnly)
+		if forecast.Day == today {
+			w.High, w.Low = forecast.High, forecast.Low
+		}
+		if forecast.Day >= today {
+			w.Days = append(w.Days, forecast)
 		}
 	}
 	return w, nil

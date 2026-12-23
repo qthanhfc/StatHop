@@ -6,8 +6,10 @@ Có hai chế độ độc lập. Cả hai chỉ thu khi người dùng bấm n�
 
 1. Cài [VB-CABLE](https://vb-audio.com/Cable/) trên Windows nếu máy chưa có. Giữ thiết bị phát mặc định của Windows như cũ.
 2. Trong StatHop trên Windows, mở **Điều khiển từ xa → Mic điện thoại → Tạo mã kết nối Mic**. Nếu Windows hỏi tường lửa, chỉ cho phép trên mạng riêng mà bạn tin cậy.
-3. Mở **StatHop Mic → Mic cho PC** trên iPhone và chọn **Quét mã Mic**, hoặc dán liên kết vào app điện thoại. Sau đó bấm **Bật mic cho PC**. Mỗi mã dùng cho một kết nối và hết hạn sau 5 phút. Điện thoại và PC phải cùng mạng.
-4. Trong ứng dụng họp hoặc ghi âm, chọn **CABLE Output** làm micro. Bộ nhận chỉ phát vào **CABLE Input**. Dùng nút **Dừng Mic** trên PC hoặc điện thoại để kết thúc. Khi muốn nối lại, tạo mã mới.
+3. Mở **StatHop Mic → Mic cho PC** trên iPhone và chọn **Quét mã Mic**, hoặc dán liên kết vào app điện thoại. Sau đó bấm **Bật mic cho PC**. Mỗi mã dùng cho một điện thoại và hết hạn sau 5 phút nếu chưa kết nối. Điện thoại và PC phải cùng mạng.
+4. Trong ứng dụng họp hoặc ghi âm, chọn **CABLE Output** làm micro. Bộ nhận chỉ phát vào **CABLE Input**. Dùng nút **Dừng Mic** trên PC hoặc điện thoại để kết thúc. Sau khi dừng, muốn dùng tiếp thì tạo mã mới.
+
+**Khi họp lâu:** giữ StatHop Mic mở trên điện thoại; app giữ màn hình sáng để hệ điều hành không tắt micro. Nếu Wi-Fi chập chờn hoặc rớt, app tự nối lại bằng chính mã cũ trong 2 phút, không phải quét lại. Trong lúc đó PC hiện "Mất kết nối với điện thoại". Chỉ điện thoại đã kết nối (cùng địa chỉ IP) mới nối lại được. Quá 2 phút, hoặc nếu Wi-Fi cấp địa chỉ IP khác, hãy tạo mã mới. Chuyển app xuống nền hoặc khóa màn hình vẫn dừng mic. Nếu mạng chậm, bộ nhận bỏ phần âm thanh cũ để tiếng không bị trễ dần.
 
 Không cần HTTPS, chứng chỉ cài trên điện thoại hay cloud. Âm thanh đi qua TCP mã hóa bằng TLS 1.3; điện thoại xác minh dấu vân tay từ QR trước khi gửi mã phiên. Không chia sẻ ảnh QR hoặc liên kết này. Android yêu cầu Android 10 trở lên cho mic trực tiếp.
 

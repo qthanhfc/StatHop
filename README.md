@@ -1,142 +1,302 @@
-# StatHop
+<p align="center">
+  <img src="docs/images/logo.png" alt="StatHop" width="96">
+</p>
 
-**Tiếng Việt** · [English](docs/README.en.md)
+<h1 align="center">StatHop</h1>
 
-SyncVoice đưa chữ bạn gõ hoặc đọc trên điện thoại vào ô đang soạn trên máy tính. Trên Windows, bạn còn có thể gửi ảnh và tài liệu hai chiều, quét nhiều trang thành PDF, hoặc dùng điện thoại để điều khiển chuột và âm lượng.
+<p align="center">
+  Turn your phone into a live dashboard, trackpad, scanner and file drop for your computer.<br>
+  It runs over your own network and opens in the phone's browser.
+</p>
 
-StatHop là tên mới của SyncVoice. Hướng dẫn tải dưới đây áp dụng cho bản đã phát hành SyncVoice **v0.8.3**. [Tải ZIP cho Windows](https://github.com/qthanhfc/sync-voice/releases/download/v0.8.3/SyncVoice-v0.8.3-windows-x64.zip) · [Xem các gói tải khác](https://github.com/qthanhfc/sync-voice/releases/tag/v0.8.3)
+<p align="center">
+  <a href="https://github.com/qthanhfc/StatHop/releases">Download</a> ·
+  <a href="#get-started-on-windows">Get started</a> ·
+  <a href="#every-screen">Screenshots</a> ·
+  <a href="docs/advanced.md">Advanced setup</a>
+</p>
 
-## Bắt đầu trên Windows
+![StatHop Overview on a phone in landscape, with a clock, weather, Pomodoro timer, AI usage limits, PC sensors and VPS status](docs/images/screens/phone-overview-landscape.png)
 
-Bạn cần một máy Windows 10 hoặc 11 dùng bộ xử lý x64 và một điện thoại có camera. Nếu chưa biết máy thuộc loại nào, xem **Loại hệ thống** trong **Cài đặt Windows → Hệ thống → Giới thiệu**. Safari trên iPhone hoặc trình duyệt trên Android là đủ để dùng SyncVoice.
+## What you can do
 
-1. Trên máy tính, bấm **Tải ZIP cho Windows** ở đầu trang. Nhấp chuột phải vào tệp vừa tải, chọn **Giải nén tất cả** (*Extract All*), rồi mở thư mục đã giải nén.
-2. Nhấp đúp vào **SyncVoice.exe**. Nếu vừa đổi sang bản mới, hãy nhấp phải biểu tượng SyncVoice cạnh đồng hồ và chọn **Thoát** bản đang chạy trước khi mở bản mới. Bấm mũi tên **^** cạnh đồng hồ nếu biểu tượng đang ẩn.
-3. Kết nối điện thoại và máy tính vào cùng mạng nội bộ. Cách đơn giản nhất là cho cả hai dùng cùng Wi-Fi. Máy tính cắm dây mạng vào cùng bộ phát cũng có thể dùng được.
-4. Mở **Camera** trên điện thoại, hướng vào mã QR trong cửa sổ SyncVoice rồi chạm vào liên kết hiện ra. Trên iPhone, mở liên kết trong Safari. Khi thấy **Đã kết nối**, kiểm tra tên máy tính rồi chạm **Bắt đầu nhập liệu**.
+- **See your computer at a glance.** CPU, RAM, GPU, temperature, disk and network, next to the weather and a Pomodoro timer.
+- **Keep your day in view.** Swipe right for a month calendar with your events, reminders, a 7-day forecast and countdowns. Open the next video meeting on the PC with one tap. Vietnamese lunar dates and holidays are optional.
+- **Watch your AI limits.** Remaining 5-hour and weekly quota for Claude, Codex and Antigravity. You can add up to 12 more sources, such as OpenRouter.
+- **Monitor servers.** CPU, RAM, disk, latency and service status for each VPS, read over SSH.
+- **Type from your phone.** Write, paste or dictate on the phone. The text lands at the cursor on your computer.
+- **Send files both ways.** Photos and documents go from phone to PC or from PC to phone.
+- **Scan paper into PDF.** StatHop finds the edges, straightens the page and recognizes the text.
+- **Control Windows.** Use the phone as a trackpad, media remote and app launcher.
+- **Get alerts.** Windows notifications for a full disk, a hot CPU, a low AI quota or a stopped service.
 
-Nếu Windows hỏi quyền truy cập mạng, chọn **Mạng riêng** cho mạng bạn tin cậy. Nếu QR hết hạn, bấm **Tạo mã mới** trên PC rồi quét lại.
+The interface is in English by default. Vietnamese is also available in Settings, on the PC and on the phone.
 
-Windows cũng có thể hỏi quyền đổi DNS khi SyncVoice tự bật bộ lọc quảng cáo. [Cách bật và tắt bộ lọc](#chặn-quảng-cáo-trên-windows)
+### Platform support
 
-![Cửa sổ ghép đôi SyncVoice trên Windows, với mã QR ở giữa và nút Tạo mã mới ở dưới](docs/images/windows-pairing.jpg)
+| Feature | Windows 10/11 (x64) | macOS 13+ | Linux |
+| --- | :---: | :---: | :---: |
+| Type text from the phone | ✓ | ✓ | ✓ |
+| Receive photos and documents | ✓ | ✓ | ✓ |
+| Dashboard, alerts and data sources | ✓ | – | – |
+| Send files to the phone | ✓ | – | – |
+| Trackpad, media and app launch | ✓ | – | – |
+| Ad blocking | ✓ | – | – |
 
-Khi thực hiện, hãy quét mã trong cửa sổ SyncVoice trên máy tính của bạn.
+The phone needs Safari on iPhone or a current browser on Android. You do not need to install an app on it.
 
-## Mở lại lần sau trên iPhone
+## Get started on Windows
 
-1. Sau khi quét QR lần đầu bằng tab Safari thường, đợi dòng **Đã ghi nhớ điện thoại**. Mở menu trang của Safari, chọn **Thêm dấu trang** rồi lưu với tên **SyncVoice**. [Cách lưu và mở dấu trang trong Safari](https://support.apple.com/guide/iphone/bookmark-a-website-iph42ab2f3a7/ios)
-2. Lần sau, mở dấu trang **SyncVoice** khi hai thiết bị cùng mạng. Điện thoại sẽ tự kết nối lại. SyncVoice mặc định bật **Khởi động cùng Windows** khi ghi nhớ điện thoại đầu tiên. Bạn có thể kiểm tra mục này bằng cách nhấp phải biểu tượng SyncVoice cạnh đồng hồ.
+> [!NOTE]
+> StatHop is the new name of SyncVoice. This guide is for **v0.9**, which starts as a beta marked **Pre-release**. Versions up to v0.8.3 have the old name and an earlier interface. They cannot find this version by themselves, so [upgrade once by hand](#upgrade-from-syncvoice).
 
-Sau khi đăng nhập Windows, SyncVoice chạy cạnh đồng hồ nếu mục trên được bật. Để ghép thêm máy, bấm **Ghép thêm điện thoại** trong cửa sổ SyncVoice rồi quét mã bằng điện thoại thứ hai. Để bỏ một máy khỏi danh sách, mở menu cạnh đồng hồ và chọn **Điện thoại đã ghi nhớ → Quên thiết bị**. Điện thoại đó sẽ cần QR mới. Nếu chỉ muốn tạm ngắt, dùng **Ngắt kết nối**.
+1. Open the [releases page](https://github.com/qthanhfc/StatHop/releases) and download the file that ends in `windows-x64.zip`. Right-click it, choose **Extract All** and open the extracted folder.
+2. Double-click **StatHop.exe**. StatHop has no digital signature, so Windows may show **Windows protected your PC**. If you downloaded it from the page above, choose **More info → Run anyway**.
+3. Connect the phone and the computer to the same Wi-Fi or router. If Windows asks about network access, allow **Private networks**.
+4. Open the phone's camera, point it at the QR code in StatHop and tap the link.
 
-### Mở bằng biểu tượng trên màn hình chính (bản thử StatHop)
+![Devices page with paired phones and the QR code for pairing another one](docs/images/screens/pc-devices.png)
 
-Biểu tượng mở dưới dạng ứng dụng web không dùng chung dữ liệu ghép đôi với Safari. Sau khi thêm biểu tượng, hãy mở StatHop từ biểu tượng đó. Trên PC tạo QR mới, dùng Camera iPhone **sao chép liên kết thay vì mở liên kết**, rồi dán vào ô **Liên kết ghép đôi** trong app. Khi app báo đã ghi nhớ, những lần sau mở biểu tượng khi hai thiết bị cùng mạng.
+Each QR code works once and expires after two minutes. Choose **New code** to create another one.
 
-Nếu biểu tượng không tải được trang hoặc địa chỉ hiện trong app khác địa chỉ của QR mới, mở QR hiện tại trong Safari để thêm lại biểu tượng từ đúng địa chỉ. Sau đó tạo một QR mới nữa để ghép trong app. Không dùng lại mã đã mở trong Safari. Không nhắn hoặc chia sẻ liên kết ghép đôi.
+For an extra check, turn on **Settings → Confirm a 6-digit code when pairing**. After the scan, the phone asks for a code that only the PC shows.
 
-## Đưa chữ từ điện thoại vào máy tính
+**Lending access to someone else?** Choose **Files only** above the QR code. That phone can send and receive files, but it cannot type, control the PC or see your Overview, and it is not remembered.
 
-1. Trên máy tính, mở một ô có thể gõ chữ, chẳng hạn Notepad hoặc ô soạn chat. Bấm vào nơi bạn muốn chèn chữ.
-2. Trên điện thoại, vào tab **Nhập liệu**. Chạm ô **Nội dung** rồi gõ, hoặc bấm biểu tượng micro trên bàn phím điện thoại để đọc.
-3. Kiểm tra câu vừa hiện rồi bấm **Gửi tới [tên máy tính]** trên điện thoại. Chữ sẽ hiện ở con trỏ trên máy tính. Nếu đang soạn tin nhắn, bạn có thể xem lại rồi tự bấm gửi trong ứng dụng chat.
+### Open it again later
 
-<img src="docs/images/phone-text.png" alt="Giao diện Nhập liệu trên điện thoại với nội dung mẫu và nút Gửi" width="370">
+StatHop remembers a phone paired with full access. Bookmark the page in your phone's browser and open the bookmark when both devices are on the same network.
 
-Nếu bàn phím iPhone chưa có micro, bật **Đọc chính tả** trong **Cài đặt → Cài đặt chung → Bàn phím** rồi chọn bàn phím tiếng Việt. Trên Android, dùng micro của bàn phím, chẳng hạn Gboard.
+<details>
+<summary>Use a Home Screen icon on iPhone</summary>
 
-## Gửi ảnh và tài liệu hai chiều
+A Home Screen app does not share its pairing data with Safari, so it has to be paired once on its own.
 
-### Từ điện thoại lên PC
+1. Add StatHop to the Home Screen from Safari, then open it from the new icon.
+2. On the PC, create a new QR code.
+3. Point the iPhone camera at the code and **copy the link without opening it**.
+4. Paste it into **Pairing link** in the Home Screen app and tap **Connect**.
 
-Mở **Tệp → Gửi lên PC**, chạm **Chọn ảnh** hoặc **Chọn tài liệu** rồi tìm tệp cần gửi. Bạn có thể chọn ảnh JPG hoặc PNG và các tài liệu như PDF, Word, Excel hoặc PowerPoint.
+If the app reports a different address, open the current QR code in Safari, add the icon again and pair it with another new code.
 
-| Bạn muốn | Thao tác |
+</details>
+
+### Upgrade from SyncVoice
+
+1. Right-click the SyncVoice icon near the clock and choose **Quit**. The new version does not start while the old one is running.
+2. Extract the new ZIP to its own folder and open **StatHop.exe**.
+
+Settings, remembered phones and received files stay in place. From then on, StatHop tells you about new versions. Choose **Settings → Release channel → Beta** to hear about test versions too.
+
+## Dashboard
+
+Once paired, the phone opens the Overview, which it calls **Board**. Turn it sideways for the full three-column layout. StatHop asks the browser to keep the screen on while the page is visible.
+
+Swipe left for **Control** and right for the **Calendar**. The three dots at the bottom show where you are.
+
+### Plan your day
+
+The month is always there. Connect a calendar under **Data sources** to add your events.
+
+![Calendar page in landscape with the month, the next meeting, today's events and countdowns](docs/images/screens/phone-calendar-landscape.png)
+
+- Tap a day to see its events and reminders, with the weather for the next seven days.
+- Tap **+** to add a reminder or a countdown. StatHop saves them on the PC and does not write to your Google, Outlook or iCloud calendar.
+- When an event has a Google Meet, Zoom, Microsoft Teams, Webex, Whereby or Jitsi link, **Open on PC** starts the meeting on the computer.
+- Notifications appear 10 minutes before an event. Tap the event to choose another time or none.
+- Vietnamese lunar dates and holidays follow your language and time zone. Change this under **Settings → Vietnamese lunar dates and holidays**.
+
+### Arrange the screen
+
+Open **Screen layout** on the PC. Drag widgets to move them, pull a corner to resize them, and hide the ones you do not need. **Preview** shows the result on different phone sizes. **Apply to phone** sends it to a paired device. Work, Evening and Weekend profiles each keep their own layout.
+
+![Screen layout editor with the widget library, a phone canvas and options for the AI usage widget](docs/images/screens/pc-layout.png)
+
+Choose the background, accent color, number font, corner radius and density under **Settings → Phone appearance**. The same page sets the clock's time zone, 12 or 24 hours, and °C or °F.
+
+### Connect your data
+
+**Data sources** shows what StatHop is reading and lets you check each source.
+
+![Data sources page with AI services, computer sensors, two VPS servers, weather, calendar, music and GitHub CI](docs/images/screens/pc-data-sources.png)
+
+| Source | What it needs |
 | --- | --- |
-| Lưu tệp trên PC | Bấm **Lưu vào …** trên điện thoại. Tên thư mục hiện ngay trên nút. Thư mục mặc định nằm trong **Ảnh → SyncVoice** trên PC. |
-| Gắn vào ô chat Codex | Bấm vào ô soạn trên PC rồi chọn **Gắn vào ô chat** trên điện thoại. Kiểm tra tệp đã hiện trong bản nháp. |
-| Đính kèm qua nút chọn tệp của ứng dụng | Mở hộp chọn tệp của ứng dụng trên PC và giữ hộp thoại đó ở trước. Trên điện thoại chọn **Gắn qua bộ chọn tệp**. Kiểm tra tên tệp SyncVoice đã điền rồi bấm **Mở** trên PC. Cách này dùng cho Claude, Antigravity, VS Code, Messenger và Zalo khi ứng dụng cho phép loại tệp đó. |
+| Claude, Codex, Antigravity | The app or command-line tool, signed in on this PC |
+| More AI services | An OpenRouter API key, a JSON API or a local JSON file |
+| GPU, temperature and fan | A supported AMD driver or [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) |
+| VPS | SSH access with an existing key, and Prometheus with Node Exporter on the server |
+| Calendar | A private iCalendar link or an `.ics` file from Google Calendar, Outlook or iCloud. StatHop only reads it. |
+| GitHub CI | The repository name, such as `owner/repo`. Runs appear on the PC. |
+| Weather and clock | Your location. The default is Hanoi, so choose yours under **Weather → Choose location**. |
 
-<img src="docs/images/phone-files.png" alt="Tab Ảnh trên điện thoại với tài liệu PDF mẫu và ba nút gửi vào chat, bộ chọn tệp hoặc thư mục" width="370">
+### Set up alerts
 
-Trên PC, mở **Đã nhận**, bấm vào tên tệp rồi chọn **Mở**, **Sao chép** hoặc **Lưu thành…**. Danh sách vẫn có khi mở lại SyncVoice và bạn có thể dùng lại tệp còn ở thư mục nhận. Để đổi nơi nhận tệp mới, mở **Cài đặt → Lưu trữ → Chọn thư mục nhận tệp…** trên Windows.
+Create rules under **Alerts & automation** and choose how long a condition must last before Windows notifies you. Quiet hours keep the history without showing notifications. Alerts work while StatHop is running, including in the tray.
 
-### Từ PC về điện thoại
+![Alerts page with five rules, their history and quiet hours](docs/images/screens/pc-alerts.png)
 
-1. Mở cửa sổ SyncVoice trên PC. Nếu có nhiều điện thoại đang kết nối, tích vào những máy cần nhận. Nếu chỉ có một máy, SyncVoice chọn sẵn máy đó.
-2. Bấm **Chọn tệp…** hoặc kéo tệp vào khung **Kéo thả tệp để gửi về điện thoại**. Xem tiến độ ở tab **Đã gửi** trên PC.
-3. Tệp tự xuất hiện trong **Tệp → Nhận từ PC** trên điện thoại. Để lưu tệp, chạm **Tải về**, rồi **Lưu vào Tệp** nếu nút này hiện ra. Để dọn danh sách, chạm **⋯** hoặc vuốt mục sang phải, rồi chọn **Xóa**.
+## Phone tools
 
-![SyncVoice trên Windows với nút Chọn tệp và tài liệu PDF mẫu ở tab Đã nhận](docs/images/windows-files.jpg)
+<table>
+  <tr>
+    <td width="25%"><img src="docs/images/screens/phone-text.png" alt="Text tab with a draft and the Send button"></td>
+    <td width="25%"><img src="docs/images/screens/phone-files.png" alt="Files tab with two selected photos and two files from the PC"></td>
+    <td width="25%"><img src="docs/images/screens/phone-scan.png" alt="OCR tab with a straightened page and its recognized text"></td>
+    <td width="25%"><img src="docs/images/screens/phone-control.png" alt="Control tab with a trackpad, media controls and app shortcuts"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Text</b></td>
+    <td align="center"><b>Files</b></td>
+    <td align="center"><b>OCR</b></td>
+    <td align="center"><b>Control</b></td>
+  </tr>
+</table>
 
-**Đã hiện trên điện thoại** nghĩa là người nhận thấy tệp trong danh sách. **Đã truyền đủ dữ liệu** nghĩa là điện thoại đã tải đủ tệp.
+### Text
 
-## Quét tài liệu thành PDF
+1. On the computer, click where the text should go.
+2. On the phone, open **Text** and type, paste or dictate.
+3. Check the draft and tap **Send**.
 
-1. Trên điện thoại, mở **Tệp → Gửi lên PC → Quét tài liệu**. Chạm **Chụp trang** để chụp từng trang hoặc **Chọn ảnh có sẵn** để nhập nhiều ảnh.
-2. Kiểm tra ảnh xem trước. SyncVoice tìm mép giấy, chỉnh nghiêng và làm sáng nền để chữ dễ đọc hơn. Bạn có thể dùng **Chỉnh mép**, **Xoay 90°** hoặc **Lên / Xuống** trước khi ghép trang.
-3. Chạm **Tạo PDF**. Tùy chọn **Nhận dạng chữ tiếng Việt** được bật sẵn để bạn có thể tìm kiếm và sao chép chữ trong PDF.
-4. Chọn **Đưa PDF vào danh sách gửi**, sau đó lưu tệp vào PC hoặc gắn vào chat như với tài liệu khác. Nếu chỉ cần chữ, mở **Xem chữ OCR**, kiểm tra kết quả rồi chọn **Sao chép chữ** hoặc **Gắn chữ vào ô chat**. Với cách gắn chữ, đặt con trỏ trong ô soạn trên PC trước.
+On Windows you can also send the text to the clipboard or save it in the inbox. To translate a draft before sending, connect a local [LibreTranslate server](docs/advanced.md#translate-before-typing).
 
-## Điều khiển máy tính bằng điện thoại
+### Files
 
-- **Chuột**. Rê một ngón để di chuyển con trỏ, chạm để bấm và rê hai ngón để cuộn.
-- **Media**. Dùng **Phát / Tạm dừng**, **Bài trước**, **Bài sau** và nút tắt tiếng. Vuốt sang phải trong ô âm lượng để tăng tiếng, sang trái để giảm. Các nút chuyển bài phụ thuộc ứng dụng đang phát trên PC.
-- **Mở ứng dụng**. Trên PC mở **Cài đặt → Ứng dụng Media → Chọn ứng dụng…**, tích các ứng dụng muốn dùng rồi **Lưu**. Trên điện thoại, mở tab **Media** và chạm tên ứng dụng để mở trên PC.
-- **Giữ màn hình sáng**. Trên điện thoại, mở **Cài đặt** của SyncVoice và bật **Giữ màn hình sáng** khi muốn dùng lâu.
+**Phone to PC.** Open **Files**, choose photos or documents and tap **Send to computer**. Files go to **Pictures → StatHop**, or to the existing **SyncVoice** folder if you used an earlier version. On Windows, tap the destination to attach a file to a Codex draft or fill in an open file picker instead.
 
-## Chặn quảng cáo trên Windows
+**PC to phone.** Drop files on **Inbox & sharing**, or choose **Choose files**. They appear under **Files from PC** on the phone, ready to download.
 
-Mặc định, bộ lọc tự bật khi bạn mở SyncVoice và máy đã có mạng. Nếu Windows hiện hộp xác nhận quyền đổi DNS, chọn **Có** (*Yes*). Sau đó, cứ mở trang như bình thường. SyncVoice tự lọc các tên miền quảng cáo đã biết khi trang tải.
+![Inbox and sharing page with sent and received files and the details of a PDF](docs/images/screens/pc-inbox.png)
 
-Nhấp phải biểu tượng SyncVoice cạnh đồng hồ và chọn **Chặn quảng cáo…** để xem trạng thái. Nếu bạn đã bỏ qua hộp xác nhận quyền, bấm **Thử bật lại**.
-
-- **Tắt** khôi phục DNS ban đầu của Windows và giữ bộ lọc ở trạng thái tắt cả khi mở lại SyncVoice. Chọn **Bật** khi bạn muốn dùng lại chế độ tự bật.
-- **Tạm dừng 15 phút** giúp bạn thử một trang đang gặp lỗi. Bộ lọc tự tiếp tục sau 15 phút. Bạn cũng có thể bấm **Tiếp tục chặn** sớm hơn.
-- **Danh sách cho phép** dùng cho ngoại lệ. Nhập mỗi tên miền trên một dòng, chẳng hạn `example.com`, rồi bấm **Lưu danh sách**.
-
-SyncVoice hiển thị số truy vấn quảng cáo đã chặn trong phiên. Một số quảng cáo dùng chung tên miền với nội dung video, như trên YouTube, vẫn có thể xuất hiện.
-
-### Chia sẻ bộ lọc qua Wi-Fi cho iPhone
-
-Bản thử `v0.8.4-wifi-dns-dev` có thể dùng bộ lọc DNS của PC cho iPhone trong cùng mạng riêng. Bạn vẫn ghép QR như bình thường và chỉ cần chỉnh DNS cho Wi-Fi đó một lần khi địa chỉ PC giữ nguyên.
-
-1. Trên PC, nhấp phải SyncVoice cạnh đồng hồ, chọn **Chặn quảng cáo… → Chia sẻ bộ lọc qua Wi-Fi… → Bật chia sẻ**. Nếu Windows hỏi, chọn **Có** để cho phép truy vấn DNS trong mạng riêng. Ghi lại địa chỉ DNS SyncVoice hiển thị.
-2. Trên iPhone, mở **Cài đặt → Wi-Fi**, bấm **ⓘ** cạnh tên mạng đang dùng, rồi chọn **Định cấu hình DNS → Thủ công**. Nếu trước đó đã đặt DNS bằng tay, ghi lại các địa chỉ cũ.
-3. Trong **Máy chủ DNS**, thay các địa chỉ hiện có bằng địa chỉ SyncVoice hiển thị rồi bấm **Lưu**. Mở Safari và tải lại trang. Hộp chia sẻ trên PC đếm riêng số truy vấn quảng cáo đã chặn qua Wi-Fi. [Hướng dẫn chỉnh DNS trên iPhone](https://developers.cloudflare.com/1.1.1.1/setup/ios/#configure-1111-manually)
-
-Bạn có thể đóng hộp cài đặt và để SyncVoice chạy ở khay. **Tạm dừng** và **Danh sách cho phép** cũng áp dụng cho Wi-Fi. Trước khi dừng chia sẻ, thoát SyncVoice hoặc cho PC ngủ, đặt DNS iPhone về **Tự động** hoặc khôi phục địa chỉ bạn đã ghi. Nếu muốn dùng lại ngay sau khi mở SyncVoice, bật chia sẻ trước. Khi địa chỉ PC đổi, cập nhật địa chỉ trong cài đặt Wi-Fi của iPhone. Cách này áp dụng cho Wi-Fi đã cấu hình. Quảng cáo dùng chung tên miền với video YouTube vẫn có thể hiện.
-
-### Lọc quảng cáo YouTube trong Chrome
-
-Bản thử `v0.8.4-youtube-dev` kèm tiện ích Chrome dành riêng cho YouTube.
-
-1. Giải nén gói Windows. Trong SyncVoice, mở **Chặn quảng cáo… → Mở thư mục tiện ích YouTube cho Chrome…** để tìm thư mục `youtube-filter`.
-2. Trên Chrome, mở `chrome://extensions`, bật **Chế độ dành cho nhà phát triển**, chọn **Tải tiện ích đã giải nén**, rồi chọn thư mục `youtube-filter`. [Hướng dẫn của Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
-3. Tải lại tab YouTube. Tiện ích ẩn các ô tài trợ đã nhận diện. Khi trình phát nhận diện một đoạn quảng cáo, tiện ích ẩn hình, tắt tiếng và bấm **Bỏ qua** lúc nút xuất hiện. Hình và tiếng trở lại khi video tiếp tục.
-
-Với quảng cáo bắt buộc, bạn có thể vẫn phải chờ hết đoạn. Nếu YouTube phát quảng cáo như một phần của nội dung và trình phát không báo trạng thái quảng cáo, quảng cáo đó vẫn có thể xuất hiện. Bạn quản lý tiện ích trong **Tiện ích** của Chrome.
-
-## Khi gặp lỗi
-
-| Bạn thấy gì? | Hãy thử |
+| Limit | Value |
 | --- | --- |
-| Điện thoại không mở được trang | Kiểm tra SyncVoice đang chạy và cả hai thiết bị cùng Wi-Fi hoặc cùng bộ phát. Nếu PC có nhiều mạng, chọn đúng mạng ở **Mạng PC đang dùng**. Mạng khách có thể chặn hai thiết bị kết nối với nhau. |
-| Dấu trang Safari không nối lại | Kiểm tra bạn đã đăng nhập Windows, SyncVoice đang chạy và đang mở Safari bằng tab thường. Nếu mạng không mở được địa chỉ `.local`, trên PC chọn **Điện thoại đã ghi nhớ → Chuyển sang mã QR dùng IP**. Quét mã mới và lưu lại dấu trang. Dấu trang dùng IP cần địa chỉ máy tính giữ nguyên. Nếu Safari đã xóa dữ liệu trang, hãy quét QR mới. |
-| Chữ hoặc tệp chưa vào ô soạn | Bấm lại đúng ô soạn trên PC rồi kiểm tra trước khi gửi lại. Với bộ chọn tệp, nếu đường dẫn chưa được điền, dùng **Mở vị trí tệp vừa nhận** trong menu SyncVoice để tìm tệp và tự đính kèm. |
-| Tệp chưa xuất hiện trên điện thoại | Kiểm tra trên PC đã chọn đúng điện thoại. Mở **Tệp → Nhận từ PC**. Nếu ứng dụng vừa khởi động lại và lượt gửi cũ còn dở, chọn tệp để gửi lại. |
-| Chọn ảnh HEIC mà ứng dụng chưa nhận | Gửi bản JPG của ảnh hoặc dùng **Chọn ảnh có sẵn** trong **Quét tài liệu** nếu muốn tạo PDF. |
+| Photos from the phone | JPEG or PNG, up to 20 MiB each |
+| Documents from the phone | PDF, DOCX, XLSX, PPTX, CSV, TXT or Markdown, up to 50 MiB each |
+| Files to the phone | Up to 20 at a time, 50 MiB each |
 
-Bạn có thể gửi chữ và tệp qua mạng nội bộ khi mất Internet, miễn hai thiết bị vẫn kết nối được với nhau. Chế độ QR mặc định dùng HTTP, phù hợp với mạng riêng tin cậy. Việc đọc giọng nói do bàn phím điện thoại xử lý và có thể cần Internet.
+### Scan and OCR
 
-## Dùng trên macOS hoặc Linux
+Open **OCR** and take a photo of each page, or import pictures with **+**. Check the edges, then choose **Create PDF** or **Recognize text**. The recognition model is built for Vietnamese and also reads English text. You can edit the result before you copy or send it.
 
-Trên **macOS 13 trở lên**, chọn gói cho Apple Silicon hoặc Intel, giải nén và mở **SyncVoice.app**. Nếu thấy **Cho phép nhập liệu**, bấm vào đó rồi cấp quyền **Trợ năng** cho SyncVoice. Trên **Linux**, dùng gói phù hợp với máy rồi xem cách chạy và cài công cụ nhập chữ. Cả hai hệ điều hành mở bảng điều khiển để hiện QR trong trình duyệt máy tính. [Quyền Trợ năng trên macOS](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac) · [Thiết lập Linux](docs/advanced.md#linux-desktop-setup)
+### Control
 
-## Tìm hiểu thêm
+Drag to move the pointer, tap to click, and use two fingers to scroll or right-click. The same tab has media controls, app shortcuts and buttons to lock, mute, capture, sleep or shut down the PC. Sleep and shutdown ask for confirmation.
 
-- [Cách dùng từ điển, dịch tự động và gửi chữ từ ứng dụng khác](docs/advanced.md#optional-workflows)
-- [Cách chạy từ mã nguồn, tạo APK và đóng gói](docs/advanced.md#build-from-source)
-- [Ghi chú phát hành v0.8.3](docs/releases/v0.8.3.md)
-- [Giấy phép MIT](LICENSE)
+Choose what the phone may do under **Remote control** on the PC.
+
+![Remote control page with phone permissions, app shortcuts, system actions, trackpad and safety settings](docs/images/screens/pc-remote-control.png)
+
+**Phone microphone (experimental).** The companion app can stream the phone's microphone to Windows. It needs [VB-CABLE](https://vb-audio.com/Cable/) on the PC and a companion app that you build from [`mobile`](https://github.com/qthanhfc/StatHop/tree/main/mobile).
+
+## Block ads on Windows
+
+StatHop includes a DNS filter for known advertising domains. **It starts by default** when StatHop opens and a network is available, and Windows may ask for permission to change DNS.
+
+Go to **Settings → Ad filtering → DNS ad blocking** to turn it off, pause it for 15 minutes or allow specific domains. Turning it off restores your previous DNS settings.
+
+From the same section you can also:
+
+- **Share the filter over Wi-Fi** so a phone on the same private network can use it. Set the phone's DNS back to automatic before you stop sharing, quit StatHop or put the PC to sleep, or the phone may lose internet access.
+- **Install the YouTube extension for Chrome**, which hides sponsored items and skips ads when YouTube allows it.
+
+DNS filtering cannot remove ads served from the same domain as the content, including many YouTube ads.
+
+## Privacy and security
+
+- Phones connect directly to your computer over the local network. Text and files do not pass through a StatHop server.
+- **The default QR code uses HTTP.** Use it only on a private network you trust. If you have a certificate and hostname that your phone trusts, you can set up HTTPS under **Settings → Session duration and HTTPS**.
+- Never share a pairing link. It gives access to your computer until it is used or expires.
+- You can change a phone's permissions, disconnect it, or use **Revoke all devices** to remove every phone at once.
+- **Hide personal details on the phone** keeps the PC name, AI plans, email addresses and the titles of events and reminders off the phone.
+- **Lock the window when you are away** asks for Windows Hello, a PIN or your Windows password before StatHop opens again. It hides the window from people at your desk. It does not protect files in your Windows account.
+- Reminders and countdowns that you add on the phone are saved on the PC. Notifications appear on the PC, and on the phone while StatHop is open there.
+- StatHop backs up its settings and reminders every day and keeps 14 copies on the PC. They contain no keys, passwords or paired phones.
+- The activity log stays on the PC. It does not contain text, file names, links or pairing codes.
+- Some features contact outside services: weather (Open-Meteo), update checks (GitHub), the websites you add as shortcuts (to get their icon), and any AI, calendar or CI source you connect. Your phone's keyboard may use the internet for dictation.
+
+![Settings page with general, phone appearance, security, backup, file, ad filtering and update options](docs/images/screens/pc-settings.png)
+
+## macOS and Linux
+
+Download the archive for your computer from the [releases page](https://github.com/qthanhfc/StatHop/releases). The control panel opens in your desktop browser and shows the pairing QR code.
+
+- **macOS:** choose Apple Silicon or Intel and open the app. If macOS blocks it because it is not notarized, choose **System Settings → Privacy & Security → Open Anyway**. Grant Accessibility access when you choose **Allow typing**. [How to allow Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
+- **Linux:** install `xdotool` on X11 or `wtype` on Wayland. [Linux desktop setup](docs/advanced.md#linux-desktop-setup)
+
+## Troubleshooting
+
+| Problem | What to try |
+| --- | --- |
+| The phone cannot open the page | Check that StatHop is running and both devices are on the same network. Guest Wi-Fi often blocks devices from reaching each other. |
+| The bookmark no longer connects | Open **Settings → Remembered phones** and switch the QR address to IP. Scan a new code and replace the bookmark. |
+| Text does not appear | Click the destination field again, release any held keys and tap **Retry**. |
+| A file is missing from a chat draft | Right-click the tray icon and choose **Show most recent file in Explorer**, then attach it yourself. |
+| An HEIC photo cannot be sent | Export it as JPG, or import it in **OCR** to make a PDF. |
+| A website stopped working | Pause the ad filter for 15 minutes. If that helps, add the site to the allowlist. |
+
+## Build from source
+
+You need Git, Go 1.26 or later and, on Windows, PowerShell 7.4 or later.
+
+```powershell
+git clone https://github.com/qthanhfc/StatHop.git
+cd StatHop
+pwsh -File scripts/build.ps1 -Version v0.9.0-dev
+```
+
+The script writes `dist/v0.9.0-dev/StatHop.exe` and a ZIP with its checksum.
+
+On macOS or Linux:
+
+```sh
+CGO_ENABLED=0 go build -trimpath -o syncvoice ./cmd/syncvoice
+./syncvoice
+```
+
+[More build options, the Android companion and tests](docs/advanced.md#build-from-source)
+
+## Every screen
+
+All screenshots use sample data.
+
+<details>
+<summary>Computer</summary>
+
+**First-time setup**
+
+![Three-step setup with a QR code for pairing the first phone](docs/images/screens/pc-setup.png)
+
+**Phone preview**
+
+![Preview of the phone Overview inside the Screen layout page](docs/images/screens/pc-phone-preview.png)
+
+The other pages appear above: [Screen layout](docs/images/screens/pc-layout.png), [Data sources](docs/images/screens/pc-data-sources.png), [Alerts & automation](docs/images/screens/pc-alerts.png), [Remote control](docs/images/screens/pc-remote-control.png), [Inbox & sharing](docs/images/screens/pc-inbox.png), [Devices](docs/images/screens/pc-devices.png) and [Settings](docs/images/screens/pc-settings.png).
+
+</details>
+
+<details>
+<summary>Phone</summary>
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/images/screens/phone-pair.png" alt="Pairing instructions"></td>
+    <td width="25%"><img src="docs/images/screens/phone-overview.png" alt="Overview in portrait"></td>
+    <td width="25%"><img src="docs/images/screens/phone-calendar.png" alt="Calendar page with the month, the next meeting, today's events and reminders"></td>
+    <td width="25%"><img src="docs/images/screens/phone-settings.png" alt="Phone settings"></td>
+  </tr>
+  <tr>
+    <td align="center">Pairing</td>
+    <td align="center">Overview</td>
+    <td align="center">Calendar</td>
+    <td align="center">Settings</td>
+  </tr>
+</table>
+
+![Control tab in landscape with the trackpad, media controls and shortcuts](docs/images/screens/phone-control-landscape.png)
+
+</details>
+
+## License
+
+StatHop is available under the [MIT License](LICENSE).

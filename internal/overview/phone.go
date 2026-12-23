@@ -18,6 +18,12 @@ type PhoneDashboard struct {
 	AI              PhoneAI                 `json:"ai"`
 	VPS             *PhoneVPS               `json:"vps,omitempty"`
 	VPSList         []PhoneVPS              `json:"vpsList,omitempty"`
+	// Agenda changes with the calendar page, so the phone knows when to read it.
+	Agenda  string         `json:"agenda,omitempty"`
+	ExtraAI []PhoneExtraAI `json:"extraAI,omitempty"`
+	Display PhoneDisplay   `json:"display"`
+	// Style names the current /appearance.css.
+	Style string `json:"style,omitempty"`
 }
 
 type PhoneHost struct {

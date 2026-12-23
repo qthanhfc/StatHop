@@ -17,6 +17,7 @@ import (
 type shortcutEdit struct {
 	ID, Name, Kind, Target, Color string
 	WorkingDir, Arguments         string
+	Glyph                         string
 	Packaged                      bool
 	Confirm                       bool
 }

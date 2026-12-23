@@ -60,6 +60,7 @@ func (d *desktop) startPhoneMic() {
 				m.cancel()
 				m.cancel = nil
 			}
+			d.logger().Info("microphone", "status", status)
 			m.view = studioPhoneMic{Status: status, QR: qr}
 			m.link = link
 			d.studio.refresh()
@@ -93,9 +94,13 @@ func (d *desktop) startPhoneMic() {
 		}
 		setStatus("waiting", link, base64.StdEncoding.EncodeToString(png), false)
 		linked := false
-		err = listener.Serve(ctx, output.WriteFrame, func() {
+		err = listener.Serve(ctx, output.WriteFrame, func(state phonemic.State) {
 			linked = true
-			setStatus("live", "", "", false)
+			if state == phonemic.Reconnecting {
+				setStatus("reconnecting", "", "", false)
+			} else {
+				setStatus("live", "", "", false)
+			}
 		})
 		if ctx.Err() != nil {
 			return

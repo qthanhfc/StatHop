@@ -130,14 +130,11 @@ try {
     $staging = New-Item -ItemType Directory -Path (Join-Path $stagingRoot ([Guid]::NewGuid().ToString('N')))
     try {
         $documentation = @(
-            'README.en.md'
             'advanced.md'
-            'demo.gif'
-            'images/phone-files.png'
-            'images/phone-text.png'
-            'images/windows-files.jpg'
-            'images/windows-pairing.jpg'
+            'images/logo.png'
         )
+        $documentation += @(Get-ChildItem -LiteralPath 'docs/images/screens' -File -Filter '*.png' |
+            ForEach-Object { "images/screens/$($_.Name)" })
         $documentation += @(Get-ChildItem -LiteralPath 'docs/releases' -File -Filter 'v*.md' |
             ForEach-Object { "releases/$($_.Name)" })
         $packagedDocs = Join-Path $staging.FullName 'docs'
@@ -150,10 +147,10 @@ try {
         if ($goOS -eq 'windows') {
             $extension = (New-Item -ItemType Directory -Path (Join-Path $staging.FullName 'youtube-filter')).FullName
             $previewExtension = (New-Item -ItemType Directory -Path (Join-Path $buildDir 'youtube-filter') -Force).FullName
-            foreach ($file in @('manifest.json', 'ad-rules.json', 'youtube.css', 'player.js')) {
+            foreach ($file in @('manifest.json', 'ad-rules.json', 'youtube.css', 'player.js', '_locales')) {
                 $source = Join-Path 'extensions/chrome/youtube-filter' $file
-                Copy-Item -LiteralPath $source -Destination $extension
-                Copy-Item -LiteralPath $source -Destination $previewExtension
+                Copy-Item -LiteralPath $source -Destination $extension -Recurse -Force
+                Copy-Item -LiteralPath $source -Destination $previewExtension -Recurse -Force
             }
             $files += $extension
         }

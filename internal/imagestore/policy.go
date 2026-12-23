@@ -16,12 +16,12 @@ type Policy struct {
 var ErrReserve = errors.New("disk free-space reserve reached")
 
 func DefaultPolicy() Policy { return Policy{ReserveMiB: 256, SessionMiB: 1024} }
-func (p Policy) valid() bool {
+func (p Policy) Valid() bool {
 	return p.ReserveMiB >= 16 && p.ReserveMiB <= 65536 && p.SessionMiB >= 1 && p.SessionMiB <= 1048576
 }
 func (s *Settings) Policy() Policy { s.mu.RLock(); defer s.mu.RUnlock(); return s.policy }
 func (s *Settings) SetPolicy(p Policy) error {
-	if !p.valid() || s.settings == "" {
+	if !p.Valid() || s.settings == "" {
 		return os.ErrInvalid
 	}
 	s.mu.Lock()

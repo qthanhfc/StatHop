@@ -77,10 +77,8 @@ function countdown() {
 }
 setInterval(countdown, 500);
 
-let applyStudioLanguage;
 webview.addEventListener("message", ({data}) => {
   if (typeof data === "string") data = JSON.parse(data);
-  applyStudioLanguage ??= bindStudioLabels();
   applyStudioLanguage(!!data.English);
   if (generation !== data.Generation) {
     devices = [];
@@ -88,15 +86,28 @@ webview.addEventListener("message", ({data}) => {
     byID("picked").replaceChildren();
   }
   generation = data.Generation;
+  if (renderLock(data)) return;
   byID("notice").textContent = data.Notice;
   byID("notice").hidden = !data.Notice;
   byID("port").value = data.Port || "—";
   expires = data.Expires;
+  for (const button of document.querySelectorAll("[data-pair-access]")) {
+    button.setAttribute("aria-pressed", String((button.dataset.pairAccess === "files") === !!data.PairFilesOnly));
+  }
+  byID("pair-access-hint").textContent = studioText(data.PairFilesOnly
+    ? "Cho điện thoại của người khác. Không gõ chữ, điều khiển hay xem Tổng quan, và không được ghi nhớ."
+    : "Cho điện thoại của bạn: gõ chữ, điều khiển, xem Tổng quan và gửi nhận tệp.");
   for (const image of [byID("qr"), byID("setup-qr")]) {
     const value = data.QR && "data:image/png;base64," + data.QR;
     if (value && image.getAttribute("src") !== value) image.src = value;
     if (!value) image.removeAttribute("src");
   }
+  for (const box of document.querySelectorAll("[data-pair-digits]")) {
+    box.hidden = !data.PairDigits;
+    box.querySelector("strong").textContent = data.PairDigits ? data.PairDigits.slice(0, 3) + " " + data.PairDigits.slice(3) : "";
+    box.querySelector("[data-pair-device]").textContent = data.PairDevice || "";
+  }
+  byID("qr").parentElement.hidden = byID("setup-qr").parentElement.hidden = !!data.PairDigits;
   byID("qr").hidden = !data.QR;
   byID("qr-hint").hidden = !!data.QR;
   byID("qr-hint").textContent = data.Expired ? studioText("Mã QR đã hết hạn") : studioText("Tạo mã để ghép điện thoại");
@@ -111,6 +122,8 @@ byID("picked").addEventListener("change", () => { selectedDevice(); resetTargets
 document.addEventListener("click", event => {
   const card = event.target.closest(".device");
   if (card) { byID("picked").value = card.dataset.id; selectedDevice(); resetTargets(); }
+  const access = event.target.closest("button[data-pair-access]");
+  if (access) return action("pair-access", 0, "", {Value:access.dataset.pairAccess});
   const button = event.target.closest("button[data-act]");
   if (!button || button.disabled) return;
   if (button.id === "source-media-access") return action("access", Number(byID("picked").value));

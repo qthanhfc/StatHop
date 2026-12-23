@@ -10,7 +10,7 @@ import (
 	ui "syncvoice/internal/receiver/web"
 )
 
-//go:embed web/studio.css web/composer.css web/workspace.css web/dashboard.css web/dashboard.js web/pomodoro-bell.wav web/dashboard-fonts/*
+//go:embed web/studio.css web/composer.css web/workspace.css web/dashboard.css web/dashboard.js web/calendar.css web/calendar.js web/pomodoro-bell.wav web/dashboard-fonts/*
 //go:embed web/dashboard-logos/*.png
 //go:embed web/layout-preview.js
 //go:embed web/syncvoice.webmanifest web/syncvoice-icon-*.png web/phone-presentation.js
@@ -32,6 +32,8 @@ func (s *Server) registerDashboard() {
 	register("composer.css", "text/css; charset=utf-8")
 	register("dashboard.css", "text/css; charset=utf-8")
 	register("dashboard.js", "text/javascript; charset=utf-8")
+	register("calendar.css", "text/css; charset=utf-8")
+	register("calendar.js", "text/javascript; charset=utf-8")
 	register("phone-presentation.js", "text/javascript; charset=utf-8")
 	register("syncvoice.webmanifest", "application/manifest+json")
 	s.mux.HandleFunc("GET /stathop-icon-64.png", asset("image/png", ui.AppIconPNG()))
@@ -50,6 +52,9 @@ func (s *Server) registerDashboard() {
 		w.Header().Set("Content-Type", "audio/wav")
 		http.ServeContent(w, r, "pomodoro-bell.wav", time.Time{}, bytes.NewReader(bell))
 	})
+	s.mux.HandleFunc("GET /appearance.css", func(w http.ResponseWriter, r *http.Request) {
+		asset("text/css; charset=utf-8", []byte(s.appearance().Sheet()))(w, r)
+	})
 	fonts, _ := dashboardAssets.ReadDir("web/dashboard-fonts")
 	for _, font := range fonts {
 		if strings.HasSuffix(font.Name(), ".woff2") {
@@ -58,7 +63,16 @@ func (s *Server) registerDashboard() {
 	}
 	register("dashboard-fonts/LICENSE.txt", "text/plain; charset=utf-8")
 	s.mux.HandleFunc("GET /api/dashboard", s.dashboard)
+	s.registerCalendar()
 	s.mux.HandleFunc("POST /api/dashboard/layout-receipt", s.dashboardLayoutReceipt)
+}
+
+// The page asks for its colors before pairing, so they carry nothing personal.
+func (s *Server) appearance() ui.Appearance {
+	if s.options.Appearance == nil {
+		return ui.DefaultAppearance()
+	}
+	return s.options.Appearance()
 }
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
@@ -75,6 +89,10 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	default:
 		snapshot := s.options.Dashboard()
 		snapshot.Layout = phone.layout
+		snapshot.Style = s.appearance().Version()
+		if snapshot.Agenda != "" {
+			snapshot.Agenda = agendaRevision(snapshot.Agenda, s.canOpenMeetings(phone))
+		}
 		if !snapshot.Host.Updated.IsZero() {
 			age := time.Since(snapshot.Host.Updated).Milliseconds()
 			snapshot.HostSampleAgeMS = &age

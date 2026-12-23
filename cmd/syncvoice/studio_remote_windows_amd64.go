@@ -23,6 +23,9 @@ type remoteSettings struct {
 	System      map[receiver.MediaAction]bool `json:"system,omitempty"`
 }
 
+var remoteSystemActions = []receiver.MediaAction{receiver.MediaSystemLock, receiver.MediaSystemDesktop, receiver.MediaSystemSleep,
+	receiver.MediaSystemShutdown, receiver.MediaSystemCapture, receiver.MediaSystemMute}
+
 func remoteSettingsPath() string {
 	if dir, err := os.UserConfigDir(); err == nil {
 		return filepath.Join(dir, "SyncVoice", "remote-control.json")
@@ -236,7 +239,7 @@ func (s *studioView) remoteAction(r studioAction) {
 		d.remoteMedia.configure(next.MediaSource, next.MediaDevice, next.MediaCover)
 	case "system-setting":
 		action := receiver.MediaAction(r.Key)
-		if !slices.Contains([]receiver.MediaAction{receiver.MediaSystemLock, receiver.MediaSystemDesktop, receiver.MediaSystemSleep, receiver.MediaSystemShutdown, receiver.MediaSystemCapture, receiver.MediaSystemMute}, action) || (r.Value != "true" && r.Value != "false") {
+		if !slices.Contains(remoteSystemActions, action) || (r.Value != "true" && r.Value != "false") {
 			return
 		}
 		next := d.remote

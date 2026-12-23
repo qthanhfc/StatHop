@@ -10,48 +10,41 @@
 <section aria-label="Chung" class="card">
 <div class="ch"><h2>Chung</h2></div>
 <div class="set"><div class="t" style="flex: 1 1 0%;">Ngôn ngữ</div><select aria-label="Ngôn ngữ" class="in" id="language-status" style="width: 200px;"><option>Tiếng Việt</option><option>English</option></select></div>
-<!-- planned --><div class="set"><div class="t" style="flex: 1 1 0%;">Múi giờ</div><select aria-label="Múi giờ" class="in" disabled style="width: 200px;" title="Chưa hỗ trợ"><option>GMT+7 · Hà Nội</option><option>Theo hệ thống</option></select></div><!-- /planned -->
-<!-- planned --><div class="set"><div class="t" style="flex: 1 1 0%;">Định dạng giờ</div><div class="seg"><button aria-pressed="true" disabled title="Chưa hỗ trợ">24 giờ</button><button aria-pressed="false" disabled title="Chưa hỗ trợ">12 giờ</button></div></div><!-- /planned -->
-<!-- planned --><div class="set"><div class="t" style="flex: 1 1 0%;">Đơn vị nhiệt độ</div><div class="seg"><button aria-pressed="true" disabled title="Chưa hỗ trợ">°C</button><button aria-pressed="false" disabled title="Chưa hỗ trợ">°F</button></div></div><!-- /planned -->
-<div class="set"><div style="flex: 1 1 0%;"><div class="t">Khởi động cùng máy tính</div><div class="lbl">Đóng cửa sổ, StatHop vẫn chạy ở khay hệ thống để điện thoại có dữ liệu.</div></div><input aria-label="Khởi động cùng máy tính" class="tg" id="startup-status" type="checkbox"/></div>
-<!-- planned --><div class="set"><div style="flex: 1 1 0%;"><div class="t">Thu nhỏ xuống khay hệ thống</div><div class="lbl">Đóng cửa sổ vẫn tiếp tục chạy nền</div></div><input aria-label="Thu nhỏ xuống khay hệ thống" checked="" class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></div><!-- /planned -->
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Múi giờ</div><div class="lbl">Giờ hiện trên Tổng quan của điện thoại.</div></div><select aria-label="Múi giờ" class="in" id="time-zone" style="width: 200px;"></select></div>
+<div class="set"><div class="t" style="flex: 1 1 0%;">Định dạng giờ</div><div class="seg" role="group" aria-label="Định dạng giờ"><button data-option="hour12" data-value="off" aria-pressed="false">24 giờ</button><button data-option="hour12" data-value="on" aria-pressed="false">12 giờ</button></div></div>
+<div class="set"><div class="t" style="flex: 1 1 0%;">Đơn vị nhiệt độ</div><div class="seg" role="group" aria-label="Đơn vị nhiệt độ"><button data-option="fahrenheit" data-value="off" aria-pressed="false">°C</button><button data-option="fahrenheit" data-value="on" aria-pressed="false">°F</button></div></div>
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Âm lịch và ngày lễ Việt Nam</div><div class="lbl">Hiện trên trang Lịch của điện thoại. Tự động bật khi dùng tiếng Việt hoặc giờ Việt Nam.</div></div><select aria-label="Âm lịch và ngày lễ Việt Nam" class="in" data-option="lunar" style="width: 150px;"><option value="auto">Tự động</option><option value="on">Bật</option><option value="off">Tắt</option></select></div>
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Khởi động cùng máy tính</div><div class="lbl">Mở StatHop khi bạn đăng nhập Windows.</div></div><input aria-label="Khởi động cùng máy tính" class="tg" id="startup-status" type="checkbox"/></div>
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Thu nhỏ xuống khay hệ thống</div><div class="lbl">Khi tắt, đóng cửa sổ sẽ thoát StatHop và điện thoại mất kết nối.</div></div><input aria-label="Thu nhỏ xuống khay hệ thống" class="tg" data-option="tray" type="checkbox"/></div>
 <div class="set"><div style="flex: 1 1 0%;"><div class="t">Menu Start</div><div class="lbl">Mở StatHop bằng ô tìm kiếm của Windows.</div></div><button class="btn" data-act="start-menu">Thêm vào menu Start</button></div>
 </section>
 <section aria-label="Bảo mật" class="card">
 <div class="ch"><h2>Bảo mật &amp; quyền riêng tư</h2></div>
 <div class="set"><div style="flex: 1 1 0%;"><div class="t">Thời hạn phiên và HTTPS</div><div class="lbl">Thời gian giữ kết nối và chứng chỉ cho lần ghép đôi sau.</div></div><button class="btn" data-act="security">Thiết lập</button></div>
 <div class="set"><div style="flex: 1 1 0%;"><div class="t">Điện thoại đã ghi nhớ</div><div class="lbl">Xem hoặc quên từng điện thoại, đổi địa chỉ kết nối.</div></div><button class="btn" data-act="remembered">Quản lý</button></div>
-<!-- planned --><div class="set"><div style="flex: 1 1 0%;"><div class="t">Nơi lưu khoá và mật khẩu</div><div class="lbl">Chưa hỗ trợ</div></div><span style="font-size: 12px; color: rgb(110, 231, 183); display: flex; align-items: center; gap: 6px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: rgb(74, 222, 128);"></span>—</span></div><!-- /planned -->
-<!-- planned --><div class="set"><div style="flex: 1 1 0%;"><div class="t">Xác nhận mã 6 số khi ghép đôi</div></div><input aria-label="Xác nhận mã khi ghép đôi" class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></div><!-- /planned -->
-<!-- planned --><div class="set"><div style="flex: 1 1 0%;"><div class="t">Che email tài khoản trên điện thoại</div><div class="lbl">Chưa hỗ trợ</div></div><input aria-label="Che email tài khoản" class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></div><!-- /planned -->
-<!-- planned --><div class="set"><div style="flex: 1 1 0%;"><div class="t">Khoá ứng dụng khi rời máy</div><div class="lbl">Yêu cầu mật khẩu hệ điều hành sau 15 phút</div></div><input aria-label="Khoá ứng dụng khi rời máy" class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></div><!-- /planned -->
-<!-- planned --><div class="set"><div style="flex: 1 1 0%;"><div class="t">Thu hồi mọi thiết bị</div><div class="lbl">Điện thoại phải ghép đôi lại từ đầu</div></div><button class="btn" disabled style="color: rgb(252, 165, 165); border-color: rgb(74, 38, 38);" title="Chưa hỗ trợ">Thu hồi</button></div><!-- /planned -->
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Nơi lưu khóa và mật khẩu</div><div class="lbl" id="secrets-note"></div></div><span class="sv-chip" id="secrets-status"></span></div>
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Xác nhận mã 6 số khi ghép đôi</div><div class="lbl">Sau khi quét QR, điện thoại phải nhập mã đang hiện trên máy tính.</div></div><input aria-label="Xác nhận mã 6 số khi ghép đôi" class="tg" data-option="confirmPair" type="checkbox"/></div>
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Ẩn thông tin cá nhân trên điện thoại</div><div class="lbl">Không hiện tên máy, gói tài khoản AI, email, tên sự kiện và nhắc việc.</div></div><input aria-label="Ẩn thông tin cá nhân trên điện thoại" class="tg" data-option="hidePersonal" type="checkbox"/></div>
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Khóa cửa sổ khi rời máy</div><div class="lbl">Hỏi Windows Hello, mã PIN hoặc mật khẩu Windows để mở lại. Điện thoại vẫn dùng bình thường.</div></div><select aria-label="Khóa cửa sổ khi rời máy" class="in" id="lock-after" style="width: 150px;"><option value="0">Không khóa</option><option value="5">Sau 5 phút</option><option value="15">Sau 15 phút</option><option value="30">Sau 30 phút</option><option value="60">Sau 60 phút</option></select></div>
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Thu hồi mọi thiết bị</div><div class="lbl">Ngắt và quên tất cả điện thoại. Muốn dùng lại phải quét mã QR mới.</div></div><button class="btn danger" data-act="revoke-all">Thu hồi…</button></div>
 </section>
 </div>
 <div style="flex: 1 1 440px; min-width: 0px; display: flex; flex-direction: column; gap: 16px;">
-<!-- planned --><section aria-label="Giao diện điện thoại" class="card">
-<div class="ch"><h2>Giao diện mặc định trên điện thoại</h2></div>
-<div class="set"><div class="t" style="flex: 1 1 0%;">Nền</div><div class="seg"><button aria-pressed="true" disabled title="Chưa hỗ trợ">Tối</button><button aria-pressed="false" disabled title="Chưa hỗ trợ">Đen OLED</button><button aria-pressed="false" disabled title="Chưa hỗ trợ">Theo hệ thống</button></div></div>
-<div class="set">
-<div class="t" style="flex: 1 1 0%;">Màu nhấn</div>
-<div style="display: flex; gap: 8px;">
-<button aria-label="Màu xanh trời" aria-pressed="true" disabled style="width: 32px; height: 32px; border-radius: 50%; background: rgb(125, 211, 252); border: 3px solid rgb(232, 235, 239); cursor: pointer; padding: 0px;" title="Chưa hỗ trợ"></button>
-<button aria-label="Màu ngọc" aria-pressed="false" disabled style="width: 32px; height: 32px; border-radius: 50%; background: rgb(94, 234, 212); border: 3px solid rgb(18, 21, 26); cursor: pointer; padding: 0px;" title="Chưa hỗ trợ"></button>
-<button aria-label="Màu tím" aria-pressed="false" disabled style="width: 32px; height: 32px; border-radius: 50%; background: rgb(167, 139, 250); border: 3px solid rgb(18, 21, 26); cursor: pointer; padding: 0px;" title="Chưa hỗ trợ"></button>
-<button aria-label="Màu hổ phách" aria-pressed="false" disabled style="width: 32px; height: 32px; border-radius: 50%; background: rgb(251, 191, 36); border: 3px solid rgb(18, 21, 26); cursor: pointer; padding: 0px;" title="Chưa hỗ trợ"></button>
-<button aria-label="Màu cam" aria-pressed="false" disabled style="width: 32px; height: 32px; border-radius: 50%; background: rgb(251, 146, 60); border: 3px solid rgb(18, 21, 26); cursor: pointer; padding: 0px;" title="Chưa hỗ trợ"></button>
-</div>
-</div>
-<div class="set"><div class="t" style="flex: 1 1 0%;">Phông chữ cho số</div><select aria-label="Phông chữ cho số" class="in" disabled style="width: 200px;" title="Chưa hỗ trợ"><option>JetBrains Mono</option><option>Inter</option><option>Space Grotesk</option></select></div>
-<div class="set"><div class="t" style="flex: 1 1 0%;">Bo góc widget</div><input aria-label="Bo góc widget" disabled max="28" min="0" style="width: 160px; accent-color: rgb(125, 211, 252);" title="Chưa hỗ trợ" type="range" value="18"/><span class="mono" style="font-size: 13px; width: 40px; text-align: right;">18px</span></div>
-<div class="set"><div class="t" style="flex: 1 1 0%;">Mật độ</div><div class="seg"><button aria-pressed="false" disabled title="Chưa hỗ trợ">Thoáng</button><button aria-pressed="true" disabled title="Chưa hỗ trợ">Vừa</button><button aria-pressed="false" disabled title="Chưa hỗ trợ">Dày</button></div></div>
-</section><!-- /planned -->
-<!-- planned --><section aria-label="Sao lưu" class="card">
+<section aria-label="Giao diện điện thoại" class="card">
+<div class="ch"><h2>Giao diện điện thoại</h2></div>
+<div class="set"><div class="t" style="flex: 1 1 0%;">Nền</div><div class="seg" role="group" aria-label="Nền"><button data-option="background" data-value="dark" aria-pressed="false">Tối</button><button data-option="background" data-value="oled" aria-pressed="false">Đen OLED</button><button data-option="background" data-value="system" aria-pressed="false">Theo điện thoại</button></div></div>
+<div class="set"><div class="t" style="flex: 1 1 0%;">Màu nhấn</div><div class="accent-choices" role="group" aria-label="Màu nhấn"><button data-option="accent" data-value="sky" aria-label="Màu xanh trời" title="Màu xanh trời" aria-pressed="false" style="background: rgb(125, 211, 252);"></button><button data-option="accent" data-value="teal" aria-label="Màu ngọc" title="Màu ngọc" aria-pressed="false" style="background: rgb(94, 234, 212);"></button><button data-option="accent" data-value="violet" aria-label="Màu tím" title="Màu tím" aria-pressed="false" style="background: rgb(167, 139, 250);"></button><button data-option="accent" data-value="amber" aria-label="Màu hổ phách" title="Màu hổ phách" aria-pressed="false" style="background: rgb(251, 191, 36);"></button><button data-option="accent" data-value="orange" aria-label="Màu cam" title="Màu cam" aria-pressed="false" style="background: rgb(251, 146, 60);"></button></div></div>
+<div class="set"><div class="t" style="flex: 1 1 0%;">Phông chữ cho số</div><select aria-label="Phông chữ cho số" class="in" data-option="numberFont" style="width: 200px;"><option value="mono">JetBrains Mono</option><option value="inter">Inter</option><option value="grotesk">Space Grotesk</option></select></div>
+<div class="set"><label class="t" for="widget-radius" style="flex: 1 1 0%;">Bo góc widget</label><input data-option="radius" id="widget-radius" max="28" min="0" type="range"/><output class="mono" id="widget-radius-value" for="widget-radius"></output></div>
+<div class="set"><div class="t" style="flex: 1 1 0%;">Mật độ</div><div class="seg" role="group" aria-label="Mật độ"><button data-option="density" data-value="comfortable" aria-pressed="false">Thoáng</button><button data-option="density" data-value="normal" aria-pressed="false">Vừa</button><button data-option="density" data-value="compact" aria-pressed="false">Dày</button></div></div>
+<div class="set"><div class="lbl" style="flex: 1 1 0%;">Áp dụng ngay cho mọi điện thoại. Mở Bố cục màn hình để xem trước.</div><button class="btn" data-page-link="layout">Xem trước</button></div>
+</section>
+<section aria-label="Sao lưu và khôi phục" class="card">
 <div class="ch"><h2>Sao lưu &amp; khôi phục</h2></div>
-<div class="set"><div style="flex: 1 1 0%;"><div class="t">Tự sao lưu mỗi ngày</div><div class="lbl">Chưa hỗ trợ</div></div><input aria-label="Tự sao lưu mỗi ngày" class="tg" disabled title="Chưa hỗ trợ" type="checkbox"/></div>
-<div class="set"><div style="flex: 1 1 0%;"><div class="t">Thư mục sao lưu</div><div class="lbl mono" style="font-size: 11.5px;">—</div></div><button class="btn" disabled title="Chưa hỗ trợ">Đổi</button></div>
-<div class="set" style="flex-wrap: wrap;"><div style="flex: 1 1 160px;"><div class="t">Tệp cấu hình</div><div class="lbl">Bố cục, nguồn, quy tắc · không gồm khoá</div></div><button class="btn" disabled title="Chưa hỗ trợ">Nhập tệp</button><button class="btn pri" disabled title="Chưa hỗ trợ">Xuất tệp</button></div>
-</section><!-- /planned -->
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Tự sao lưu mỗi ngày</div><div class="lbl" id="backup-last"></div></div><button class="btn" data-act="backup-now">Sao lưu ngay</button><input aria-label="Tự sao lưu mỗi ngày" class="tg" data-option="backup" type="checkbox"/></div>
+<div class="set"><div style="flex: 1 1 0%; min-width: 0;"><div class="t">Thư mục sao lưu</div><div class="lbl mono" id="backup-folder">—</div></div><button class="btn" data-act="backup-open">Mở</button><button class="btn" data-act="backup-folder">Đổi</button></div>
+<div class="set" style="flex-wrap: wrap;"><div style="flex: 1 1 200px;"><div class="t">Tệp cấu hình</div><div class="lbl">Bố cục, cảnh báo, nguồn, VPS, lối tắt và tùy chọn. Không gồm khóa, mật khẩu, mục bảo mật, ứng dụng hay điện thoại đã ghép.</div></div><button class="btn" data-act="config-import">Nhập tệp…</button><button class="btn" data-act="config-export">Xuất tệp…</button></div>
+</section>
 <section aria-label="Nhận tệp" class="card">
 <div class="ch"><h2>Nhận tệp</h2></div>
 <div class="set"><div style="flex: 1 1 0%; min-width: 0;"><div class="t">Thư mục nhận tệp</div><div class="lbl mono" id="settings-folder">—</div></div><button class="btn" data-act="open-folder">Mở</button><button class="btn" data-act="folder">Đổi</button></div>
@@ -63,11 +56,11 @@
 <div class="set"><div style="flex: 1 1 0%;"><div class="t">Chia sẻ bộ lọc qua Wi-Fi</div><div class="lbl">Dùng bộ lọc này cho điện thoại cùng mạng.</div></div><button class="btn" data-act="wifi">Thiết lập</button></div>
 <div class="set" id="youtube-row"><div style="flex: 1 1 0%;"><div class="t">Tiện ích YouTube cho Chrome</div><div class="lbl">Ẩn mục tài trợ và bỏ qua quảng cáo khi có thể.</div></div><button class="btn" data-act="youtube" id="youtube">Hướng dẫn</button></div>
 </section>
-<section aria-label="Cập nhật" class="card">
-<div class="ch"><h2>Cập nhật</h2></div>
+<section aria-label="Cập nhật và hỗ trợ" class="card">
+<div class="ch"><h2>Cập nhật &amp; hỗ trợ</h2></div>
 <div class="set"><div style="flex: 1 1 0%;"><div class="t">StatHop <span class="mono" style="color: rgb(154, 162, 173);" data-field="version">—</span></div><div class="lbl" data-field="versionStatus">Phiên bản Windows</div><div id="release" hidden><button class="more" data-act="changes">Xem thay đổi</button> · <button class="more" data-act="download">Tải cập nhật</button></div></div><button class="btn" id="check-updates" data-act="updates">Kiểm tra cập nhật</button></div>
-<!-- planned --><div class="set"><div class="t" style="flex: 1 1 0%;">Kênh phát hành</div><div class="seg"><button aria-pressed="true" disabled title="Chưa hỗ trợ">Ổn định</button><button aria-pressed="false" disabled title="Chưa hỗ trợ">Beta</button></div></div><!-- /planned -->
-<!-- planned --><div class="set"><div style="flex: 1 1 0%;"><div class="t">Nhật ký hoạt động</div><div class="lbl">Ghi lỗi kết nối và lần đồng bộ</div></div><button class="btn link" disabled title="Chưa hỗ trợ">Mở thư mục</button></div><!-- /planned -->
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Kênh phát hành</div><div class="lbl">Beta nhận bản thử sớm hơn, có thể còn lỗi.</div></div><div class="seg" role="group" aria-label="Kênh phát hành"><button data-option="beta" data-value="off" aria-pressed="false">Ổn định</button><button data-option="beta" data-value="on" aria-pressed="false">Beta</button></div></div>
+<div class="set"><div style="flex: 1 1 0%;"><div class="t">Nhật ký hoạt động</div><div class="lbl">Lưu trên máy này để tìm lỗi. Không ghi nội dung chữ, tên tệp, liên kết hay mã ghép đôi.</div></div><button class="btn" data-act="open-logs">Mở thư mục</button></div>
 </section>
 </div>
 </div>

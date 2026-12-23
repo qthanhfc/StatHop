@@ -36,13 +36,19 @@ func run(value string) error {
 	}
 	defer listener.Close()
 	link := listener.Link()
-	fmt.Println("Scan or copy this one-time microphone link to your phone (expires in 5 minutes):")
+	fmt.Println("Scan or copy this microphone link to your phone (expires in 5 minutes):")
 	if qr, err := qrcode.New(link, qrcode.Medium); err == nil {
 		fmt.Print(qr.ToSmallString(false))
 	}
 	fmt.Println(link)
 	fmt.Println("In Windows apps select CABLE Output as the microphone. Ctrl+C stops the receiver.")
-	err = listener.Serve(context.Background(), output.WriteFrame, func() { fmt.Println("Microphone connected.") })
+	err = listener.Serve(context.Background(), output.WriteFrame, func(state phonemic.State) {
+		if state == phonemic.Reconnecting {
+			fmt.Println("Connection lost. Waiting up to 2 minutes for the phone.")
+		} else {
+			fmt.Println("Microphone connected.")
+		}
+	})
 	if err == nil {
 		fmt.Println("Microphone disconnected. Run again to pair another session.")
 	}

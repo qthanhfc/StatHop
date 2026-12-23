@@ -207,7 +207,7 @@ func windowsMediaAppIcon(app windowsMediaApp) []byte {
 		return nil
 	}
 	defer releaseCOM(factory)
-	const getImage, iconOnly, iconSide = 3, 4, 48
+	const getImage, iconOnly, iconSide = 3, 4, 96 // Sharp on a phone screen.
 	var bitmap win.HBITMAP
 	// SIZE is passed by value as an eight-byte argument on Windows x64.
 	result, _, _ = syscall.SyscallN(comMethod(factory, getImage), uintptr(factory), iconSide|iconSide<<32, iconOnly, uintptr(unsafe.Pointer(&bitmap)))
@@ -216,6 +216,27 @@ func windowsMediaAppIcon(app windowsMediaApp) []byte {
 	}
 	defer win.DeleteObject(win.HGDIOBJ(bitmap))
 	return encodeMediaIcon(bitmap)
+}
+
+// trimIcon removes the wide empty border that Windows adds around an old, small
+// icon when a larger size was requested.
+func trimIcon(icon *image.RGBA) image.Image {
+	bounds := icon.Bounds()
+	used := image.Rectangle{}
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			if icon.RGBAAt(x, y).A != 0 {
+				used = used.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	side := max(used.Dx(), used.Dy())
+	if side == 0 || side*10 > max(bounds.Dx(), bounds.Dy())*7 {
+		return icon
+	}
+	left := max(bounds.Min.X, min(used.Min.X-(side-used.Dx())/2, bounds.Max.X-side))
+	top := max(bounds.Min.Y, min(used.Min.Y-(side-used.Dy())/2, bounds.Max.Y-side))
+	return icon.SubImage(image.Rect(left, top, left+side, top+side))
 }
 
 func encodeMediaIcon(bitmap win.HBITMAP) []byte {
@@ -250,7 +271,7 @@ func encodeMediaIcon(bitmap win.HBITMAP) []byte {
 		}
 	}
 	var encoded bytes.Buffer
-	if png.Encode(&encoded, pixels) != nil {
+	if png.Encode(&encoded, trimIcon(pixels)) != nil {
 		return nil
 	}
 	return encoded.Bytes()

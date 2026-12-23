@@ -66,6 +66,20 @@ func (d *desktop) refreshWeather(now time.Time, manual bool) {
 	}()
 }
 
+func (d *desktop) setWeatherPlace(place overview.WeatherPlace) error {
+	o := &d.dashboard.overview
+	if err := writeOverviewJSON(weatherPlacePath(), place); err != nil {
+		return err
+	}
+	if o.weatherCancel != nil {
+		o.weatherCancel()
+	}
+	o.weatherRevision++
+	o.weatherPlace, o.weather, o.weatherCancel = place, nil, nil
+	delete(o.sourceReads, "weather")
+	return nil
+}
+
 func (s *studioView) weatherAction(r studioAction) {
 	d := s.owner
 	o := &d.dashboard.overview
@@ -108,16 +122,10 @@ func (s *studioView) weatherAction(r studioAction) {
 			place = s.weatherSearch.Places[index]
 		}
 		if place != o.weatherPlace {
-			if err := writeOverviewJSON(weatherPlacePath(), place); err != nil {
+			if err := d.setWeatherPlace(place); err != nil {
 				s.weatherNotice = d.text("Không lưu được khu vực thời tiết.", "Could not save the weather location.")
 				return
 			}
-			if o.weatherCancel != nil {
-				o.weatherCancel()
-			}
-			o.weatherRevision++
-			o.weatherPlace, o.weather, o.weatherCancel = place, nil, nil
-			delete(o.sourceReads, "weather")
 			d.publishPhoneDashboard(time.Now(), o.supplementalAI)
 		}
 		s.weatherSaved++

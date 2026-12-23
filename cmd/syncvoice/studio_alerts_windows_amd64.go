@@ -232,11 +232,14 @@ func (d *desktop) alertNotice(e alertEntry) {
 		if body != "" {
 			body += " · "
 		}
-		unit := "%"
+		unit, value := "%", *e.Value
 		if e.Kind == overview.AlertTemperature {
 			unit = "°C"
+			if d.options.Fahrenheit {
+				unit, value = "°F", value*9/5+32
+			}
 		}
-		body += fmt.Sprintf(d.text("Chỉ số đo được: %.1f%s", "Measured value: %.1f%s"), *e.Value, unit)
+		body += fmt.Sprintf(d.text("Chỉ số đo được: %.1f%s", "Measured value: %.1f%s"), value, unit)
 	}
 	_ = d.tray.ShowInfo(e.Name, body)
 }

@@ -1,4 +1,20 @@
 /* Windows controls used by the seven local pages. */
+.accent-choices { display:flex; gap:8px; }
+.accent-choices button { width:32px; height:32px; border-radius:50%; border:3px solid var(--sv-card); padding:0; cursor:pointer; }
+.accent-choices button[aria-pressed=true] { border-color:var(--sv-ink); outline:1px solid var(--sv-line); }
+#widget-radius { width:160px; accent-color:var(--sv-accent); }
+#widget-radius-value { font-size:13px; width:46px; text-align:right; }
+#backup-folder { font-size:11.5px; overflow-wrap:anywhere; }
+#backup-last[data-failed=true] { color:#fca5a5; }
+#secrets-status[data-ready=true] { color:#6ee7b7; background:#12302a; }
+#secrets-status[data-ready=false] { color:#fca5a5; background:#311d24; }
+.pair-digits { text-align:center; display:grid; gap:6px; min-height:120px; align-content:center; }
+.pair-digits strong { font-size:36px; letter-spacing:.08em; }
+#lock-screen { position:fixed; inset:0; z-index:40; display:grid; place-items:center; background:var(--sv-bg); color:var(--sv-ink); padding:16px; font:13.5px Inter,sans-serif; }
+#lock-screen > div { display:grid; justify-items:center; gap:10px; padding:28px; width:min(100%,340px); text-align:center; }
+#lock-screen h2,#lock-screen p { margin:0; }
+#lock-screen h2 { font-size:18px; }
+#lock-note:empty { display:none; }
 .more { border:0; padding:0; background:none; font:500 12px Inter,sans-serif; color:var(--sv-accent); cursor:pointer; }
 .more:not(:disabled):hover { text-decoration:underline; }
 #shell h2 + .more { margin-left:auto; }
@@ -93,6 +109,9 @@
 .shortcut:nth-child(4) span:first-child {background:#3a2e12;color:#fcd34d}
 .shortcut:nth-child(5) span:first-child {background:#3a2418;color:#f0a27f}
 .shortcut:nth-child(6) span:first-child {background:#2a2238;color:#c4b5fd}
+.shortcut .shortcut-symbol img {width:28px;height:28px;object-fit:contain;display:block}
+.shortcut .shortcut-symbol[data-icon]:not([data-color]) {background:#1c2129}
+.shortcut .shortcut-symbol svg {width:20px;height:20px;display:block}
 .shortcut span:last-child {min-width:0}
 .shortcut strong,.description > *,#send-to,#receive-folder {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .shortcut strong {font-weight:600}
@@ -281,3 +300,9 @@ body:has(#received-notice:not([hidden])) #desktop-toast { bottom:172px }
 .alert-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #alert-filters [aria-pressed=true]{border-color:#557188;background:#1a2330}
 @media(max-width:1050px){.alert-columns{grid-template-columns:minmax(0,1fr)}}
+
+.pair-access { align-self:stretch; display:grid; gap:8px; }
+.pair-access .seg { display:grid; grid-template-columns:1fr 1fr; }
+.pair-access p { margin:0; min-height:34px; }
+.btn.danger { color:#fca5a5; border-color:#4a2626; }
+.layout-properties label.row, .layout-extra-fields label.row { font-size:13px; min-height:34px; gap:8px; }

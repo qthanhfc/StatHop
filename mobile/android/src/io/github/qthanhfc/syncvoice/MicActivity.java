@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import android.speech.*;
 import android.text.InputFilter;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import java.util.ArrayList;
@@ -71,6 +72,9 @@ public final class MicActivity extends Activity {
     @Override protected void onResume(){super.onResume();front=true;}
     @Override protected void onStop(){front=false;stopMic();stopWords();super.onStop();}
     private void render(){
+        // Android stops the microphone when the screen turns off, so keep it on during a call.
+        if(mic!=null)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         live.setText(mic==null?R.string.mic_start:R.string.mic_stop);
         talk.setText(listening?R.string.mic_stop:R.string.mic_dictate);
         live.setEnabled(speech==null);talk.setEnabled(mic==null&&(speech==null||listening));send.setEnabled(speech==null&&mic==null);
@@ -92,8 +96,8 @@ public final class MicActivity extends Activity {
         String value=link.getText().toString();
         new Thread(()->{
             try{
-                session.stream(value,()->runOnUiThread(()->{if(mic==session)status.setText(R.string.mic_live);}));
-                runOnUiThread(()->{if(mic==session){stopMic();status.setText("");}});
+                session.stream(value,on->runOnUiThread(()->{if(mic==session)status.setText(on?R.string.mic_live:R.string.mic_reconnecting);}));
+                runOnUiThread(()->{if(mic==session){stopMic();status.setText(R.string.mic_ended);}});
             }catch(Exception err){runOnUiThread(()->{if(mic==session){stopMic();status.setText(R.string.mic_failed);}});}
         },"SyncVoice microphone").start();
     }
@@ -126,7 +130,7 @@ public final class MicActivity extends Activity {
             });
             Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"vi-VN").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,getString(R.string.speech_language)).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
             listening=true;render();status.setText(R.string.mic_listening);active.startListening(intent);
         }catch(RuntimeException error){stopWords();status.setText(R.string.mic_offline);}
     }

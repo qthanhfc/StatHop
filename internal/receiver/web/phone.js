@@ -17,6 +17,12 @@ const appPairError = document.querySelector("#app-pair-error");
 const appPairOrigin = document.querySelector("#app-pair-origin");
 let appPairIssue = "";
 let appPairAttempt;
+const pairConfirm = document.querySelector("#pair-confirm");
+const pairConfirmCode = document.querySelector("#pair-confirm-code");
+const pairConfirmError = document.querySelector("#pair-confirm-error");
+// The pairing that waits for the number shown on the PC.
+let pairWaiting;
+let pairWrong = 0;
 const pairedDevices = document.querySelector("#paired-devices");
 const pairedComputer = document.querySelector("#paired-computer");
 const pairedPhone = document.querySelector("#paired-phone");
@@ -115,14 +121,14 @@ const language = pageLanguage({
   speechTalk: ["Nói", "Dictate"],
   speechStop: ["Dừng nói", "Stop dictation"],
   speechWait: ["Đang xử lý", "Processing"],
-  speechChecking: ["Đang kiểm tra nhận dạng tiếng Việt ngoại tuyến…", "Checking offline Vietnamese recognition…"],
+  speechChecking: ["Đang kiểm tra nhận dạng tiếng Việt ngoại tuyến…", "Checking offline English recognition…"],
   speechStarting: ["Đang mở micro…", "Opening the microphone…"],
-  speechListening: ["Đang nghe tiếng Việt. Chạm Dừng nói để kết thúc.", "Listening in Vietnamese. Tap Stop dictation to finish."],
+  speechListening: ["Đang nghe tiếng Việt. Chạm Dừng nói để kết thúc.", "Listening in English. Tap Stop dictation to finish."],
   speechFinishing: ["Đang nhận phần lời cuối…", "Finishing the transcript…"],
   speechAdded: ["Đã thêm lời nói vào bản nháp.", "Dictation added to the draft."],
   speechEmpty: ["Chưa nhận được lời nói. Hãy thử lại.", "No speech was recognized. Try again."],
-  speechUnsupported: ["Trình duyệt chưa hỗ trợ nhận dạng tiếng Việt ngoại tuyến. Bạn có thể dùng micro của bàn phím hoặc mục Nhập bằng giọng nói trong ứng dụng điện thoại.", "This browser does not support offline Vietnamese recognition. You can use your keyboard microphone or the phone app's dictation feature."],
-  speechLanguageMissing: ["Chưa có gói nhận dạng tiếng Việt ngoại tuyến. Bạn có thể dùng micro của bàn phím.", "Offline Vietnamese is not installed. You can use your keyboard microphone."],
+  speechUnsupported: ["Trình duyệt chưa hỗ trợ nhận dạng tiếng Việt ngoại tuyến. Bạn có thể dùng micro của bàn phím hoặc mục Nhập bằng giọng nói trong ứng dụng điện thoại.", "This browser does not support offline English recognition. You can use your keyboard microphone or the phone app's dictation feature."],
+  speechLanguageMissing: ["Chưa có gói nhận dạng tiếng Việt ngoại tuyến. Bạn có thể dùng micro của bàn phím.", "Offline English is not installed. You can use your keyboard microphone."],
   speechPermission: ["Chưa được phép dùng micro. Kiểm tra quyền micro của trang này hoặc dùng bàn phím.", "Microphone access was denied. Check this site's microphone permission or use the keyboard."],
   speechMicError: ["Không mở được micro. Kiểm tra micro trên điện thoại rồi thử lại.", "The microphone could not be opened. Check the phone microphone and try again."],
   speechFailed: ["Nhận dạng lời nói bị gián đoạn. Hãy thử lại hoặc dùng bàn phím.", "Dictation was interrupted. Try again or use the keyboard."],
@@ -164,6 +170,12 @@ const language = pageLanguage({
     "Mã QR đã dùng hoặc hết hạn. Tạo mã mới trên máy tính rồi quét lại.",
     "This QR code has expired or has already been used. Create a new code on your computer and scan it.",
   ],
+  pairConfirm: ["Nhập mã xác nhận", "Enter the confirmation code"],
+  pairConfirmDetail: ["Nhập mã 6 số đang hiện trong StatHop trên máy tính.", "Enter the 6-digit code that StatHop shows on the computer."],
+  pairConfirmLabel: ["Mã 6 số", "6-digit code"],
+  pairConfirmSend: ["Xác nhận", "Confirm"],
+  pairConfirmWrong: ["Mã chưa đúng. Còn {left} lần thử.", "That code is not right. Tries left: {left}."],
+  pairConfirmNetwork: ["Chưa gửi được mã. Kiểm tra Wi-Fi rồi thử lại.", "Could not send the code. Check your Wi-Fi and try again."],
   offline: ["Chưa liên lạc được với máy tính. Kiểm tra Wi-Fi.", "Could not reach your computer. Check your Wi-Fi."],
   disconnected: ["Đã ngắt kết nối. Quét mã QR mới trên máy tính.", "Disconnected. Scan a new QR code from your computer."],
   resumeRequired: ["PC đã ngắt kết nối. Bấm Thử kết nối lại khi bạn muốn nối lại.", "The PC disconnected this phone. Tap Reconnect when you want to reconnect."],
@@ -318,11 +330,42 @@ const media = phoneMedia({
 });
 let preferDashboard = new URLSearchParams(location.search || "").get("view") !== "features";
 const orientation = phoneOrientation();
-const navigation = phoneNavigation({ language, trackpad, media, scanner, orientation, setDashboard(visible) {
+// The dashboard has two pages: the board, and the calendar to its left.
+let homePage = "board";
+const navigation = phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen: () => calendar.busy, setDashboard(visible, page = "board") {
   preferDashboard = visible;
+  homePage = page;
   renderForm();
 }});
-const dashboard = phoneDashboard({ request, recheckSession: connect, language });
+const themeColor = document.querySelector('meta[name="theme-color"]');
+let appearanceSheet = document.querySelector("#appearance");
+let requestedAppearance;
+
+// Settings on the PC choose the look of every phone. An open page loads the new
+// style sheet and drops the old one only when the new one has arrived.
+function showAppearance(version) {
+  if (!/^[0-9a-f]{12}$/.test(version || "") || version === requestedAppearance) return;
+  const shown = getComputedStyle(document.documentElement).getPropertyValue("--appearance").trim();
+  requestedAppearance = version;
+  if (shown === version) return;
+  const next = document.createElement("link");
+  next.rel = "stylesheet";
+  next.href = "/appearance.css?v=" + version;
+  next.addEventListener("load", () => {
+    appearanceSheet?.remove();
+    appearanceSheet = next;
+    dashboard.recolor();
+  });
+  next.addEventListener("error", () => {
+    next.remove();
+    if (requestedAppearance === version) requestedAppearance = undefined;
+  });
+  document.head.append(next);
+}
+
+const dashboard = phoneDashboard({ request, recheckSession: connect, language, showAppearance, theme: themeColor,
+  snapshot: data => calendar.snapshot(data) });
+const calendar = phoneCalendar({ request, language, clock: { ...dashboard.clock, landscape: () => orientation.landscape() } });
 const presentation = phonePresentation({ language, appleMobile, copyAddress: copyFieldSelection, orientation });
 const useDashboard = () => sessionDetails?.dashboard === true && (preferDashboard ||
   (sessionDetails.input === false && !sessionDetails.trackpad && !sessionDetails.media &&
@@ -702,6 +745,9 @@ async function requestTextPreview() {
 function renderComposer(usable) {
   const word = (vi, en) => language.english ? en : vi;
   const enabled = usable && canComposeText() && canCorrectDraft();
+  document.querySelector("#mode-rail").setAttribute("aria-label", word("Chế độ","Modes"));
+  document.querySelector("#scan-thumb").setAttribute("aria-label", word("Chỉnh các trang","Edit pages"));
+  document.querySelector("#page-screen-awake").title = word("Đóng thông báo","Dismiss");
   document.querySelector("#sys-lock").textContent = word("Khóa máy","Lock PC");
   document.querySelector("#sys-capture").textContent = word("Chụp MH","Capture");
   document.querySelector("#sys-sleep").textContent = word("Ngủ","Sleep");
@@ -943,6 +989,7 @@ talk.addEventListener("click", async () => {
   }
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const start = draft.selectionStart ?? draft.value.length;
+  const speechLanguage = language.english ? "en-US" : "vi-VN";
   const session = { token, draft: draft.value, start, end: draft.selectionEnd ?? start, transcript: "" };
   speechSession = session;
   speechStatus = "speechChecking";
@@ -953,7 +1000,7 @@ talk.addEventListener("click", async () => {
     return;
   }
   try {
-    const ready = await Speech.available({ langs: ["vi-VN"], processLocally: true });
+    const ready = await Speech.available({ langs: [speechLanguage], processLocally: true });
     if (speechSession !== session) return;
     if (!canDictate() || session.token !== token) { cancelSpeech(); renderForm(); return; }
     if (ready !== "available") {
@@ -964,7 +1011,7 @@ talk.addEventListener("click", async () => {
     if (!("processLocally" in recognizer)) { finishSpeech(session, "speechUnsupported"); return; }
     recognizer.processLocally = true;
     if (recognizer.processLocally !== true) { finishSpeech(session, "speechUnsupported"); return; }
-    recognizer.lang = "vi-VN";
+    recognizer.lang = speechLanguage;
     recognizer.continuous = false;
     recognizer.interimResults = false;
     recognizer.onstart = () => {
@@ -1043,7 +1090,7 @@ function renderForm() {
   navigation.update({
     connected, images: sessionDetails?.images || sessionDetails?.documents,
     inbox: connected && sessionDetails?.inbox, trackpad: usable && sessionDetails?.trackpad, offline: connected && !usable,
-    dashboard: showingDashboard, canDashboard: usable && sessionDetails?.dashboard,
+    dashboard: showingDashboard, page: homePage, canDashboard: usable && sessionDetails?.dashboard,
     canType: usable && canCompose, media: usable && sessionDetails?.media,
     documents: usable && Boolean(sessionDetails?.documents),
     pairingView: firstPairWelcome || (!sessionDetails && !draft.value && !pending && !usable),
@@ -1052,7 +1099,8 @@ function renderForm() {
     stopSpeechWhenAway();
     return;
   }
-  dashboard.update(showingDashboard, sessionDetails?.name);
+  dashboard.update(showingDashboard, sessionDetails?.name, homePage === "calendar");
+  calendar.update({ visible: showingDashboard && homePage === "calendar", ready: Boolean(usable && sessionDetails?.dashboard), paired: Boolean(sessionDetails) });
   presentation.update(usable, showingDashboard);
   renderVocabulary();
   quickEdit?.render();
@@ -1069,6 +1117,7 @@ function renderConnection() {
     if (sessionDetails.input === false) text += language.english ? " · PC input disabled" : " · PC chưa cấp quyền nhập liệu";
   }
   if (connection.textContent !== text) connection.textContent = text;
+  const confirming = connectionKey === "pairConfirm";
   const landing = connectionKey === "pairRequired" || (!sessionDetails && connectionKey === "connecting");
   const rescan = connectionKey === "qrExpired" || connectionKey === "disconnected";
   const lost = connectionKey === "offline" || connectionKey === "resumeRequired";
@@ -1084,6 +1133,7 @@ function renderConnection() {
   connectionTitle.textContent = language.text(connectionKey === "connecting" ? "connecting" : shortKey);
   const savedHint = presentation.inApp() ? "homeScreenHint" : "bookmarkHint";
   connectionDetail.textContent = connectionKey === "connected" ? language.text(showBookmarkHint ? savedHint : "target") :
+    confirming ? language.text("pairConfirmDetail") :
     (landing && connectionKey !== "connecting" ? language.text("pairIntro") : lost || rescan ? text : "") +
     ((lost || rescan) && draft.value ? " " + language.text("draftKept") : "");
   const appNeedsPairing = presentation.inApp() && (connectionKey === "pairRequired" || rescan ||
@@ -1091,6 +1141,7 @@ function renderConnection() {
   appPairOrigin.textContent = location.origin;
   pairingSteps.hidden = connectionKey !== "pairRequired" || appNeedsPairing;
   appPair.hidden = !appNeedsPairing;
+  pairConfirm.hidden = !confirming;
   pairedDevices.hidden = !firstPairWelcome;
   pairedComputer.textContent = computer;
   pairedPhone.textContent = device;
@@ -1238,36 +1289,65 @@ function showAppPairIssue(key = "") {
   appPairError.textContent = key ? language.text(key) : "";
 }
 
-async function connect(interactive = false, appPairCode = "") {
+function showPairWrong(left) {
+  pairWrong = left;
+  pairConfirmError.textContent = left ? language.text("pairConfirmWrong").replace("{left}", left) : "";
+}
+
+async function sendPairCode() {
+  if (!pairWaiting || connectionCheck || !/^\d{3} ?\d{3}$/.test(pairConfirmCode.value.trim())) return;
+  const attempt = pairWaiting;
+  await connect(true, attempt.appPairCode, pairConfirmCode.value.trim());
+}
+
+async function connect(interactive = false, appPairCode = "", digits = "") {
   if (connectionCheck || sending || (awaitingReconnect && !interactive)) return false;
+  if (pairWaiting && !digits) {
+    if (!interactive) return false;
+    pairWaiting = undefined; // A new link replaces the pairing that was waiting.
+    showPairWrong(0);
+  }
   const check = new AbortController();
   connectionCheck = check;
   if (interactive && (connectionKey === "offline" || connectionKey === "resumeRequired")) showConnection("reconnecting", "", true);
   renderForm();
   try {
-    const code = appPairCode || location.hash.slice(1);
+    const code = pairWaiting?.code || appPairCode || location.hash.slice(1);
     const hasCode = /^[A-Za-z0-9_-]{22}$/.test(code);
     let pairedByQR = false;
     // A link explicitly pasted into the installed app must be tried, not
     // discarded behind an old session check that can fail while reconnecting.
-    let result = token && !appPairCode ? await request("/api/session", undefined, check) : null;
+    let result = token && !appPairCode && !pairWaiting ? await request("/api/session", undefined, check) : null;
     if (connectionCheck !== check) return;
     if (!result || result.status === 401) {
-      if (!appPairCode) forgetSession();
+      if (!appPairCode && !pairWaiting) forgetSession();
       if (hasCode) {
         const rememberKey = rememberedPhone.pairingKey();
         if (appPairCode && appPairAttempt?.code !== code) appPairAttempt = { code, token: newToken() };
-        const pairToken = appPairCode ? appPairAttempt.token : newToken();
+        const pairToken = pairWaiting?.token || (appPairCode ? appPairAttempt.token : newToken());
         if (!appPairCode) saveToken(pairToken);
-        result = await request("/api/pair", rememberKey ?
-          { code, token: pairToken, rememberKey } : { code, token: pairToken }, check);
+        const claim = { code, token: pairToken };
+        if (rememberKey) claim.rememberKey = rememberKey;
+        if (digits) claim.confirm = digits;
+        result = await request("/api/pair", claim, check);
         if (connectionCheck !== check) return false;
+        if (result.status === 202 || result.status === 403 && result.data.error === "pair_code_wrong") {
+          pairWaiting = { code, token: pairToken, appPairCode };
+          showPairWrong(result.status === 403 ? result.data.left : 0);
+          pairConfirmCode.value = "";
+          showConnection("pairConfirm", "");
+          pairConfirmCode.focus?.();
+          return false;
+        }
+        const waited = pairWaiting;
+        pairWaiting = undefined;
+        showPairWrong(0);
         pairedByQR = result.status === 200;
         if (pairedByQR && appPairCode) {
           forgetSession();
           saveToken(pairToken);
         }
-        if (result.status === 410 && rememberKey) {
+        if (result.status === 410 && rememberKey && !waited) {
           if (!appPairCode) saveToken("");
           const retry = await rememberedPhone.reconnect(request, interactive, check);
           if (retry?.status === 200) result = retry;
@@ -1316,6 +1396,7 @@ async function connect(interactive = false, appPairCode = "") {
     showBookmarkHint = result.data.remembered === true;
     nextSequence = result.data.next;
     sessionDetails = result.data;
+    showAppearance(result.data.style);
     if (pairedByQR && !useDashboard() && sessionDetails.input !== false && !draft.value && !pending) firstPairWelcome = true;
     images.update(sessionDetails.images, sessionDetails.documents);
     scanner.update(sessionDetails.documents?.maxBytes, sessionDetails.scanText);
@@ -1335,6 +1416,12 @@ async function connect(interactive = false, appPairCode = "") {
     return true;
   } catch {
     if (connectionCheck === check) {
+      if (pairWaiting) {
+        // Keep the number field: the pairing is still open on the PC.
+        pairConfirmError.textContent = language.text("pairConfirmNetwork");
+        showConnection("pairConfirm", "");
+        return false;
+      }
       if (appPairCode) showAppPairIssue("appPairNetwork");
       showConnection("offline", "error", true);
     }
@@ -1485,6 +1572,10 @@ shareSetup.addEventListener("toggle", () => { if (!shareSetup.open) clearShareDe
 document.querySelector("#phone-settings").addEventListener("close", clearShareDetails);
 document.querySelector("#phone-settings").addEventListener("close", renderSpeech);
 reconnectButton.addEventListener("click", () => connect(true));
+pairConfirm.addEventListener("submit", event => {
+  event.preventDefault();
+  void sendPairCode();
+});
 appPair.addEventListener("submit", async event => {
   event.preventDefault();
   if (appPair.hidden || connectionCheck) return;
@@ -1529,8 +1620,10 @@ language.onChange(() => {
   renderMessage();
   shareStatus.textContent = language.text(shareStatusKey);
   if (appPairIssue) showAppPairIssue(appPairIssue);
+  showPairWrong(pairWrong);
   renderVocabularyStatus();
 });
+dashboard.recolor();
 renderConnection();
 if (pending) showMessage("unconfirmed", "error");
 connect(true);

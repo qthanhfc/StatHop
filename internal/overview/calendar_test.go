@@ -64,6 +64,86 @@ END:VCALENDAR
 	}
 }
 
+func TestCalendarPageGetsWholeMonthsAndMeetings(t *testing.T) {
+	loc := hanoiTime
+	now := time.Date(2026, 12, 23, 9, 42, 0, 0, loc)
+	data := `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//StatHop test//EN
+BEGIN:VEVENT
+UID:daily
+DTSTART:20200101T033000Z
+DTEND:20200101T041500Z
+RRULE:FREQ=DAILY
+SUMMARY:Giao ban
+LOCATION:Phòng 2\, https://company.zoom.us/j/123?pwd=abc
+END:VEVENT
+BEGIN:VEVENT
+UID:trip
+DTSTART;VALUE=DATE:20261230
+DTEND;VALUE=DATE:20270103
+SUMMARY:Nghỉ lễ
+END:VEVENT
+BEGIN:VEVENT
+UID:old
+DTSTART:20261105T020000Z
+DTEND:20261105T030000Z
+SUMMARY:Tháng trước
+DESCRIPTION:Tham gia: <a href="https://meet.google.com/abc-defg-hij">link</a>\nGọi https://evil.example/j/1
+END:VEVENT
+BEGIN:VEVENT
+UID:older
+DTSTART:20261005T020000Z
+DTEND:20261005T030000Z
+SUMMARY:Quá cũ
+END:VEVENT
+END:VCALENDAR
+`
+	got, err := parseCalendar(context.Background(), []byte(strings.ReplaceAll(data, "\n", "\r\n")), now)
+	if err != nil || got.Partial || len(got.Events) != calendarItems {
+		t.Fatalf("%v %+v", err, got.Events)
+	}
+	find := func(title string) (found []CalendarEvent) {
+		for _, event := range got.All {
+			if event.Title == title {
+				found = append(found, event)
+			}
+		}
+		return found
+	}
+	// November 2026 to December 2027 starts on the first and ends on the last day.
+	daily := find("Giao ban")
+	if len(daily) != 400 || daily[0].Start.In(loc).Format(time.DateOnly) != "2026-11-01" || daily[0].End.Sub(daily[0].Start) != 45*time.Minute ||
+		daily[0].Place != "Phòng 2" || daily[0].Meeting != "https://company.zoom.us/j/123?pwd=abc" || daily[0].ID == daily[1].ID {
+		t.Fatalf("%d %+v", len(daily), daily[0])
+	}
+	if trip := find("Nghỉ lễ"); len(trip) != 1 || trip[0].Day != "2026-12-30" || trip[0].Days != 4 || !trip[0].End.IsZero() {
+		t.Fatalf("%+v", trip)
+	}
+	if old := find("Tháng trước"); len(old) != 1 || old[0].Meeting != "https://meet.google.com/abc-defg-hij" || len(find("Quá cũ")) != 0 {
+		t.Fatalf("%+v", old)
+	}
+	again, _ := parseCalendar(context.Background(), []byte(data), now.Add(time.Hour))
+	if again.All[0].ID != got.All[0].ID {
+		t.Fatal("an event changed its ID between two reads")
+	}
+}
+
+func TestMeetingLinksOnlyNameKnownServices(t *testing.T) {
+	for link, want := range map[string]string{
+		"https://meet.google.com/abc-defg-hij": "Google Meet", "https://us02web.zoom.us/j/1?pwd=x": "Zoom",
+		"https://teams.microsoft.com/l/meetup-join/19%3ameeting": "Microsoft Teams", "https://teams.live.com/meet/123": "Microsoft Teams",
+		"https://acme.webex.com/meet/an": "Webex",
+		"https://us02web.zoom.us/u/kabc": "", "https://teams.microsoft.com/meetingOptions/?x=1": "", "https://meet.google.com": "", "https://meet.google.com/": "",
+		"http://meet.google.com/abc": "", "https://meet.google.com.evil.example/abc": "", "https://evilzoom.us/j/1": "",
+		"https://user@zoom.us/j/1": "", "https://zoom.us:8443/j/1": "", "file:///c:/windows": "", "zoommtg://zoom.us/join": "", "": "",
+	} {
+		if got := MeetingService(link); got != want {
+			t.Errorf("%s = %q, want %q", link, got, want)
+		}
+	}
+}
+
 func TestCalendarHTTPSLink(t *testing.T) {
 	if u := CalendarURL(" webcal://calendar.example/user.ics?key=opaque "); u == nil || u.Scheme != "https" || u.RawQuery != "key=opaque" {
 		t.Fatal("webcal link did not become HTTPS")

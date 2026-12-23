@@ -43,10 +43,13 @@ func (read *localAIRead) start(ctx context.Context, now time.Time, manual bool) 
 func (d *desktop) phoneDashboard() overview.PhoneDashboard {
 	o := &d.dashboard.overview
 	o.phoneSeen.Store(time.Now().Unix())
+	var view overview.PhoneDashboard
 	if snapshot := o.phoneSnapshot.Load(); snapshot != nil {
-		return *snapshot
+		view = *snapshot
 	}
-	return overview.PhoneDashboard{}
+	view = d.phoneView(view, time.Now())
+	view.Agenda = d.agenda.currentRevision(view.Display.Private)
+	return view
 }
 
 func (d *desktop) refreshPhoneDashboard() {
@@ -138,6 +141,7 @@ func (d *desktop) publishPhoneDashboard(now time.Time, supplemental overview.Pho
 		}
 	}
 	o.setPhoneVPS(snapshot, now)
+	o.setPhoneExtras(snapshot, now)
 	if o.weather != nil && now.Sub(o.weather.Updated) < 90*time.Minute {
 		snapshot.Weather = o.weather
 	}
@@ -158,5 +162,24 @@ func (o *desktopOverview) setPhoneVPS(snapshot *overview.PhoneDashboard, now tim
 	snapshot.VPS = nil
 	if len(snapshot.VPSList) > 0 {
 		snapshot.VPS = &snapshot.VPSList[0]
+	}
+}
+
+// publishPhoneExtras updates the additional AI card without
+// waiting for the next full snapshot.
+func (d *desktop) publishPhoneExtras(now time.Time) {
+	o := &d.dashboard.overview
+	if current := o.phoneSnapshot.Load(); current != nil {
+		next := *current
+		o.setPhoneExtras(&next, now)
+		o.phoneSnapshot.Store(&next)
+	}
+}
+
+func (o *desktopOverview) setPhoneExtras(snapshot *overview.PhoneDashboard, now time.Time) {
+	snapshot.ExtraAI = nil
+	for _, monitor := range o.additionalAI {
+		snapshot.ExtraAI = append(snapshot.ExtraAI, overview.PhoneExtraAI{Name: monitor.config.Name,
+			Updated: monitor.read.updated, Stale: monitor.read.stale(now), Usage: monitor.read.data})
 	}
 }

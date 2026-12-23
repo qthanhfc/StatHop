@@ -1,6 +1,6 @@
 # StatHop advanced setup
 
-[Hướng dẫn tiếng Việt](../README.md) · [English user guide](README.en.md)
+[User guide](../README.md)
 
 ## Linux desktop setup
 
@@ -71,10 +71,10 @@ cd StatHop
 From the repository directory, run the script with the version label you want in the app.
 
 ```powershell
-pwsh -File scripts/build.ps1 -Version v0.8.3
+pwsh -File scripts/build.ps1 -Version v0.9.0-dev
 ```
 
-The script prints the path to `dist/v0.8.3/StatHop.exe` and builds `StatHop-v0.8.3-windows-x64.zip` with a SHA-256 checksum. The version label identifies the build. The source comes from your current checkout.
+The script prints the path to `dist/v0.9.0-dev/StatHop.exe` and builds `StatHop-v0.9.0-dev-windows-x64.zip` with a SHA-256 checksum. The version label identifies the build. The source comes from your current checkout.
 
 ### Build on macOS or Linux
 
@@ -104,4 +104,4 @@ go test ./...
 node internal/receiver/web/phone.test.mjs
 ```
 
-The Windows build script also accepts `-Target macos-x64`, `-Target macos-arm64`, `-Target linux-x64`, or `-Target linux-arm64` to produce ZIPs and checksums. macOS packages contain a Finder-launchable app. GitHub Actions runs tests and builds the release targets when a version tag is pushed.
+The Windows build script also accepts `-Target macos-x64`, `-Target macos-arm64`, `-Target linux-x64`, or `-Target linux-arm64` to produce ZIPs and checksums. macOS packages contain a Finder-launchable app. GitHub Actions runs tests and builds the release targets when a version tag is pushed. A tag with a suffix, such as `v0.9.0-beta.1`, becomes a pre-release that only the Beta channel offers. Add release notes as `docs/releases/<tag>.md` before you push the tag.

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lxn/walk"
@@ -70,6 +71,7 @@ type desktop struct {
 	networkLabel        *walk.Label
 	useLocalCertificate bool
 	nextLifetime        time.Duration
+	pairFilesOnly       bool
 	newCodeButton       *walk.PushButton
 	networkChoice       *walk.ComboBox
 	outputChoice        *walk.ComboBox
@@ -77,6 +79,13 @@ type desktop struct {
 	outputHint          *walk.Label
 	output              translation.Settings
 	preferencesPath     string
+	options             desktopOptions
+	phoneOptions        atomic.Pointer[phoneOptions]
+	agenda              agendaStore
+	autoBackup          desktopBackup
+	pairingCode         receiver.PairingCode
+	locked, unlocking   bool
+	logs                desktopLog
 	outputCodes         []translation.Language
 	updatingOutput      bool
 	statusText          locale.Text
@@ -105,7 +114,7 @@ func run(background bool) error {
 	}
 	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
 		if !background && !reopenRunningInstance() {
-			walk.MsgBox(nil, "StatHop", "StatHop đang chạy. Hãy mở từ khay hệ thống.\nStatHop is already running. Open it from the system tray.", walk.MsgBoxOK|walk.MsgBoxIconInformation)
+			walk.MsgBox(nil, "StatHop", "StatHop is already running. Open it from the system tray.\nStatHop đang chạy. Hãy mở từ khay hệ thống.", walk.MsgBoxOK|walk.MsgBoxIconInformation)
 		}
 		return nil
 	}
@@ -136,6 +145,12 @@ func run(background bool) error {
 	}
 	defer app.dnsFilter.Close()
 	app.restorePreferences(desktopPreferencesPath())
+	app.findLastBackup()
+	app.openLog(desktopLogDir())
+	defer app.closeLog()
+	if rememberedErr != nil {
+		app.logger().Error("remembered phones unavailable", "error", rememberedErr)
+	}
 	app.filePaste.editor = app.editor
 	app.remoteMedia.configure(app.remote.MediaSource, app.remote.MediaDevice, app.remote.MediaCover)
 	app.remoteMedia.setSystem(app.remote.System)
@@ -171,6 +186,10 @@ func run(background bool) error {
 	}
 	app.window.Closing().Attach(func(cancel *bool, _ walk.CloseReason) {
 		*cancel = true
+		if app.options.CloseQuits {
+			app.quit()
+			return
+		}
 		app.window.Hide()
 		app.cancelPairing()
 	})
@@ -274,21 +293,7 @@ func (d *desktop) setupTray(icon *walk.Icon) error {
 	d.rememberedAction = walk.NewAction()
 	d.rememberedAction.Triggered().Attach(func() { d.manageRememberedPhones(d.window) })
 	d.exitAction = walk.NewAction()
-	d.exitAction.Triggered().Attach(func() {
-		d.exitAction.SetEnabled(false)
-		owner := uintptr(d.window.Handle())
-		go func() {
-			err := d.dnsFilter.Shutdown(owner)
-			d.onUI(func() {
-				if err != nil {
-					d.exitAction.SetEnabled(true)
-					walk.MsgBox(d.window, "StatHop", d.text("Chưa dọn xong cấu hình mạng của StatHop.\n", "StatHop could not finish cleaning up its network settings.\n")+err.Error(), walk.MsgBoxIconWarning)
-					return
-				}
-				walk.App().Exit(0)
-			})
-		}()
-	})
+	d.exitAction.Triggered().Attach(d.quit)
 	for _, action := range []*walk.Action{d.pairAction, d.studio.inboxAction, d.studio.settingsAction, d.renameAction, d.stopAction, d.rememberedAction, d.imageFolderAction, d.fileLocationAction, d.mediaAppsAction, d.dnsFilterAction, d.startMenuAction, d.startupAction, d.exitAction} {
 		if err := d.tray.ContextMenu().Actions().Add(action); err != nil {
 			return err
@@ -303,6 +308,26 @@ func (d *desktop) setupTray(icon *walk.Icon) error {
 		}
 	})
 	return nil
+}
+
+// quit undoes the network changes of the ad filter, then ends StatHop.
+func (d *desktop) quit() {
+	if !d.exitAction.Enabled() {
+		return
+	}
+	d.exitAction.SetEnabled(false)
+	owner := uintptr(d.window.Handle())
+	go func() {
+		err := d.dnsFilter.Shutdown(owner)
+		d.onUI(func() {
+			if err != nil {
+				d.exitAction.SetEnabled(true)
+				walk.MsgBox(d.window, "StatHop", d.text("Chưa dọn xong cấu hình mạng của StatHop.\n", "StatHop could not finish cleaning up its network settings.\n")+err.Error(), walk.MsgBoxIconWarning)
+				return
+			}
+			walk.App().Exit(0)
+		})
+	}()
 }
 
 func (d *desktop) updateTray() {
@@ -329,8 +354,12 @@ func (d *desktop) updateTray() {
 		action.Triggered().Attach(func() { d.disconnect(server, device.ID) })
 		stopActions.Add(action)
 	}
-	d.renameAction.SetEnabled(len(devices) > 0)
-	d.stopAction.SetEnabled(len(devices) > 0)
+	d.renameAction.SetEnabled(len(devices) > 0 && !d.locked)
+	d.stopAction.SetEnabled(len(devices) > 0 && !d.locked)
+	for _, action := range []*walk.Action{d.rememberedAction, d.imageFolderAction, d.mediaAppsAction, d.dnsFilterAction, d.startMenuAction, d.startupAction} {
+		action.SetEnabled(!d.locked)
+	}
+	d.fileLocationAction.SetEnabled(d.recentFile != "" && !d.locked)
 	d.renderPairingArea(devices)
 	d.renderSettingsDetails()
 	if len(devices) > 0 {
@@ -355,9 +384,31 @@ func (d *desktop) disconnect(server *receiver.Server, deviceID uint64) {
 	d.updateTray()
 }
 
+func (d *desktop) revokeAllPhones() {
+	if !d.confirmRevokeAll() {
+		return
+	}
+	var err error
+	if d.server != nil {
+		err = d.server.RevokeAll()
+	} else if d.remembered != nil {
+		err = d.remembered.ForgetAll()
+	}
+	d.phoneMic.stop()
+	d.clearQR()
+	d.logger().Warn("all devices revoked", "saved", err == nil)
+	if err != nil {
+		d.setStatus("Đã ngắt các điện thoại nhưng chưa xóa được danh sách ghi nhớ. Hãy thử lại trước khi thoát StatHop.",
+			"Phones were disconnected, but the remembered list could not be cleared. Try again before you quit StatHop.")
+	} else {
+		d.setStatus("Đã thu hồi mọi thiết bị. Tạo mã QR mới để ghép lại.", "All devices were revoked. Create a new QR code to pair again.")
+	}
+	d.updateTray()
+}
+
 func (d *desktop) openPairing() {
 	defer d.renderDashboard()
-	if d.qr == nil && (d.server == nil || !d.server.HasDevices()) {
+	if d.qr == nil && d.pairingCode.Digits == "" && !d.locked && (d.server == nil || !d.server.HasDevices()) {
 		d.reloadNetworks()
 	}
 	d.showWindow()
@@ -382,7 +433,9 @@ func (d *desktop) showWindow() {
 
 // The PC may be unattended, so a phone's shutdown request brings its cancel button forward.
 func (d *desktop) showShutdown() {
-	if d.remoteMedia.shutdownIn() > 0 {
+	left := d.remoteMedia.shutdownIn()
+	d.logger().Warn("shutdown countdown changed", "pending", left > 0)
+	if left > 0 {
 		d.showWindow()
 	}
 	d.studio.refresh()
@@ -433,6 +486,24 @@ func (d *desktop) setNetworks(networks []localnet.Candidate, selected netip.Addr
 	d.refreshing = false
 }
 
+func (d *desktop) pairingAccess() receiver.Access {
+	if d.pairFilesOnly {
+		return receiver.FilesOnly
+	}
+	return receiver.DefaultAccess
+}
+
+// setPairFilesOnly applies to the next code, so a visible code is replaced.
+func (d *desktop) setPairFilesOnly(filesOnly bool) {
+	if d.pairFilesOnly == filesOnly {
+		return
+	}
+	d.pairFilesOnly = filesOnly
+	if d.qr != nil {
+		d.showQR()
+	}
+}
+
 func (d *desktop) showQR() {
 	index := d.networkChoice.CurrentIndex()
 	if index < 0 || index >= len(d.networks) {
@@ -457,7 +528,7 @@ func (d *desktop) showQR() {
 		return
 	}
 
-	address, expires := d.server.NewPairingFor(receiver.DefaultAccess, d.nextLifetime)
+	address, expires := d.server.NewPairingFor(d.pairingAccess(), d.nextLifetime)
 	if address == "" {
 		d.qrError()
 		return
@@ -515,7 +586,8 @@ func (d *desktop) onPaired(server *receiver.Server, expires time.Time) {
 	if d.server != server {
 		return
 	}
-	if d.expires.Equal(expires) || (expires.IsZero() && d.qr != nil && len(server.Devices()) == 1) {
+	confirmed := d.pairingCode.Digits != "" && d.pairingCode.Expires.Equal(expires)
+	if confirmed || d.expires.Equal(expires) || (expires.IsZero() && d.qr != nil && len(server.Devices()) == 1) {
 		if expires.IsZero() {
 			server.CancelPairing()
 		}
@@ -550,7 +622,29 @@ func (d *desktop) stopTimer() {
 	d.expires = time.Time{}
 }
 
+// showPairingCode replaces the QR code with the number that the phone must repeat.
+func (d *desktop) showPairingCode(server *receiver.Server, code receiver.PairingCode) {
+	if d.server != server {
+		return
+	}
+	d.clearQR()
+	switch {
+	case code.Digits != "":
+		d.pairingCode = code
+		digits := code.Digits[:3] + " " + code.Digits[3:]
+		d.setStatus("Nhập mã "+digits+" trên "+code.Device+" để hoàn tất ghép đôi.", "Enter "+digits+" on the "+code.DeviceEN+" to finish pairing.")
+	case code.Refused:
+		d.setStatus("Mã xác nhận bị nhập sai 3 lần nên đã hủy ghép đôi. Tạo mã QR mới để thử lại.",
+			"Pairing was canceled after 3 wrong codes. Create a new QR code to try again.")
+	default:
+		d.dashboard.qrExpired = true
+		d.setStatus("", "")
+	}
+	d.updateTray()
+}
+
 func (d *desktop) clearQR() {
+	d.pairingCode = receiver.PairingCode{}
 	d.stopTimer()
 	d.setQR(nil)
 }
@@ -563,7 +657,7 @@ func (d *desktop) cancelPairing() {
 			d.closeServer()
 			return
 		}
-		if d.qr != nil {
+		if d.qr != nil || d.pairingCode.Digits != "" {
 			d.setStatus("", "")
 		}
 	}

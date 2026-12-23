@@ -46,6 +46,8 @@ type RememberedPhones struct {
 	mu    sync.Mutex
 	path  string
 	state rememberedState
+	// unsaved is set while the file still lists phones that were revoked.
+	unsaved bool
 }
 
 func OpenRememberedPhones() (*RememberedPhones, error) {
@@ -151,6 +153,11 @@ func (s *RememberedPhones) phone(key string) (RememberedPhone, bool) {
 	return RememberedPhone{}, false
 }
 
+func (s *RememberedPhones) has(key string) bool {
+	_, ok := s.phone(key)
+	return ok
+}
+
 func (s *RememberedPhones) remember(key, userAgent, network string, access Access, lifetime time.Duration) (RememberedPhone, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -221,6 +228,24 @@ func (s *RememberedPhones) Forget(key string) error {
 	return s.save(next)
 }
 
+// ForgetAll updates the on-disk store. While the receiver is running, use
+// Server.RevokeAll so active sessions end too.
+func (s *RememberedPhones) ForgetAll() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.state.Phones) == 0 && !s.unsaved {
+		return nil
+	}
+	next := s.state
+	next.Phones = nil
+	err := s.save(next)
+	if err != nil {
+		// Refuse the phones now and let a later attempt clear the file.
+		s.state, s.unsaved = next, true
+	}
+	return err
+}
+
 func (s *RememberedPhones) save(next rememberedState) error {
 	dir := filepath.Dir(s.path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -244,7 +269,7 @@ func (s *RememberedPhones) save(next rememberedState) error {
 	if err := os.Rename(file.Name(), s.path); err != nil {
 		return err
 	}
-	s.state = next
+	s.state, s.unsaved = next, false
 	return nil
 }
 

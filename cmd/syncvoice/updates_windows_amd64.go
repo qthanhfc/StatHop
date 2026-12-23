@@ -49,19 +49,42 @@ func (d *desktop) checkForUpdates(ctx context.Context) {
 	d.tray.MessageClicked().Attach(func() {
 		d.openStudioPage("settings")
 	})
+	beta := d.options.Beta
 	go func() {
-		state := updates.Check(ctx)
+		state := updates.Check(ctx, beta)
 		if ctx.Err() != nil {
 			return
 		}
 		d.onUI(func() {
 			d.updateView.state = state
+			d.logger().Info("update check", "state", state.State)
 			d.renderUpdate()
 			if state.State == updates.Available {
 				// The banner remains available if Windows suppresses the balloon.
 				d.tray.ShowInfo("StatHop", fmt.Sprintf(d.text(
 					"Đã có StatHop %s. Mở StatHop để xem thay đổi hoặc tải cập nhật.",
 					"StatHop %s is available. Open StatHop to view changes or download the update."), state.LatestVersion))
+			}
+		})
+	}()
+}
+
+func (d *desktop) checkUpdatesNow() {
+	s, o := &d.studio, &d.dashboard.overview
+	if s.checking || o.ctx == nil || d.updateView.state.State == updates.Checking {
+		return
+	}
+	s.checking = true
+	beta := d.options.Beta
+	go func() {
+		status := updates.Check(o.ctx, beta)
+		d.onUI(func() {
+			s.checking = false
+			d.updateView.state = status
+			d.renderUpdate()
+			s.refresh()
+			if beta != d.options.Beta {
+				d.checkUpdatesNow() // The channel changed while GitHub answered.
 			}
 		})
 	}()

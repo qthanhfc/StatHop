@@ -85,7 +85,7 @@ func loadSettings(config, defaultFolder string) *Settings {
 	if config != "" {
 		if data, err := os.ReadFile(filepath.Join(filepath.Dir(config), "receive-policy.json")); err == nil {
 			var p Policy
-			if json.Unmarshal(data, &p) == nil && p.valid() {
+			if json.Unmarshal(data, &p) == nil && p.Valid() {
 				settings.policy = p
 			}
 		}

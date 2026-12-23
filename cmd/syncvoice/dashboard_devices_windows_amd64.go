@@ -104,6 +104,8 @@ func (d *desktop) renderDeviceCards(devices []receiver.Device) {
 		}
 		if info.Access == receiver.FullAccess {
 			badges = append(badges, d.text("Đủ quyền", "Full access"))
+		} else if info.Access == receiver.FilesOnly {
+			badges = append(badges, d.text("Chỉ gửi nhận tệp", "Files only"))
 		} else if info.Access == 0 {
 			badges = append(badges, d.text("Tạm khóa", "Paused"))
 		} else {

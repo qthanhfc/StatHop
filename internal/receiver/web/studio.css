@@ -1,21 +1,106 @@
+/* Every color of the phone interface. appearance.go replaces these values for
+   the OLED and light backgrounds and for the other accent colors. */
+:root {
+  --c-scheme: dark;
+  --c-on-accent: #07090c;
+  --c-on-ink: #07090c;
+  --c-bg: #07090c;
+  --c-sunken: #0d1014;
+  --c-rail: #0e1116;
+  --c-stack-back: #0d1118;
+  --c-scroll: #101318;
+  --c-sending: #0e151c;
+  --c-card: #12151a;
+  --c-card-glass: #12151ad9;
+  --c-preview: #0f1620;
+  --c-target: #121824;
+  --c-picked: #111a23;
+  --c-green-deep: #10241a;
+  --c-stack: #141a22;
+  --c-control: #171b21;
+  --c-control-raised: #171d25;
+  --c-red-deep: #2a1517;
+  --c-amber-deep: #2a2011;
+  --c-rail-line: #1a1f26;
+  --c-accent-chip: #13202c;
+  --c-chip: #1c2129;
+  --c-line: #1e232b;
+  --c-green-tint: #12302a;
+  --c-accent-tint: #1a2330;
+  --c-touchpad: #1f242c;
+  --c-amber-tint: #332914;
+  --c-red-tint: #311d24;
+  --c-orange-tint: #3a2418;
+  --c-accent-fill: #192738;
+  --c-accent-soft: #16283a;
+  --c-yellow-tint: #3a2e12;
+  --c-track: #232831;
+  --c-pink-tint: #351e29;
+  --c-accent-line: #1e2a36;
+  --c-purple-tint: #2a2238;
+  --c-field-line: #262c35;
+  --c-line-strong: #2a303a;
+  --c-delete: #512627;
+  --c-rail-badge-line: #2f3947;
+  --c-green-line: #22543a;
+  --c-blue-tint: #1e3a5f;
+  --c-stack-line: #343e4c;
+  --c-red-line: #6b2b2e;
+  --c-outline: #384253;
+  --c-accent-focus: #395268;
+  --c-grip: #5c6470;
+  --c-idle: #616870;
+  --c-faint: #727984;
+  --c-green: #4ade80;
+  --c-codex: #3dd6a3;
+  --c-soft-muted: #8b939e;
+  --c-claude: #e5865c;
+  --c-orange: #fb923c;
+  --c-red: #f87171;
+  --c-amber: #fbbf24;
+  --c-muted: #9aa2ad;
+  --c-pink: #fb7185;
+  --c-mint: #6ee7b7;
+  --c-terracotta: #f0a27f;
+  --c-yellow: #fcd34d;
+  --c-soft: #aeb5bf;
+  --c-rose: #ff9494;
+  --c-purple: #a78bfa;
+  --c-antigravity: #8ea8ff;
+  --c-accent: #7dd3fc;
+  --c-accent-wash: #7dd3fc2e;
+  --c-accent-edge: #7dd3fc99;
+  --c-sky: #93c5fd;
+  --c-sand: #fcd58a;
+  --c-detail: #c3c9d2;
+  --c-lilac: #c4b5fd;
+  --c-green-ink: #bbf0cf;
+  --c-red-ink: #fecaca;
+  --c-ink: #e8ebef;
+  --c-backdrop: #f5f6f7;
+  --c-volume: #3d3c39;
+  --widget-radius: 18;
+  --number-font: "Dashboard Mono", "JetBrains Mono", monospace;
+  --density: 1;
+}
 /* Shared StatHop controls. Dashboard keeps its own scale and theme. */
 :root {
-  --sv-bg: #07090c;
-  --sv-card: #12151a;
-  --sv-line: #1e232b;
-  --sv-ink: #e8ebef;
-  --sv-muted: #9aa2ad;
-  --sv-detail: #c3c9d2;
-  --sv-accent: #7dd3fc;
-  --sv-selected: #1a2330;
+  --sv-bg: var(--c-bg);
+  --sv-card: var(--c-card);
+  --sv-line: var(--c-line);
+  --sv-ink: var(--c-ink);
+  --sv-muted: var(--c-muted);
+  --sv-detail: var(--c-detail);
+  --sv-accent: var(--c-accent);
+  --sv-selected: var(--c-accent-tint);
   --sv-ui: "Dashboard Inter", Inter, system-ui, sans-serif;
-  --sv-number: "Dashboard Mono", "JetBrains Mono", monospace;
+  --sv-number: var(--number-font);
 }
 .sv-card {
   border: 1px solid var(--sv-line);
   background: var(--sv-card);
   color: var(--sv-ink);
-  border-radius: var(--sv-radius, 14px);
+  border-radius: calc(var(--sv-radius, 14px) * var(--widget-radius) / 18);
   box-sizing: border-box;
   min-width: 0;
 }
@@ -25,7 +110,7 @@
   gap: 5px;
   padding: 3px 8px;
   border-radius: 999px;
-  background: #1c2129;
+  background: var(--c-chip);
   color: var(--sv-detail);
   font: 11px var(--sv-ui);
   white-space: nowrap;
@@ -40,7 +125,7 @@
   margin: 0;
   border: 0;
   border-radius: 12px;
-  background: #2a303a;
+  background: var(--c-line-strong);
 }
 .sv-toggle::after {
   content: "";
@@ -53,5 +138,12 @@
   background: var(--sv-muted);
 }
 .sv-toggle:checked { background: var(--sv-accent); }
-.sv-toggle:checked::after { left: auto; right: 3px; background: var(--sv-bg); }
+.sv-toggle:checked::after { left: auto; right: 3px; background: var(--c-on-accent); }
 .sv-card :disabled { cursor: not-allowed; }
+.tone-ink { fill: var(--c-ink); }
+.tone-on-ink { fill: var(--c-on-ink); }
+.tone-soft { stroke: var(--c-soft-muted); }
+.tone-muted { stroke: var(--c-muted); }
+.tone-detail { stroke: var(--c-detail); }
+.tone-lilac { stroke: var(--c-lilac); }
+.tone-amber { stroke: var(--c-amber); }

@@ -164,6 +164,35 @@ func (fleet *overviewVPSFleet) save(file, id string, settings *overviewVPSSettin
 	return id, nil
 }
 
+// replace swaps in a checked list. Servers with unchanged settings keep running.
+func (fleet *overviewVPSFleet) replace(file string, records []additionalVPSSettings) error {
+	if records == nil {
+		records = []additionalVPSSettings{}
+	}
+	if err := writeOverviewJSON(file, records); err != nil {
+		return err
+	}
+	var next []*additionalVPS
+	for _, record := range records {
+		entry := fleet.find(record.ID)
+		if entry == nil {
+			entry = &additionalVPS{id: record.ID}
+		}
+		if entry.settings != record.overviewVPSSettings {
+			entry.apply(record.overviewVPSSettings)
+		}
+		next = append(next, entry)
+	}
+	for _, entry := range fleet.extra {
+		if !slices.Contains(next, entry) {
+			entry.apply(overviewVPSSettings{})
+		}
+	}
+	fleet.extra, fleet.loadErr = next, nil
+	fleet.revision++
+	return nil
+}
+
 func (o *desktopOverview) phoneVPSSnapshots(now time.Time) []overview.PhoneVPS {
 	var result []overview.PhoneVPS
 	if o.vps.settings.Enabled {

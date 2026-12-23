@@ -19,6 +19,7 @@ func (d *desktop) hasRememberedPhones() bool {
 func (d *desktop) startReceiver(network localnet.Candidate) bool {
 	site, siteErr := receiver.ReadSiteTLS()
 	if siteErr != nil {
+		d.logger().Error("HTTPS configuration unavailable", "error", siteErr)
 		d.setStatus("Không đọc được cấu hình HTTPS trên PC.", "Could not read PC HTTPS configuration.")
 		return false
 	}
@@ -35,6 +36,7 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 		if managed == nil && !d.useLocalCertificate && !useIP {
 			cancel, err := localnet.Announce(network, savedHost, port, func(error) {
 				d.onUI(func() {
+					d.logger().Warn("local name not advertised")
 					if d.stopAnnounce != nil && d.listenIP == network.IP {
 						d.setStatus("Không công bố được địa chỉ .local. Bạn có thể đổi sang QR dùng IP trong Điện thoại đã ghi nhớ.",
 							"Could not advertise the .local address. You can switch to an IP address in Remembered phones.")
@@ -67,17 +69,26 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 		RemoteLAN:         network.Subnet,
 		OutboundFiles:     true,
 		Dashboard:         d.phoneDashboard,
+		Calendar:          receiver.CalendarOptions{Read: d.phoneAgenda, Change: d.agenda.change, OpenMeeting: d.openMeeting},
+		Appearance:        d.phoneAppearance,
+		ConfirmPairing:    d.confirmsPairing,
+		PairingCode: func(server *receiver.Server, code receiver.PairingCode) {
+			d.onUI(func() { d.showPairingCode(server, code) })
+		},
+		Log: d.logger(),
 	})
 	if err != nil {
 		if stop != nil {
 			stop()
 		}
+		d.logger().Error("receiver not started", "error", err)
 		d.setStatus("Không mở được bộ nhận StatHop: "+err.Error(), "Could not start the StatHop receiver: "+err.Error())
 		return false
 	}
 	server.SetTrackpadIdleTimeout(time.Duration(d.remote.IdleMinutes) * time.Minute)
 	server.SetTrackpadPreferences(d.remote.Trackpad)
 	d.server, d.listenIP, d.stopAnnounce = server, network.IP, stop
+	d.logger().Info("receiver started", "https", managed != nil || d.useLocalCertificate, "localName", host != "")
 	return true
 }
 

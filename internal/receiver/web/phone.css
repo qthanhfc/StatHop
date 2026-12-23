@@ -3,28 +3,28 @@
   --phone-keyboard-inset: 0px;
   --phone-width: 520px;
   --gutter: clamp(14px, 4vw, 22px);
-  --ink: #e8ebef;
-  --on-ink: #07090c;
-  --muted: #9aa2ad;
-  --line: #262c35;
-  --line-strong: #384253;
-  --canvas: #07090c;
-  --surface: #12151a;
-  --quiet: #1c2129;
-  --blue: #7dd3fc;
-  --blue-ink: #7dd3fc;
-  --blue-light: #16283a;
-  --green: #4ade80;
-  --green-light: #10241a;
-  --green-line: #22543a;
-  --green-ink: #bbf0cf;
-  --error: #f87171;
-  --error-light: #2a1517;
-  --error-line: #6b2b2e;
-  --error-ink: #fecaca;
-  --warning: #fcd58a;
-  --warning-light: #2a2011;
-  color-scheme: dark;
+  --ink: var(--c-ink);
+  --on-ink: var(--c-on-ink);
+  --muted: var(--c-muted);
+  --line: var(--c-field-line);
+  --line-strong: var(--c-outline);
+  --canvas: var(--c-bg);
+  --surface: var(--c-card);
+  --quiet: var(--c-chip);
+  --blue: var(--c-accent);
+  --blue-ink: var(--c-accent);
+  --blue-light: var(--c-accent-soft);
+  --green: var(--c-green);
+  --green-light: var(--c-green-deep);
+  --green-line: var(--c-green-line);
+  --green-ink: var(--c-green-ink);
+  --error: var(--c-red);
+  --error-light: var(--c-red-deep);
+  --error-line: var(--c-red-line);
+  --error-ink: var(--c-red-ink);
+  --warning: var(--c-sand);
+  --warning-light: var(--c-amber-deep);
+  color-scheme: var(--c-scheme);
   font-family: "Be Vietnam Pro", system-ui, sans-serif;
   color: var(--ink);
   background: var(--canvas);
@@ -72,14 +72,14 @@ html:not([data-phone-dashboard="true"]) .screen-awake-video {
   min-height: 44px;
   margin: 0 auto;
   padding: 8px 12px;
-  border: 1px solid #384253;
+  border: 1px solid var(--c-outline);
   border-radius: 8px;
-  background: #1c2129;
-  color: #e8ebef;
+  background: var(--c-chip);
+  color: var(--c-ink);
   font: 600 13px/1.35 system-ui, sans-serif;
   text-align: start;
 }
-.phone-awake-notice::after { content: "✕"; margin-inline-start: 12px; color: #9aa2ad; }
+.phone-awake-notice::after { content: "✕"; margin-inline-start: 12px; color: var(--c-muted); }
 html[data-phone-dashboard="true"] .phone-awake-notice {
   top: auto;
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -443,10 +443,10 @@ button {
 #send::before { content: "↑"; margin-inline-end: 8px; }
 #send:disabled {
   color: var(--muted);
-  background: #232831;
+  background: var(--c-track);
   cursor: default;
 }
-#send[data-sending="true"] { color: #fff; background: #0e151c; }
+#send[data-sending="true"] { color: #fff; background: var(--c-sending); }
 #send[data-sending="true"]::before { content: "…"; }
 .send-dock { margin-top: 12px; }
 #panel-text > section { border: 0; padding: 0; background: transparent; }

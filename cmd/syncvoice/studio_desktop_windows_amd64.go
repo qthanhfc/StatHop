@@ -37,6 +37,7 @@ type studioSession struct {
 }
 type studioDesktop struct {
 	Alerts                                                     *alertStudio       `json:",omitempty"`
+	Settings                                                   *studioSettings    `json:",omitempty"`
 	Layout                                                     *studioLayoutState `json:",omitempty"`
 	Jump, Feedback                                             string
 	AppIDs                                                     []string
@@ -135,6 +136,7 @@ func (s *studioView) desktopState(state *studioState) {
 	state.Received = s.received
 	if s.page == "settings" {
 		state.Extension = bundledYouTubeExtension()
+		state.Settings = d.settingsState()
 	}
 	state.Network = -1
 	if d.networkChoice != nil {
@@ -310,6 +312,26 @@ func (s *studioView) desktopAction(r studioAction) bool {
 		d.storageSettings(d.window)
 	case "folder":
 		d.chooseImageFolder()
+	case "option":
+		if s.page == "settings" && !d.setOption(r.Key, r.Value) {
+			s.feedback = d.text("Lựa chọn này không hợp lệ.", "This choice is not valid.")
+		}
+	case "lock":
+		if s.page == "settings" {
+			d.changeLock(r.Value)
+		}
+	case "backup-now":
+		d.backupAction()
+	case "backup-folder":
+		d.chooseBackupDir()
+	case "backup-open":
+		d.openBackupDir()
+	case "config-export":
+		d.exportConfigFile()
+	case "config-import":
+		d.importConfigFile()
+	case "open-logs":
+		d.openLogFolder()
 	case "open-folder":
 		d.openReceivingFolder()
 	case "output":
@@ -321,13 +343,7 @@ func (s *studioView) desktopAction(r studioAction) bool {
 		}
 		d.refreshOutputChoices()
 	case "updates":
-		if !s.checking && o.ctx != nil && d.updateView.state.State != updates.Checking {
-			s.checking = true
-			go func() {
-				status := updates.Check(o.ctx)
-				d.onUI(func() { s.checking = false; d.updateView.state = status; d.renderUpdate(); s.refresh() })
-			}()
-		}
+		d.checkUpdatesNow()
 	case "changes":
 		d.openUpdateURL(d.updateView.state.ReleaseURL)
 	case "download":

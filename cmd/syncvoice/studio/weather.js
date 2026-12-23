@@ -13,7 +13,7 @@ function renderWeatherSource(data) {
   setField("weatherCity", [weatherPlaceLabel(place) || studioText("Hà Nội"), offset].filter(Boolean).join(" · "));
   const when = sources?.WeatherUpdated || data.Snapshot?.weather?.updated;
   setField("weatherTime", when && Number.isFinite(Date.parse(when)) ? studioText("Số liệu lúc ") +
-    new Date(when).toLocaleString(studioLocale(), {dateStyle:"short",timeStyle:"short",timeZone:zone}) : studioText("Chưa có giờ cập nhật"));
+    new Date(when).toLocaleString(studioLocale(), studioHour({dateStyle:"short",timeStyle:"short",timeZone:zone})) : studioText("Chưa có giờ cập nhật"));
 }
 
 let weatherRequest = 0, visibleWeatherRequest = 0, weatherSaved = 0, savingWeather = false;

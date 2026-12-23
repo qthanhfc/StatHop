@@ -17,12 +17,12 @@ const alertCopy = {
   temperature:["Nhiệt độ CPU","CPU temperature"], quota:["Hạn mức AI đã dùng","AI quota used"], reset:["Xác nhận hạn mức đã reset","Confirmed AI quota reset"],
   unavailable:["Không đọc được dữ liệu VPS","VPS data source unavailable"], service:["Dịch vụ VPS báo dừng","VPS service reported stopped"],
   provider:["Ứng dụng AI","AI provider"], window:["Cửa sổ hạn mức","Quota window"], fiveHours:["5 giờ","5 hours"], week:["Tuần","Week"],
-  ai:["AI","AI"], degrees:["Vượt nhiệt độ (°C)","Above temperature (°C)"], noSample:["Chờ mẫu hợp lệ","Waiting for a valid sample"],
+  ai:["AI","AI"], degrees:["Vượt nhiệt độ","Above temperature"], noSample:["Chờ mẫu hợp lệ","Waiting for a valid sample"],
   claudeNote:["Claude dùng dữ liệu Claude Desktop đã lưu, không gửi prompt. Nguồn này không có mốc reset.","Claude uses cached Desktop data without sending prompts. This source does not report reset times."],
   resetNote:["Chỉ báo sau khi nguồn xác nhận chu kỳ mới; không dựa vào đồng hồ đếm ngược.","Alerts only after the source confirms a new quota cycle."],
   confirmed:["Xóa quy tắc này? Lịch sử được giữ lại.","Delete this rule? History will be kept."],
 };
-let alertsView, alertSelected="", alertFilter="all", alertAllHistory=false, alertKey="", alertQuietKey="", alertTargetsKey="", alertEditRevision=0;
+let alertUnit="", alertsView, alertSelected="", alertFilter="all", alertAllHistory=false, alertKey="", alertQuietKey="", alertTargetsKey="", alertEditRevision=0;
 function alertT(key) { return alertCopy[key]?.[studioLocale().toLowerCase().startsWith("en") ? 1 : 0] || key; }
 function alertBtn(label, cls, fn) {
   const b=field("button",label,cls);
@@ -32,6 +32,7 @@ function alertVPS(kind) {return kind.startsWith("vps-");}
 function alertAI(kind) {return kind.startsWith("ai-");}
 function alertBinary(kind) {return kind==="vps-unavailable" || kind==="vps-service";}
 const alertKindCopy={disk:"disk","vps-cpu":"vps",temperature:"temperature","ai-quota":"quota","ai-reset":"reset","vps-unavailable":"unavailable","vps-service":"service"};
+const alertDegrees=celsius=>Number(toDegrees(celsius).toFixed(1));
 function alertName(rule) {return rule.Name || alertT(alertKindCopy[rule.Kind]);}
 function alertApplyTarget(fallback) {
   if (!alertsView) return;
@@ -61,10 +62,10 @@ function alertApplyTarget(fallback) {
   byID("alert-hold-label").hidden=reset;
   threshold.disabled=binary||reset;
   hold.disabled=reset;
-  threshold.min=temp?"40":"1";
-  threshold.max=temp?"125":"99.9";
+  threshold.min=temp?String(Math.ceil(toDegrees(40))):"1";
+  threshold.max=temp?String(Math.floor(toDegrees(125))):"99.9";
   hold.min=binary?"1":"0";
-  byID("alert-threshold-text").textContent=alertT(temp?"degrees":"threshold");
+  byID("alert-threshold-text").textContent=temp?alertT("degrees")+" ("+studioUnit()+")":alertT("threshold");
   const picked=targets.find(t=>t.Code===input.value);
   byID("alert-target-label").hidden=!vp;
   byID("alert-target-note").hidden=!vp || Boolean(picked && !picked.Disabled);
@@ -75,7 +76,7 @@ function alertEditRule(rule) {
   byID("alert-edit-heading").textContent=alertT(rule?"edit":"new");
   byID("alert-name").value=rule?.Name || "";
   byID("alert-kind").value=rule?.Kind || "disk";
-  byID("alert-threshold").value=rule?.Threshold ?? 90;
+  byID("alert-threshold").value=rule?.Kind==="temperature"?alertDegrees(rule.Threshold):rule?.Threshold ?? 90;
   byID("alert-hold").value=(rule?.HoldSeconds ?? 0)/60;
   byID("alert-enabled").checked=Boolean(rule?.Enabled);
   byID("alert-provider").value=alertAI(rule?.Kind || "")?rule.Target:"codex";
@@ -103,9 +104,10 @@ function renderAlerts(state) {
   if (state.EditRevision && state.EditRevision!==alertEditRevision) {
     alertEditRevision=state.EditRevision;
     alertEditRule(rules.find(x=>x.ID===state.EditedID));
-  } else if (first || alertSelected && !rules.some(x=>x.ID===alertSelected)) alertEditRule(first?rules[0]:undefined);
+  } else if (alertUnit!==studioUnit() || first || alertSelected && !rules.some(x=>x.ID===alertSelected)) alertEditRule(first?rules[0]:rules.find(x=>x.ID===alertSelected));
   else { alertApplyTarget(); byID("alert-edit-heading").textContent=alertT(alertSelected?"edit":"new"); }
-  const key=JSON.stringify([rules,history,state.Active,state.Targets,state.Available,locale,alertFilter,alertAllHistory]);
+  alertUnit=studioUnit();
+  const key=JSON.stringify([rules,history,state.Active,state.Targets,state.Available,locale,studioUnit(),studioOptions().hour12,alertFilter,alertAllHistory]);
   if (alertKey===key) return;
   alertKey=key;
   const group=(rule,filter)=>filter==="all" || (filter==="host" ? rule.Kind==="disk" || rule.Kind==="temperature" : filter==="ai"?alertAI(rule.Kind):alertVPS(rule.Kind));
@@ -126,7 +128,7 @@ function renderAlerts(state) {
     const target=(state.Targets || []).find(t=>t.Code===r.Target);
     const provider={claude:"Claude",codex:"Codex",antigravity:"Antigravity"};
     const context=alertAI(r.Kind)?provider[r.Target]+" · "+alertT(r.Metric==="week"?"week":"fiveHours"):target?.Label;
-    const threshold=alertBinary(r.Kind)||r.Kind==="ai-reset"?"":"> "+r.Threshold+(r.Kind==="temperature"?"°C":"%");
+    const threshold=alertBinary(r.Kind)||r.Kind==="ai-reset"?"":"> "+(r.Kind==="temperature"?alertDegrees(r.Threshold)+studioUnit():r.Threshold+"%");
     const subtitle=field("div",[context,r.Kind==="vps-service"?r.Metric:"",threshold,r.HoldSeconds?String(r.HoldSeconds/60)+" min":"",
       r.Enabled && state.Available && !state.Available[r.ID]?alertT("noSample"):state.Active?.[r.ID]?alertT("active"):""].filter(Boolean).join(" · "),"lbl");
     for (const content of [[toggle],[name,subtitle],[field("span",last?localTime(last.At):alertT("waits"),"lbl")],[alertBtn(alertT("edit"),"more",()=>alertEditRule(r))]]) {
@@ -140,7 +142,7 @@ function renderAlerts(state) {
   byID("alert-history").replaceChildren(...history.slice(0,alertAllHistory?100:6).map(e=>{
     const li=document.createElement("li");
     li.append(field("strong",e.Name),field("span",[localTime(e.At),e.Test?alertT("tested"):null,
-      e.Detail,e.Value==null?null:Number(e.Value).toFixed(1)+(e.Kind==="temperature"?"°C":"%"),e.Quiet?alertT("muted"):null].filter(Boolean).join(" · "),"lbl"));
+      e.Detail,e.Value==null?null:e.Kind==="temperature"?toDegrees(Number(e.Value)).toFixed(1)+studioUnit():Number(e.Value).toFixed(1)+"%",e.Quiet?alertT("muted"):null].filter(Boolean).join(" · "),"lbl"));
     return li;
   }));
 }
@@ -148,7 +150,7 @@ byID("alert-new").onclick=()=>{alertEditRule();byID("alert-name").focus();};
 byID("alert-kind").onchange=()=>{
   const k=byID("alert-kind").value;
   byID("alert-hold").value=({"vps-cpu":5,"vps-service":2,"vps-unavailable":2,temperature:1})[k]||0;
-  byID("alert-threshold").value=k==="temperature"?85:k==="ai-quota"?85:90;
+  byID("alert-threshold").value=k==="temperature"?alertDegrees(85):k==="ai-quota"?85:90;
   alertApplyTarget();
 };
 byID("alert-provider").onchange=()=>alertApplyTarget();
@@ -163,7 +165,7 @@ byID("alert-rule-form").onsubmit=e=>{
   action("alert-save",0,"",{Key:alertSelected,Alert:{Rule:{Name:byID("alert-name").value,Kind:k,
     Target:k==="disk"?"C:":k==="temperature"?"cpu":alertAI(k)?byID("alert-provider").value:byID("alert-target").value,
     Metric:alertAI(k)?byID("alert-window").value:k==="vps-service"?byID("alert-service").value:"",
-    Threshold:alertBinary(k)||k==="ai-reset"?0:Number(byID("alert-threshold").value),
+    Threshold:alertBinary(k)||k==="ai-reset"?0:k==="temperature"?Number(fromDegrees(Number(byID("alert-threshold").value)).toFixed(4)):Number(byID("alert-threshold").value),
     HoldSeconds:k==="ai-reset"?0:Number(byID("alert-hold").value)*60,Enabled:byID("alert-enabled").checked}}});
 };
 byID("alert-quiet-form").onsubmit=e=>{

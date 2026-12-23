@@ -86,7 +86,7 @@ function createRow(file) {
   desc.append(field("strong",file.Name),field("span",subtitle,"lbl"));
   desc.title = file.Name+"\n"+subtitle;
   const direction=field("span",file.Sent?studioText("↓ xuống điện thoại"):studioText("↑ từ điện thoại"),"chip");
-  const time = field("time",new Date(file.When).toLocaleTimeString(studioLocale(),{hour:"2-digit",minute:"2-digit"}),"mono lbl");
+  const time = field("time",new Date(file.When).toLocaleTimeString(studioLocale(),studioHour({hour:"2-digit",minute:"2-digit"})),"mono lbl");
   time.title=localTime(file.When);
   const quick=field("button", file.Sent ? studioText("Gửi lại") : isImage(file) ? studioText("Thư mục") : studioText("Mở"), "btn");
   quick.disabled = file.Sent && byID("pick-files").disabled;

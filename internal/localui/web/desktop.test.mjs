@@ -40,7 +40,7 @@ function desktopState(update) {
   };
 }
 
-function loadDesktop(update, authorized = true) {
+function loadDesktop(update, authorized = true, savedLanguage = "vi") {
   const elements = {};
   const translated = [];
   for (const match of markup.matchAll(/<[a-z][\w-]*\b([^>]*)>/g)) {
@@ -66,7 +66,7 @@ function loadDesktop(update, authorized = true) {
     },
     location, history: { replaceState() { location.hash = ""; } },
     sessionStorage: { getItem() { return null; }, setItem() {} },
-    localStorage: { getItem() { return null; }, setItem() {} },
+    localStorage: { getItem: (key) => key === "syncvoice-language" ? savedLanguage : null, setItem() {} },
     Option: function (text, value) { return { text, value }; },
     AbortController,
     setInterval(callback) { poll = callback; },
@@ -104,6 +104,17 @@ test("a new release shows the current version and both actions without leaving t
   }
   assert.equal(nodes.controls.hidden, false);
   assert.equal(page.calls.length, 1);
+});
+
+test("the control panel opens in English until Vietnamese is selected", async () => {
+  const page = loadDesktop(available, true, null);
+  await page.ready;
+  assert.equal(page.label("updateDownload"), "Download update");
+  assert.equal(page.elements["update-message"].textContent, "StatHop v0.8.2 is available.");
+  assert.equal(page.elements.language.textContent, "Tiếng Việt");
+  await page.elements.language.dispatch("click");
+  assert.equal(page.label("updateDownload"), "Tải cập nhật");
+  assert.equal(page.elements.language.textContent, "English");
 });
 
 test("release information and action labels follow the selected UI language", async () => {

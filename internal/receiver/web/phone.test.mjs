@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { webcrypto } from "node:crypto";
 
-const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./phone-navigation.js", "./dashboard.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
+const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./phone-navigation.js", "./dashboard.js", "./calendar.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
   .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").replace(/<!-- planned -->[\s\S]*?<!-- \/planned -->/g, "");
 const token = "q".repeat(32);
@@ -37,6 +37,7 @@ function element() {
     querySelectorAll() { return []; },
     replaceChildren(...children) { this.children = children; },
     append(...children) { this.children.push(...children); },
+    prepend(...children) { this.children.unshift(...children); },
     addEventListener(type, listener) {
       listeners.set(type, [...(listeners.get(type) ?? []), listener]);
     },
@@ -95,6 +96,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     querySelector: (selector) => elements[selector.slice(1)],
     querySelectorAll: (selector) => selector === "[data-text]" ? translated : selector === "[data-edit-text]" ? editLabels : [],
     createElement: element,
+    head: element(),
     hidden: browser.initiallyHidden ?? false,
     fullscreenEnabled: browser.pageFullscreen === true,
   });
@@ -167,11 +169,14 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
       removeItem: (key) => storage.delete(key),
     },
     localStorage: {
-      getItem: (key) => preferences.get(key) ?? null,
+      // Most cases check the Vietnamese copy. savedLanguage null is a first visit.
+      getItem: (key) => preferences.get(key) ??
+        (key === "syncvoice-language" && browser.savedLanguage === undefined ? "vi" : null),
       setItem: (key, value) => preferences.set(key, value),
       removeItem: (key) => preferences.delete(key),
     },
     fetch: async (...args) => fetch(...args),
+    getComputedStyle: () => ({ getPropertyValue: name => browser.css?.[name] ?? "" }),
     AbortController,
     FormData,
     Date: browser.Date ?? Date,
@@ -184,6 +189,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     clearInterval() {},
     setInterval(callback) {
       checkConnection = callback;
+      browser.setInterval?.(callback);
     },
   }, { filename: "phone.js" });
   return {
@@ -445,6 +451,133 @@ test("dashboard uses the PC weather region for the clock without requesting phon
   await settle();
   assert.equal(phone["db-clock-location"].textContent, "Hà Nội · GMT+7");
   assert.equal(requested, 0);
+});
+
+test("Quick launch shows the Windows or website icon and a picture for key shortcuts", async () => {
+  const id = digit => digit.repeat(32), asked = [], queued = [];
+  const cloned = name => ({ content: { cloneNode: () => ({ glyph: name }) } });
+  const phone = loadPhone(async path => {
+    if (path === "/api/media") return response({ next: 1, apps: [
+      { id: id("a"), name: "Editor", color: "blue" }, { id: id("b"), name: "Mail", glyph: "browser" }, { id: id("c"), name: "Back", glyph: "undo" },
+    ] });
+    if (path.endsWith("/icon")) {
+      asked.push(path);
+      return path.includes(id("a")) ? { ok: true, headers: { get: () => "image/png" }, blob: async () => new Blob(["png"]) } : { ok: false, headers: { get: () => "" } };
+    }
+    return response({ name: "PC", device: "iPhone", next: 1, media: true, apps: true, dashboard: false });
+  }, pairedStorage(), new Map(), { setTimeout(callback, delay) { if (delay === 0) queued.push(callback); } });
+  phone["media-icon-browser"].content = cloned("browser").content;
+  phone["media-icon-undo"].content = cloned("undo").content;
+  await phone.ready;
+  phone["tab-media"].dispatch("click");
+  await queued.shift()();
+  await settle();
+  await settle();
+  const [editor, mail, back] = phone["media-apps"].children.slice(0, 3).map(row => row.children[0].children);
+  assert.deepEqual(asked, [id("a"), id("b")].map(app => "/api/media/apps/" + app + "/icon"));
+  assert.equal(editor[1].hidden, false);
+  assert.equal(editor[1].dataset.color, "blue");
+  assert.equal(editor[0].hidden, true);
+  assert.equal(mail[1].hidden, true);
+  assert.equal(mail[0].children[0].glyph, "browser");
+  assert.equal(back[0].children[0].glyph, "undo");
+});
+
+test("Settings on the PC choose the clock zone, units and what a bystander can read", async () => {
+  class PhoneDate extends Date { static now() { return Date.parse("2026-07-01T10:05:00Z"); } }
+  const location = { name: "New York", timezone: "America/New_York" };
+  let display = { hour12: true, fahrenheit: true, timezone: "Asia/Tokyo" };
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({
+    location, display, weather: { temperature: 30, high: 35, low: 25, code: 0 },
+    host: { name: display.private ? undefined : "MAY-CUA-AN", os: "Windows 11", updated: "2026-07-01T10:05:00Z", temperature: 60 },
+  }) : response({ name: "MAY-CUA-AN", device: "iPhone", next: 1, dashboard: true }), pairedStorage(), new Map(), { Date: PhoneDate });
+  await phone.ready;
+  const show = async () => { await phone["db-refresh"].dispatch("click"); await settle(); };
+  await show();
+  assert.equal(phone["db-clock-location"].textContent, "Tokyo · GMT+9");
+  assert.equal(phone["db-clock"].textContent, "7:05");
+  assert.equal(phone["db-period"].textContent, "CH");
+  assert.equal(phone["db-weather-temperature"].textContent, "86°");
+  assert.equal(phone["db-weather-range"].textContent, "C95° · T77°");
+  assert.equal(phone["db-heat"].textContent, "140°");
+  assert.match(phone["db-weather-card"]["aria-label"], /New York/);
+  assert.match(phone["db-host-name"].textContent, /MAY-CUA-AN/);
+
+  display = { offsetMinutes: -210, private: true };
+  await show();
+  assert.equal(phone["db-clock-location"].textContent, "Giờ máy tính · GMT-3:30");
+  assert.equal(phone["db-clock"].textContent, "06:35");
+  assert.equal(phone["db-period"].textContent, "Sáng");
+  assert.equal(phone["db-heat"].textContent, "60°");
+  assert.equal(phone["db-host-name"].textContent, "Windows 11");
+
+  display = { timezone: "Bad/Zone" };
+  await show();
+  assert.equal(phone["db-clock-location"].textContent, "Hà Nội · GMT+7");
+});
+
+test("an open page switches to the colors chosen on the PC once they have loaded", async () => {
+  let style = "aaaaaaaaaaaa";
+  const css = { "--appearance": " aaaaaaaaaaaa" };
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({ style }) :
+    response({ name: "PC", device: "iPhone", next: 1, dashboard: true, style }), pairedStorage(), new Map(), { css });
+  let removed = 0;
+  phone.appearance.remove = () => { removed++; };
+  await phone.ready;
+  await settle();
+  assert.equal(phone.document.head.children.length, 0);
+  style = "bbbbbbbbbbbb";
+  await phone["db-refresh"].dispatch("click");
+  await phone["db-refresh"].dispatch("click");
+  await settle();
+  assert.equal(phone.document.head.children.length, 1);
+  assert.equal(phone.document.head.children[0].href, "/appearance.css?v=bbbbbbbbbbbb");
+  assert.equal(removed, 0);
+  phone.document.head.children[0].dispatch("load");
+  assert.equal(removed, 1);
+});
+
+test("a phone repeats the number from the PC to finish pairing", async () => {
+  const claims = [];
+  const answers = [
+    [{ confirm: true }, 202], [{ error: "pair_code_wrong", left: 2 }, 403], "offline",
+    [{ name: "PC", device: "iPhone", next: 1, input: true, remembered: true }, 200],
+  ];
+  const storage = new Map();
+  const phone = loadPhone(async (path, options) => {
+    if (path !== "/api/pair") return response({ name: "PC", device: "iPhone", next: 1, input: true });
+    claims.push(JSON.parse(options.body));
+    const answer = answers.shift();
+    if (answer === "offline") throw new Error("offline");
+    return response(...answer);
+  }, storage, new Map(), { hash: "#" + "c".repeat(22) });
+  await phone.ready;
+  assert.equal(phone["pair-confirm"].hidden, false);
+  assert.equal(phone["connection-title"].textContent, "Nhập mã xác nhận");
+  assert.equal(claims[0].confirm, undefined);
+  // The regular check must not disturb the number field or ask again.
+  await phone.checkConnection();
+  phone["pair-confirm-code"].value = "12345";
+  phone["pair-confirm"].dispatch("submit");
+  await settle();
+  assert.equal(claims.length, 1);
+  phone["pair-confirm-code"].value = "123456";
+  phone["pair-confirm"].dispatch("submit");
+  await settle();
+  assert.match(phone["pair-confirm-error"].textContent, /Còn 2 lần/);
+  phone["pair-confirm-code"].value = "654 321";
+  phone["pair-confirm"].dispatch("submit");
+  await settle();
+  assert.equal(phone["pair-confirm"].hidden, false);
+  assert.match(phone["pair-confirm-error"].textContent, /Wi-Fi/);
+  phone["pair-confirm-code"].value = "654 321";
+  phone["pair-confirm"].dispatch("submit");
+  await settle();
+  assert.equal(claims.length, 4);
+  assert.equal(claims[3].confirm, "654 321");
+  assert.ok(claims.every(claim => claim.token === claims[0].token && claim.code === "c".repeat(22)));
+  assert.equal(phone["pair-confirm"].hidden, true);
+  assert.equal(storage.get("syncvoice-session"), claims[0].token);
 });
 
 test("Pomodoro rings once at completion and stays silent while paused", async () => {
@@ -1987,6 +2120,48 @@ test("a revoked pairing keeps the draft and clears its pending retry", async () 
   assert.match(reloaded.message.textContent, /Phiên đã ngắt/);
 });
 
+test("a first visit is in English, has no Vietnamese labels and remembers a switch to Vietnamese", async () => {
+  const vietnamese = /[ăâđêôơưĂÂĐÊÔƠƯ\u00c0-\u00c3\u00c8-\u00ca\u00cc\u00cd\u00d2-\u00d5\u00d9\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec\u00ed\u00f2-\u00f5\u00f9\u00fa\u00fd\u1ea0-\u1ef9]/;
+  const preferences = new Map();
+  const fetch = () => response({ name: "PC", next: 1, device: "Điện thoại (1)", deviceEn: "Phone (1)" });
+  const phone = loadPhone(fetch, pairedStorage(), preferences, { savedLanguage: null });
+  await phone.ready;
+  assert.equal(phone.documentElement.lang, "en");
+  assert.equal(phone.connection.textContent, "Connected · PC · Phone (1)");
+  for (const [, id] of markup.matchAll(/\bid="([^"]+)"/g)) {
+    const node = phone[id];
+    if (!node || id === "language") continue;
+    for (const text of [node.textContent, node["aria-label"], node.title]) {
+      assert.doesNotMatch(String(text ?? ""), vietnamese, id);
+    }
+  }
+  phone.language.dispatch("click");
+  assert.equal(phone.documentElement.lang, "vi");
+  assert.equal(phone.send.textContent, "Gửi tới PC");
+
+  const reloaded = loadPhone(fetch, pairedStorage(), preferences, { savedLanguage: null });
+  await reloaded.ready;
+  assert.equal(reloaded.documentElement.lang, "vi");
+});
+
+test("Talk listens in English on the English page", async () => {
+  let engine, checked;
+  class Speech {
+    processLocally = false;
+    static async available(opts) { checked = opts; return "available"; }
+    start() { engine = this; this.onstart(); }
+    stop() { this.onend(); }
+    abort() {}
+  }
+  const phone = loadPhone(async () => response({ name: "PC", next: 1 }), pairedStorage(), new Map(),
+    { SpeechRecognition: Speech, savedLanguage: null });
+  await phone.ready;
+  await phone["sv-talk"].dispatch("click");
+  assert.equal(checked.langs[0], "en-US");
+  assert.equal(engine.lang, "en-US");
+  assert.match(phone["sv-speech-status"].textContent, /Listening in English/);
+});
+
 test("English selection updates both the form and the paired device name without losing the draft", async () => {
   const storage = pairedStorage();
   const preferences = new Map();
@@ -2611,6 +2786,351 @@ test("Overview follows the interface language without waiting for new data", asy
   assert.equal(phone["db-host-status"].textContent, "Trực tuyến");
 });
 
+test("additional AI sources appear below the widgets, without the calendar and CI", async () => {
+  const start = new Date(Date.now() + 2 * 86400000).toISOString();
+  let data = {};
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response(data) :
+    response({name: "PC", next: 1, dashboard: true}), pairedStorage());
+  await phone.ready; await settle();
+  const refresh = async next => { data = next; await phone["db-refresh"].dispatch("click"); await settle(); };
+  const cards = () => ["db-extras", "db-extra-ai-card"].map(id => phone[id].hidden);
+  assert.deepEqual(cards(), [true, true]);
+  await refresh({ extraAI: [{ name: "<img src=x>", updated: start, usage: { spentTodayUSD: 1.5, remainingUSD: 8, limitUSD: 10 } }] });
+  assert.deepEqual(cards(), [false, false]);
+  assert.ok(words(phone["db-extra-ai-list"]).includes("<img src=x>"));
+  assert.ok(words(phone["db-extra-ai-list"]).includes("Hôm nay $1.50 · Còn $8.00 / $10.00"));
+  phone.language.dispatch("click");
+  assert.ok(words(phone["db-extra-ai-list"]).includes("Today $1.50 · Left $8.00 / $10.00"));
+  await refresh({});
+  assert.deepEqual(cards(), [true, true]);
+  assert.doesNotMatch(markup, /db-ci-|db-calendar-card/);
+});
+
+const words = node => [node.textContent, ...(node.children || []).flatMap(words)].filter(Boolean);
+
+// calendarPhone opens a phone on the calendar page at 09:42 on 23 December 2026 in Vietnam.
+async function calendarPhone(agenda = {}, browser = {}) {
+  const pc = {
+    now: Date.parse("2026-12-23T02:42:00Z"), revision: 1, posts: [], reads: 0, answer: null, offline: false, display: {}, session: {},
+    agenda: { linked: true, updated: "2026-12-23T02:40:00Z", events: [], reminders: [], countdowns: [], lead: 10, canOpen: true, ...agenda },
+    weather: { temperature: 28, code: 2, days: [{ day: "2026-12-23", low: 23, high: 31, code: 2 }, { day: "2026-12-25", low: 22, high: 30, code: 61 }] },
+  };
+  class PhoneDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [pc.now])); }
+    static now() { return pc.now; }
+  }
+  const page = () => ({ ...pc.agenda, revision: "r" + pc.revision });
+  const ticks = [];
+  const phone = loadPhone(async (path, options) => {
+    if (pc.offline) throw new Error("offline");
+    if (path === "/api/session") return response({ name: "PC", device: "iPhone", next: 1, dashboard: true, trackpad: true, media: true, ...pc.session });
+    if (path === "/api/dashboard") return response({ agenda: "r" + pc.revision, weather: pc.weather, display: pc.display });
+    if (path === "/api/calendar") { pc.reads++; return response(page()); }
+    if (path.startsWith("/api/calendar/")) {
+      pc.posts.push([path.slice(14), JSON.parse(options.body)]);
+      if (pc.answer) return response(...pc.answer);
+      pc.revision++;
+      return response(path.endsWith("/meeting") ? { opened: true } : page());
+    }
+    return response({ result: "stopped" });
+  }, pairedStorage(), browser.preferences, { Date: PhoneDate, setInterval(callback) { ticks.push(callback); }, ...browser });
+  await phone.ready;
+  await settle();
+  const cal = name => phone["cal-" + name];
+  cal("sheet").open = false;
+  const refresh = async () => { await phone["db-refresh"].dispatch("click"); await settle(); };
+  const tick = () => { for (const run of ticks) run(); };
+  await refresh();
+  phone["dot-calendar"].dispatch("click");
+  await settle();
+  const cells = () => cal("days").children.filter(cell => !cell.hidden);
+  const day = number => cells().find(cell => cell.dataset.outside === "false" && cell.children[0].textContent === String(number));
+  const rows = () => cal("list").children.map(row => words(row).join("|"));
+  return { phone, pc, cal, refresh, tick, cells, day, rows };
+}
+
+test("the lunar calendar matches known new years, holidays and leap months", () => {
+  const lunarDate = runInNewContext(readFileSync(new URL("./calendar.js", import.meta.url), "utf8") + "\nlunarDate", {});
+  const at = (day, month, year) => { const l = lunarDate(day, month, year); return `${l.day}/${l.month}${l.leap ? "n" : ""}/${l.year}`; };
+  for (const [solar, lunar] of [
+    [[22, 1, 2023], "1/1/2023"], [[10, 2, 2024], "1/1/2024"], [[29, 1, 2025], "1/1/2025"], [[17, 2, 2026], "1/1/2026"], [[6, 2, 2027], "1/1/2027"],
+    [[26, 4, 2026], "10/3/2026"], [[25, 9, 2026], "15/8/2026"], [[23, 12, 2026], "15/11/2026"], [[5, 2, 2027], "29/12/2026"],
+    [[22, 3, 2023], "1/2n/2023"], [[25, 7, 2025], "1/6n/2025"], [[22, 12, 2033], "1/11n/2033"], [[17, 2, 2007], "1/1/2007"], [[21, 1, 1985], "1/1/1985"],
+  ]) assert.equal(at(...solar), lunar, solar.join("/"));
+});
+
+test("the month always shows, with lunar dates and holidays, before a calendar is connected", async () => {
+  const { phone, cal, cells, day, rows } = await calendarPhone({ linked: false });
+  assert.equal(phone["phone-calendar"].hidden, false);
+  assert.equal(phone["phone-dashboard"].hidden, true);
+  assert.equal(phone.documentElement.dataset.home, "calendar");
+  assert.equal(cal("month").textContent + " " + cal("year").textContent, "Tháng 12 2026");
+  assert.equal(cells().length, 35);
+  assert.deepEqual(cells()[0].children.slice(0, 2).map(part => part.textContent), ["30", "22"]);
+  assert.equal(day(9).children[1].textContent, "1/11");
+  assert.equal(day(23).children[1].textContent, "Rằm");
+  assert.equal(day(23)["aria-pressed"], "true");
+  assert.equal(day(25)["aria-label"], "Thứ Sáu, 25 tháng 12, Giáng sinh");
+  assert.equal(cal("day-title").textContent, "Hôm nay, 23 tháng 12");
+  assert.equal(cal("day-lunar").textContent, "Âm lịch 15/11 Bính Ngọ");
+  assert.equal(cal("weather-range").textContent, "23°–31°");
+  assert.equal(cal("link-note").hidden, false);
+  assert.equal(cal("empty").hidden, true);
+  assert.deepEqual(cal("countdowns").children.map(item => words(item).join("|")),
+    ["9| ngày nữa|Tết Dương lịch|Thứ Sáu, 1/1/2027", "45| ngày nữa|Tết Đinh Mùi|Thứ Bảy, 6/2/2027"]);
+
+  day(25).dispatch("click");
+  assert.deepEqual(rows(), ["Giáng sinh|Ngày lễ"]);
+  assert.equal(cal("today").hidden, false);
+  cal("next-page").dispatch("click");
+  cal("next-page").dispatch("click");
+  assert.equal(cal("month").textContent, "Tháng 2");
+  assert.equal(cells().length, 28);
+  day(5).dispatch("click");
+  assert.deepEqual(rows(), ["Giao thừa|Ngày lễ"]);
+  assert.equal(cal("weather").hidden, true);
+  cal("today").dispatch("click");
+  assert.equal(cal("day-title").textContent, "Hôm nay, 23 tháng 12");
+  assert.equal(cal("today").hidden, true);
+
+  cal("fold").dispatch("click");
+  assert.deepEqual(cells().map(cell => cell.children[0].textContent), ["21", "22", "23", "24", "25", "26", "27"]);
+  cal("next-page").dispatch("click");
+  assert.equal(cal("day-title").textContent, "Thứ Tư, 30 tháng 12");
+});
+
+test("lunar dates follow the language unless the PC chooses", async () => {
+  const { phone, pc, cal, day, refresh } = await calendarPhone();
+  pc.display = { timezone: "Europe/London" };
+  await refresh();
+  assert.equal(day(9).children[1].textContent, "1/11");
+  phone.language.dispatch("click");
+  assert.equal(cal("month").textContent, "December");
+  assert.equal(day(9).children[1].textContent, "");
+  assert.equal(cal("day-lunar").hidden, true);
+  assert.deepEqual(cal("countdowns").children.map(item => item.children[0].children[1].textContent), ["Christmas Day", "New Year's Day"]);
+  pc.display = { timezone: "Europe/London", lunar: "on" };
+  await refresh();
+  assert.equal(cal("day-lunar").textContent, "Lunar 15/11 Bính Ngọ");
+  phone.language.dispatch("click");
+  pc.display = { lunar: "off" };
+  await refresh();
+  assert.equal(day(9).children[1].textContent, "");
+});
+
+const meeting = { id: "00000000000000aa", title: "Giao ban", start: "2026-12-23T03:30:00Z", end: "2026-12-23T04:15:00Z", meeting: "Google Meet", lead: 10 };
+
+test("events, all-day trips and reminders appear on their days in the clock of the phone", async () => {
+  const { pc, cal, day, rows, refresh, tick } = await calendarPhone({
+    events: [
+      { id: "00000000000000cc", title: "<b>Đã họp</b>", start: "2026-12-23T01:00:00Z", end: "2026-12-23T02:00:00Z", place: "Phòng 2", lead: 10 }, meeting,
+      { id: "00000000000000dd", title: "Ca đêm", start: "2026-12-26T15:00:00Z", end: "2026-12-26T23:00:00Z", lead: 0 },
+      { id: "00000000000000bb", title: "Nghỉ lễ", start: "2026-12-30T17:00:00Z", day: "2026-12-31", days: 3, lead: 10 },
+    ],
+    reminders: [{ id: "1111111111111111", title: "Gửi báo giá", date: "2026-12-23", time: "16:30" }, { id: "2222222222222222", title: "Sao lưu", date: "2026-12-23", time: "08:30", done: true }],
+  });
+  assert.deepEqual(rows(), ["<b>Đã họp</b>|Phòng 2|08:00", "Sao lưu|08:30", "Giao ban|Google Meet|10:30", "Gửi báo giá|16:30"]);
+  assert.deepEqual(cal("list").children.map(row => row.dataset.past ?? row.dataset.done), ["true", "true", "false", "false"]);
+  assert.equal(cal("next-left").textContent, "Còn 48 phút");
+  assert.equal(cal("next-detail").textContent, "10:30–11:15 · Google Meet");
+  assert.equal(day(23)["aria-label"], "Hôm nay, 23 tháng 12, 2 sự kiện, 1 việc cần nhắc");
+  assert.deepEqual(day(23).children[2].children.map(mark => mark.dataset.kind), ["event", "task"]);
+  day(26).dispatch("click");
+  assert.deepEqual(rows(), ["Ca đêm|22:00"]);
+  assert.equal(cal("next").hidden, true);
+  day(27).dispatch("click");
+  assert.deepEqual(rows(), ["Ca đêm|đến 06:00"]);
+  cal("next-page").dispatch("click");
+  day(2).dispatch("click");
+  assert.deepEqual(rows(), ["Nghỉ lễ|Cả ngày"]);
+  day(3).dispatch("click");
+  assert.deepEqual(rows(), []);
+  assert.equal(cal("empty").hidden, false);
+  cal("today").dispatch("click");
+
+  pc.now = Date.parse("2026-12-23T03:40:00Z");
+  tick();
+  assert.equal(cal("next-left").textContent, "Đang diễn ra");
+  const reads = pc.reads;
+  await refresh();
+  assert.equal(pc.reads, reads); // The board names the same revision.
+  pc.display = { private: true, timezone: "Asia/Tokyo" };
+  pc.agenda.events = [{ ...meeting, title: "" }];
+  pc.agenda.reminders = [{ id: "1111111111111111", title: "", date: "2026-12-23", time: "16:30" }];
+  pc.revision++;
+  await refresh();
+  await settle();
+  assert.equal(pc.reads, reads + 1);
+  assert.deepEqual(rows(), ["Bận|Google Meet|12:30", "Nhắc việc|16:30"]);
+  // At midnight a phone on the desk moves on by itself.
+  pc.now = Date.parse("2026-12-23T15:00:05Z");
+  tick();
+  assert.equal(cal("day-title").textContent, "Hôm nay, 24 tháng 12");
+});
+
+test("reminders and countdowns are saved on the PC, and a failure stays visible", async () => {
+  const { pc, cal, rows, day } = await calendarPhone({ reminders: [{ id: "1111111111111111", title: "Gửi báo giá", date: "2026-12-23", time: "16:30" }] });
+  const submit = async () => { await cal("form").dispatch("submit"); await settle(); };
+  day(29).dispatch("click");
+  cal("add").dispatch("click");
+  assert.equal(cal("sheet").open, true);
+  assert.deepEqual([cal("form-title").value, cal("form-date").value, cal("form-time").value], ["", "2026-12-29", "09:00"]);
+  await submit();
+  assert.equal(pc.posts.length, 0);
+  assert.equal(cal("sheet-problem").hidden, false);
+  cal("form-title").value = "  Gia hạn tên miền ";
+  cal("times").children[1].dispatch("click");
+  pc.answer = [{ error: "agenda_full" }, 409];
+  await submit();
+  assert.match(cal("sheet-problem").textContent, /xóa bớt/);
+  assert.equal(cal("sheet").open, true);
+  pc.answer = null;
+  pc.agenda.reminders = [...pc.agenda.reminders, { id: "3333333333333333", title: "Gia hạn tên miền", date: "2026-12-29", time: "14:00" }];
+  await submit();
+  assert.deepEqual(pc.posts.at(-1), ["changes", { action: "reminder_save", id: "", title: "Gia hạn tên miền", date: "2026-12-29", time: "14:00" }]);
+  assert.equal(cal("sheet").open, false);
+  assert.deepEqual(rows(), ["Gia hạn tên miền|14:00"]);
+
+  cal("add").dispatch("click");
+  cal("kinds").children[1].dispatch("click");
+  assert.equal(cal("form-times").hidden, true);
+  cal("form-title").value = "Sinh nhật";
+  cal("form-date").value = "2026-12-31";
+  pc.agenda.countdowns = [{ id: "4444444444444444", title: "Sinh nhật", date: "2026-12-31" }, { id: "5555555555555555", title: "Đã qua", date: "2026-12-01" }];
+  await submit();
+  assert.deepEqual(pc.posts.at(-1)[1], { action: "countdown_save", id: "", title: "Sinh nhật", date: "2026-12-31" });
+  assert.deepEqual(cal("countdowns").children.map(item => item.children[0].children[1].textContent), ["Sinh nhật", "Tết Dương lịch", "Tết Đinh Mùi"]);
+  cal("countdowns").children[0].children[0].dispatch("click");
+  assert.equal(cal("form-title").value, "Sinh nhật");
+  pc.agenda.countdowns = [];
+  await cal("form-delete").dispatch("click"); await settle();
+  assert.deepEqual(pc.posts.at(-1)[1], { action: "countdown_delete", id: "4444444444444444" });
+  assert.equal(cal("countdowns").children.length, 2);
+
+  // A tick that the PC did not save goes back.
+  cal("today").dispatch("click");
+  const box = () => cal("list").children[0].children[0];
+  pc.offline = true;
+  box().dispatch("click");
+  await settle();
+  assert.equal(cal("list").children[0].dataset.done, "false");
+  assert.match(cal("notice-text").textContent, /Kiểm tra kết nối/);
+  pc.offline = false;
+  pc.agenda.reminders = pc.agenda.reminders.map(item => ({ ...item, done: true }));
+  box().dispatch("click");
+  await settle();
+  assert.deepEqual(pc.posts.at(-1)[1], { action: "reminder_done", id: "1111111111111111", done: true });
+  assert.equal(cal("list").children[0].dataset.done, "true");
+});
+
+test("a meeting opens on the PC only with permission, and the notice can change", async () => {
+  const { pc, cal, refresh } = await calendarPhone({ events: [meeting, { ...meeting, id: "00000000000000ee", title: "Không có link", meeting: undefined, start: "2026-12-23T07:00:00Z", end: "2026-12-23T08:00:00Z" }] });
+  assert.equal(cal("next-open").hidden, false);
+  await cal("next-open").dispatch("click");
+  assert.deepEqual(pc.posts, [["meeting", { id: meeting.id }]]);
+  assert.match(cal("notice-text").textContent, /Đã mở/);
+  assert.equal(cal("next-open").disabled, true);
+  await cal("next-open").dispatch("click");
+  assert.equal(pc.posts.length, 1);
+  cal("next-open").disabled = false;
+  pc.answer = [{ error: "control_paused" }, 403];
+  await cal("next-open").dispatch("click");
+  assert.match(cal("notice-text").textContent, /tạm dừng/);
+  pc.answer = null;
+
+  cal("list").children[0].children[0].dispatch("click");
+  assert.equal(cal("sheet-title").textContent, "Giao ban");
+  assert.equal(cal("event-when").textContent, "Hôm nay, 23 tháng 12 · 10:30–11:15");
+  assert.deepEqual(cal("leads").children.map(chip => [chip.textContent, chip["aria-pressed"]]), [["Không", "false"], ["5 phút", "false"], ["10 phút", "true"], ["30 phút", "false"]]);
+  assert.equal(cal("lead-all").hidden, true);
+  pc.agenda.events = [{ ...meeting, lead: 30 }];
+  await cal("leads").children[3].dispatch("click"); await settle();
+  assert.deepEqual(pc.posts.at(-1), ["changes", { action: "lead", id: meeting.id, minutes: 30 }]);
+  assert.equal(cal("lead-all").hidden, false);
+  await cal("lead-all").dispatch("click"); await settle();
+  assert.deepEqual(pc.posts.at(-1), ["changes", { action: "lead", minutes: 30 }]);
+  // The PC can remove the event while its sheet is open.
+  pc.agenda = { ...pc.agenda, events: [], canOpen: false };
+  pc.revision++;
+  await refresh(); await settle();
+  await cal("lead-all").dispatch("click"); await settle();
+  assert.equal(cal("next").hidden, true);
+  pc.agenda.events = [meeting];
+  pc.revision++;
+  await refresh(); await settle();
+  assert.equal(cal("next").hidden, false);
+  assert.equal(cal("next-open").hidden, true);
+});
+
+test("due reminders and events show once on an open phone", async () => {
+  const { pc, cal, tick } = await calendarPhone({ events: [meeting], reminders: [
+    { id: "1111111111111111", title: "Gọi khách", date: "2026-12-23", time: "10:00" }, { id: "2222222222222222", title: "Cũ", date: "2026-12-23", time: "09:00" }, { id: "3333333333333333", title: "Xong", date: "2026-12-23", time: "10:00", done: true }] });
+  const shown = [];
+  for (let minute = 0; minute < 60; minute++) {
+    pc.now += 60000;
+    cal("notice").hidden = true;
+    tick();
+    tick();
+    if (!cal("notice").hidden) shown.push(cal("notice-title").textContent + "|" + cal("notice-text").textContent);
+  }
+  assert.deepEqual(shown, ["Gọi khách|Nhắc việc lúc 10:00", "Giao ban|10:30 · còn 10 phút · Google Meet"]);
+});
+
+test("calendar, board and control are three pages with matching dots", async () => {
+  const { phone, cal } = await calendarPhone();
+  const here = () => ["calendar", "board", "control"].filter(name => phone["dot-" + name].getAttribute("aria-current") === "page").join();
+  const page = () => phone["phone-calendar"].hidden ? phone["phone-dashboard"].hidden ? phone.documentElement.dataset.mode : "board" : "calendar";
+  assert.equal(phone["page-dots"].hidden, false);
+  assert.deepEqual([page(), here()], ["calendar", "calendar"]);
+  assert.equal(pageSwipe(phone, 110), false); // Nothing is further left.
+  assert.equal(page(), "calendar");
+  for (const [dx, want] of [[-110, "board"], [-110, "control"], [-110, "control"], [110, "board"], [110, "calendar"]]) {
+    pageSwipe(phone, dx);
+    await settle();
+    assert.deepEqual([page(), here()], [want, want]);
+  }
+  phone["mode-dash"].dispatch("click");
+  assert.equal(page(), "board");
+  phone["db-open-calendar"].dispatch("click");
+  assert.equal(page(), "calendar");
+  cal("add").dispatch("click");
+  pageSwipe(phone, -110);
+  assert.equal(page(), "calendar"); // An open sheet keeps the page.
+  cal("sheet").close();
+  phone["dot-control"].dispatch("click");
+  await settle();
+  assert.equal(page(), "control");
+  phone["mode-text"].dispatch("click");
+  assert.equal(phone["page-dots"].hidden, true);
+});
+
+test("without control rights only the calendar and the board remain", async () => {
+  const phone = loadPhone(async path => response(path === "/api/session" ? { name: "PC", next: 1, dashboard: true, input: false } : {}), pairedStorage());
+  await phone.ready;
+  assert.equal(phone["dot-control"].hidden, true);
+  pageSwipe(phone, -110);
+  assert.equal(phone["phone-dashboard"].hidden, false);
+  pageSwipe(phone, 110);
+  assert.equal(phone["phone-calendar"].hidden, false);
+});
+
+test("the standard layout from the PC keeps the standard grid", async () => {
+  // Go leaves out hidden when it is false.
+  const widgets = [[0,0,3,2],[0,2,3,1],[0,3,3,1],[3,0,4,4],[7,0,5,2],[7,2,5,2]].map(([x, y, w, h]) => ({ x, y, w, h }));
+  let layout = { revision: 1, draft: { widgets } };
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({ layout }) :
+    response(path === "/api/session" ? { name: "PC", next: 1, dashboard: true } : { received: true }), pairedStorage());
+  const forced = [];
+  phone["phone-dashboard"].toggleAttribute = (name, force) => { if (name === "data-custom-layout") forced.push(force); };
+  await phone.ready; await settle();
+  const apply = async draft => { layout = { revision: layout.revision + 1, draft }; await phone["db-refresh"].dispatch("click"); await settle(); };
+  await apply({ widgets });
+  await apply({ widgets: widgets.map((item, index) => index === 1 ? { ...item, hidden: true } : item) });
+  await apply({ widgets: widgets.map((item, index) => index === 2 ? { ...item, x: 1 } : item) });
+  assert.deepEqual(forced.slice(-3), [false, true, true]);
+  assert.ok(forced.every(force => typeof force === "boolean"));
+});
+
 test("a dashboard-only session cannot open a restricted mode", async () => {
   const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
     response({name:"PC", next:1, dashboard:true, input:false}), pairedStorage());
@@ -2894,7 +3414,7 @@ test("horizontal swipes switch between Dashboard and Control and release the tra
   }, pairedStorage());
   await phone.ready;
   phone.type("Giữ bản nháp");
-  for (const [x,y,options] of [[-35,0], [105,0], [-90,85], [-120,0,{ pinch: true }], [-120,0,{ cancel: true }]]) {
+  for (const [x,y,options] of [[-35,0], [35,0], [-90,85], [-120,0,{ pinch: true }], [-120,0,{ cancel: true }]]) {
     assert.equal(pageSwipe(phone,x,y,options), false);
     assert.equal(phone["phone-dashboard"].hidden, false);
   }

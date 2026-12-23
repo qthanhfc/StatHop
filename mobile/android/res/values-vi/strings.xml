@@ -23,6 +23,7 @@
     <string name="offline">Chưa liên lạc được với máy tính. Kiểm tra Wi-Fi và StatHop trên máy tính.</string>
     <string name="local_save_failed">Chưa lưu được đoạn chữ trên điện thoại. Hãy thử lại.</string>
     <string name="message_key">message</string>
+    <string name="speech_language">vi-VN</string>
     <string name="mic_title">Mic StatHop (thử nghiệm)</string>
     <string name="mic_pc">Mic cho Windows</string>
     <string name="mic_link">Dán liên kết mic từ Windows</string>
@@ -36,6 +37,8 @@
     <string name="mic_listening">Đang nghe…</string>
     <string name="mic_no_words">Chưa nhận được chữ.</string>
     <string name="mic_connecting">Đang kết nối mic…</string>
-    <string name="mic_live">Đang truyền mic trong mạng nội bộ.</string>
+    <string name="mic_live">Đang truyền mic trong mạng nội bộ. Hãy giữ ứng dụng này mở; màn hình sẽ luôn sáng.</string>
+    <string name="mic_reconnecting">Mất kết nối. Đang nối lại…</string>
+    <string name="mic_ended">PC đã dừng mic.</string>
     <string name="mic_failed">Không kết nối được. Kiểm tra mã mới, cùng Wi-Fi, Android 10 trở lên và VB-CABLE trên PC.</string>
 </resources>
