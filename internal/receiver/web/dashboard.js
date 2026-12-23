@@ -529,7 +529,7 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
       widget.hidden = !!item?.hidden;
       if (item) {
         const moved = item.x !== x || item.y !== y || item.w !== w || item.h !== h;
-        custom ||= moved || item.hidden;
+        custom ||= moved || Boolean(item.hidden);
         widget.style.setProperty("--layout-area", (item.y + 1) + " / " + (item.x + 1) + " / span " + item.h + " / span " + item.w);
         widget.style.setProperty("--layout-order", String(item.y * 12 + item.x + 1));
       } else {

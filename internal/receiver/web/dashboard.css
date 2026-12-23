@@ -175,6 +175,9 @@ html[data-phone-dashboard="true"] body > main:not(.dashboard, .calendar) { displ
 #db-seconds { font-size: 15rem; color: var(--dash-blue); }
 .dash-weekday { font-size: 14rem; font-weight: 600; }
 .dash-date { margin-top: 2rem; }
+.dashboard .dash-open-calendar { display: flex; align-items: center; justify-content: space-between; min-height: 0; margin: -4rem -8rem; padding: 4rem 8rem; border: 0; border-radius: 10rem; background: transparent; color: inherit; font: inherit; text-align: start; }
+.dash-open-calendar > span:first-child { display: grid; }
+.dash-open-calendar svg { width: 18rem; height: 18rem; color: var(--dash-blue); }
 .dash-day { display: grid; gap: 5rem; }
 .dash-weather-icon { width: 28rem; height: 28rem; flex: none; }
 .dash-temperature { font-size: 26rem; font-weight: 600; line-height: 1; }

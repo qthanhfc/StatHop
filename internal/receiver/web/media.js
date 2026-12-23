@@ -158,8 +158,9 @@ function phoneMedia({ language, request, token, unauthorized }) {
     };
     position.textContent = hasPosition ? formatTime(elapsed) : "–:––";
     duration.textContent = length ? formatTime(length) : "–:––";
-    if (!seek.matches?.(":active")) seek.value = String(elapsed);
+    // The browser clamps the value to the range, so the range comes first.
     seek.max = String(length);
+    if (!seek.matches?.(":active")) seek.value = String(elapsed);
     seek.disabled = !enabled || !info?.canSeek || !length || locked;
     playPause.setAttribute("aria-label", info?.playbackState === "playing" ? (language.english ? "Pause" : "Tạm dừng") : info?.playbackState === "paused" ? (language.english ? "Play" : "Phát") : language.text("mediaPlayPause"));
     get("play-icon").hidden = info?.playbackState !== "paused";

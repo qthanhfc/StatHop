@@ -3114,6 +3114,23 @@ test("without control rights only the calendar and the board remain", async () =
   assert.equal(phone["phone-calendar"].hidden, false);
 });
 
+test("the standard layout from the PC keeps the standard grid", async () => {
+  // Go leaves out hidden when it is false.
+  const widgets = [[0,0,3,2],[0,2,3,1],[0,3,3,1],[3,0,4,4],[7,0,5,2],[7,2,5,2]].map(([x, y, w, h]) => ({ x, y, w, h }));
+  let layout = { revision: 1, draft: { widgets } };
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({ layout }) :
+    response(path === "/api/session" ? { name: "PC", next: 1, dashboard: true } : { received: true }), pairedStorage());
+  const forced = [];
+  phone["phone-dashboard"].toggleAttribute = (name, force) => { if (name === "data-custom-layout") forced.push(force); };
+  await phone.ready; await settle();
+  const apply = async draft => { layout = { revision: layout.revision + 1, draft }; await phone["db-refresh"].dispatch("click"); await settle(); };
+  await apply({ widgets });
+  await apply({ widgets: widgets.map((item, index) => index === 1 ? { ...item, hidden: true } : item) });
+  await apply({ widgets: widgets.map((item, index) => index === 2 ? { ...item, x: 1 } : item) });
+  assert.deepEqual(forced.slice(-3), [false, true, true]);
+  assert.ok(forced.every(force => typeof force === "boolean"));
+});
+
 test("a dashboard-only session cannot open a restricted mode", async () => {
   const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
     response({name:"PC", next:1, dashboard:true, input:false}), pairedStorage());

@@ -119,10 +119,6 @@
 .cal-countdown strong { font-weight: 600; overflow-wrap: anywhere; }
 .cal-when { color: var(--c-muted); font-size: 12rem; }
 
-.dashboard .dash-open-calendar { display: flex; align-items: center; justify-content: space-between; min-height: 0; margin: -4rem -8rem; padding: 4rem 8rem; border: 0; border-radius: 10rem; background: transparent; color: inherit; font: inherit; text-align: start; }
-.dash-open-calendar > span:first-child { display: grid; }
-.dash-open-calendar svg { width: 18rem; height: 18rem; color: var(--dash-blue); }
-
 @media (orientation: portrait), (max-width: 640px) {
   .calendar { max-width: 430rem; height: auto; min-height: var(--dash-height); grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start; }
   .cal-days { grid-auto-rows: 46rem; }

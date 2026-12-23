@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qthanhfc/sync-voice/releases/tag/v0.8.3">Download</a> ·
+  <a href="https://github.com/qthanhfc/StatHop/releases">Download</a> ·
   <a href="#get-started-on-windows">Get started</a> ·
   <a href="#every-screen">Screenshots</a> ·
   <a href="docs/advanced.md">Advanced setup</a>
@@ -48,10 +48,10 @@ The phone needs Safari on iPhone or a current browser on Android. You do not nee
 ## Get started on Windows
 
 > [!NOTE]
-> StatHop is the new name of SyncVoice. The latest published release, **v0.8.3**, still uses the old name and an earlier interface. The screenshots here show the current source code. To get this version today, [build it from source](#build-from-source).
+> StatHop is the new name of SyncVoice. This guide is for **v0.9**, which starts as a beta marked **Pre-release**. Versions up to v0.8.3 have the old name and an earlier interface. They cannot find this version by themselves, so [upgrade once by hand](#upgrade-from-syncvoice).
 
-1. [Download the Windows ZIP](https://github.com/qthanhfc/sync-voice/releases/download/v0.8.3/SyncVoice-v0.8.3-windows-x64.zip), right-click it, choose **Extract All** and open the extracted folder.
-2. Double-click **StatHop.exe** (**SyncVoice.exe** in v0.8.3). If you are upgrading, quit the old version from its icon near the clock first.
+1. Open the [releases page](https://github.com/qthanhfc/StatHop/releases) and download the file that ends in `windows-x64.zip`. Right-click it, choose **Extract All** and open the extracted folder.
+2. Double-click **StatHop.exe**. StatHop has no digital signature, so Windows may show **Windows protected your PC**. If you downloaded it from the page above, choose **More info → Run anyway**.
 3. Connect the phone and the computer to the same Wi-Fi or router. If Windows asks about network access, allow **Private networks**.
 4. Open the phone's camera, point it at the QR code in StatHop and tap the link.
 
@@ -81,9 +81,30 @@ If the app reports a different address, open the current QR code in Safari, add 
 
 </details>
 
+### Upgrade from SyncVoice
+
+1. Right-click the SyncVoice icon near the clock and choose **Quit**. The new version does not start while the old one is running.
+2. Extract the new ZIP to its own folder and open **StatHop.exe**.
+
+Settings, remembered phones and received files stay in place. From then on, StatHop tells you about new versions. Choose **Settings → Release channel → Beta** to hear about test versions too.
+
 ## Dashboard
 
-Once paired, the phone opens the Overview. Turn it sideways for the full three-column layout. StatHop asks the browser to keep the screen on while the page is visible.
+Once paired, the phone opens the Overview, which it calls **Board**. Turn it sideways for the full three-column layout. StatHop asks the browser to keep the screen on while the page is visible.
+
+Swipe left for **Control** and right for the **Calendar**. The three dots at the bottom show where you are.
+
+### Plan your day
+
+The month is always there. Connect a calendar under **Data sources** to add your events.
+
+![Calendar page in landscape with the month, the next meeting, today's events and countdowns](docs/images/screens/phone-calendar-landscape.png)
+
+- Tap a day to see its events and reminders, with the weather for the next seven days.
+- Tap **+** to add a reminder or a countdown. StatHop saves them on the PC and does not write to your Google, Outlook or iCloud calendar.
+- When an event has a Google Meet, Zoom, Microsoft Teams, Webex, Whereby or Jitsi link, **Open on PC** starts the meeting on the computer.
+- Notifications appear 10 minutes before an event. Tap the event to choose another time or none.
+- Vietnamese lunar dates and holidays follow your language and time zone. Change this under **Settings → Vietnamese lunar dates and holidays**.
 
 ### Arrange the screen
 
@@ -198,9 +219,9 @@ DNS filtering cannot remove ads served from the same domain as the content, incl
 
 ## macOS and Linux
 
-Download the archive for your computer from the [release page](https://github.com/qthanhfc/sync-voice/releases/tag/v0.8.3). The control panel opens in your desktop browser and shows the pairing QR code.
+Download the archive for your computer from the [releases page](https://github.com/qthanhfc/StatHop/releases). The control panel opens in your desktop browser and shows the pairing QR code.
 
-- **macOS:** choose Apple Silicon or Intel, open the app and grant Accessibility access when you choose **Allow typing**. [How to allow Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
+- **macOS:** choose Apple Silicon or Intel and open the app. If macOS blocks it because it is not notarized, choose **System Settings → Privacy & Security → Open Anyway**. Grant Accessibility access when you choose **Allow typing**. [How to allow Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
 - **Linux:** install `xdotool` on X11 or `wtype` on Wayland. [Linux desktop setup](docs/advanced.md#linux-desktop-setup)
 
 ## Troubleshooting
@@ -221,10 +242,10 @@ You need Git, Go 1.26 or later and, on Windows, PowerShell 7.4 or later.
 ```powershell
 git clone https://github.com/qthanhfc/StatHop.git
 cd StatHop
-pwsh -File scripts/build.ps1 -Version v0.8.4-dev
+pwsh -File scripts/build.ps1 -Version v0.9.0-dev
 ```
 
-The script writes `dist/v0.8.4-dev/StatHop.exe` and a ZIP with its checksum.
+The script writes `dist/v0.9.0-dev/StatHop.exe` and a ZIP with its checksum.
 
 On macOS or Linux:
 
