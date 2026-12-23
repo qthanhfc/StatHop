@@ -3082,9 +3082,9 @@ test("calendar, board and control are three pages with matching dots", async () 
   const page = () => phone["phone-calendar"].hidden ? phone["phone-dashboard"].hidden ? phone.documentElement.dataset.mode : "board" : "calendar";
   assert.equal(phone["page-dots"].hidden, false);
   assert.deepEqual([page(), here()], ["calendar", "calendar"]);
-  assert.equal(pageSwipe(phone, 110), false); // Nothing is further left.
-  assert.equal(page(), "calendar");
-  for (const [dx, want] of [[-110, "board"], [-110, "control"], [-110, "control"], [110, "board"], [110, "calendar"]]) {
+  // The pages form a ring, so a swipe goes on in either direction.
+  for (const [dx, want] of [[-110, "board"], [-110, "control"], [-110, "calendar"], [-110, "board"],
+    [110, "calendar"], [110, "control"], [110, "board"], [110, "calendar"]]) {
     pageSwipe(phone, dx);
     await settle();
     assert.deepEqual([page(), here()], [want, want]);
@@ -3108,9 +3108,11 @@ test("without control rights only the calendar and the board remain", async () =
   const phone = loadPhone(async path => response(path === "/api/session" ? { name: "PC", next: 1, dashboard: true, input: false } : {}), pairedStorage());
   await phone.ready;
   assert.equal(phone["dot-control"].hidden, true);
-  pageSwipe(phone, -110);
+  assert.equal(pageSwipe(phone, -110), false);
   assert.equal(phone["phone-dashboard"].hidden, false);
   pageSwipe(phone, 110);
+  assert.equal(phone["phone-calendar"].hidden, false);
+  assert.equal(pageSwipe(phone, 110), false); // The ring needs all three pages.
   assert.equal(phone["phone-calendar"].hidden, false);
 });
 
@@ -3436,6 +3438,18 @@ test("horizontal swipes switch between Dashboard and Control and release the tra
   assert.equal(phone["trackpad-area"].dataset.active, "false");
   assert.equal(actions.at(-1), "/api/trackpad/stop");
   assert.equal(phone.draft.value, "Giữ bản nháp");
+  // Going on from Control to the calendar also releases the trackpad.
+  pageSwipe(phone,-110);
+  await settle();
+  assert.equal(phone["trackpad-area"].dataset.active, "true");
+  for (const surface of ["#trackpad-area", "#media-volume"]) {
+    assert.equal(pageSwipe(phone,-110,0,{ target: reserved(surface) }), false);
+  }
+  assert.equal(pageSwipe(phone,-110,0,{ target: reserved("#mode-rail") }), true);
+  await settle();
+  assert.equal(phone["phone-calendar"].hidden, false);
+  assert.equal(phone["trackpad-area"].dataset.active, "false");
+  assert.equal(actions.at(-1), "/api/trackpad/stop");
 });
 
 test("swipes honor media-only access, open dialogs and a connection lost mid-gesture", async () => {

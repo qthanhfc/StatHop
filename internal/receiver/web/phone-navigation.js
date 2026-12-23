@@ -207,12 +207,13 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     mode(key).addEventListener("click", () => openMode(key));
   }
   phonePageSwipe({
-    // The page to the left follows a swipe to the right.
+    // The page to the left follows a swipe to the right. The three pages form a
+    // ring: Control is left of the calendar, and the calendar is right of Control.
     target(sign) {
       if (expanded || settings.open || sheetOpen() || state.pairingView || !state.connected ||
           state.offline || root.dataset.trackpadExpanded === "true") return "";
       const here = state.dashboard ? state.page : controlling() && state.canDashboard ? "control" : "";
-      const next = here && pages[pages.findIndex(([name]) => name === here) - sign]?.[0];
+      const next = here && pages[(pages.findIndex(([name]) => name === here) - sign + pages.length) % pages.length][0];
       return !next || next === "control" && mode("control").disabled || !state.canDashboard ? "" : next;
     },
     switchPage: goTo,

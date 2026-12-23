@@ -92,7 +92,7 @@ Settings, remembered phones and received files stay in place. From then on, Stat
 
 Once paired, the phone opens the Overview, which it calls **Board**. Turn it sideways for the full three-column layout. StatHop asks the browser to keep the screen on while the page is visible.
 
-Swipe left for **Control** and right for the **Calendar**. The three dots at the bottom show where you are.
+Swipe left for **Control** and right for the **Calendar**. The three pages form a ring, so you can keep swiping the same way. On Control, swipe outside the trackpad. The three dots at the bottom show where you are.
 
 ### Plan your day
 
