@@ -197,7 +197,7 @@ function updateTool(data) {
     reading(byID("sensor-values"),[
       [studioText("Máy tính"), [data.Name,host.os].filter(Boolean).join(" · ")],["CPU",num(host.cpu,"%")],["RAM",pcCapacity(host.memory)],
       ["GPU",sensor(num(host.gpu,"%"),"",readers.GPU)],[studioText("Bộ nhớ GPU"),pcCapacity(host.gpuMemory)],[pcDiskLabel(host.diskName),pcCapacity(host.disk)],
-      [studioText("Nhiệt độ"), sensor(num(host.temperature,"°C"),tempSource,readers.Temperature)],
+      [studioText("Nhiệt độ"), sensor(studioDegrees(host.temperature,studioUnit(),1),tempSource,readers.Temperature)],
       [studioText("Quạt"), sensor(num(host.fanRPM," rpm"),fanSource,readers.Fan)],
       [studioText("Mạng tải xuống"),networkRate(host.down)], [studioText("Mạng tải lên"),networkRate(host.up)],
       [studioText("Thời gian chạy"),pcUptime(host.uptimeSeconds)],
@@ -232,7 +232,7 @@ function updateTool(data) {
   }
 }
 function localTime(when) {
-  return when && Number.isFinite(Date.parse(new Date(when))) ? new Date(when).toLocaleString(studioLocale()) : "—";
+  return when && Number.isFinite(Date.parse(new Date(when))) ? new Date(when).toLocaleString(studioLocale(), studioHour({dateStyle:"short",timeStyle:"medium"})) : "—";
 }
 let shutdownTimer;
 function renderShutdown(left) {
@@ -451,8 +451,8 @@ function renderSourceChecks(sources) {
   const issues = health.filter(source => source.Status === "failed" || source.Status === "stale").length;
   const total = health.length - paused;
   setField("count", health.length ? active : "—");
-  setField("sourceTotal", health.length ? "/ " + total + studioText(" nguồn") : "");
-  setField("issues", health.length ? issues + studioText(" nguồn") : "—");
+  setField("sourceTotal", health.length ? "/ " + studioCount(total, " nguồn") : "");
+  setField("issues", health.length ? studioCount(issues, " nguồn") : "—");
   setField("sourceExcluded", [
     paused ? paused + " · " + studioText("Đã dừng theo dõi") : "",
     waiting ? waiting + " · " + studioText("Đang chờ dữ liệu") : "",
@@ -519,7 +519,7 @@ function renderServer(src) {
   renderVPSServerRows(servers, src);
   renderVPSDetails(selected, src);
   byID("vps-row").hidden = !servers.length;
-  setField("vpsCount", servers.length ? servers.length + studioText(" máy chủ") : studioText("Chưa cấu hình"));
+  setField("vpsCount", servers.length ? studioCount(servers.length, " máy chủ") : studioText("Chưa cấu hình"));
   byID("new-vps").disabled = Boolean(src.Testing || src.ConfigError);
   byID("disconnect-vps").hidden = !settings?.enabled;
   byID("resume-vps").hidden = !settings || settings.enabled;
@@ -569,9 +569,29 @@ function updateShortcutForm() {
   byID("shortcut-down").disabled = index < 0 || index === list.length - 1;
   for (const tile of byID("shortcuts").querySelectorAll("[data-shortcut]")) tile.setAttribute("aria-pressed", String(tile.dataset.shortcut === appID));
 }
+// Go sends the icons only after they changed. Until then the built-in picture shows.
+let shortcutIcons = {}, shortcutIconVersion = 0;
+function shortcutSymbol(item) {
+  const symbol = field("span", "", "shortcut-symbol");
+  if (item.Color) symbol.dataset.color = item.Color;
+  const glyph = item.Glyph && document.getElementById("media-icon-" + item.Glyph)?.content;
+  if (shortcutIcons[item.ID]) {
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = "data:image/png;base64," + shortcutIcons[item.ID];
+    symbol.dataset.icon = "image";
+    symbol.append(image);
+  } else if (glyph) {
+    symbol.append(glyph.cloneNode(true));
+  } else {
+    symbol.textContent = [...item.Name].slice(0,2).join("").toUpperCase();
+  }
+  return symbol;
+}
 function renderApps(data) {
   const apps = data.Shortcuts || [];
-  const signature = JSON.stringify([apps,studioEnglish]);
+  if (data.ShortcutIcons) { shortcutIcons = data.ShortcutIcons; shortcutIconVersion++; }
+  const signature = JSON.stringify([apps,studioEnglish,shortcutIconVersion]);
   if (signature === lastApps) return;
   lastApps = signature;
   const list = byID("shortcuts"), add = byID("shortcut-add");
@@ -579,18 +599,16 @@ function renderApps(data) {
     const tile = field("button", "", "shortcut");
     tile.dataset.shortcut = item.ID;
     tile.title = item.Name;
-    const symbol = field("span", [...item.Name].slice(0,2).join("").toUpperCase());
-    if (item.Color) symbol.dataset.color = item.Color;
     const label = field("span", "");
     label.append(field("strong", item.Name),field("span",studioText(shortcutLabels[item.Kind] || "Ứng dụng"),"lbl"));
-    tile.append(symbol,label);
+    tile.append(shortcutSymbol(item),label);
     tile.onclick = () => showShortcut(item);
     return tile;
   });
   list.replaceChildren(...tiles,add);
   if (editingShortcut && !apps.some(item => item.ID === appID)) showShortcut(null);
   else updateShortcutForm();
-  setField("appCount",apps.length+studioText(" lối tắt"));
+  setField("appCount",studioCount(apps.length, " lối tắt"));
 }
 document.getElementById("shortcut-add").onclick = () => showShortcut(null);
 for (const button of document.querySelectorAll("#shortcut-kinds [data-shortcut-kind]")) button.onclick = () => { shortcutKind = button.dataset.shortcutKind; updateShortcutForm(); };

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="__LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -125,10 +125,7 @@ __PAGES__
 <div class="qr" style="width: 200px; height: 200px; padding: 14px; box-sizing: border-box; background: #F4F6F8; border-radius: 14px">
 <img alt="Mã QR ghép đôi" height="172" hidden="" id="qr" width="172"/><span id="qr-hint">Tạo mã mới</span>
 </div>
-<!-- planned --><div style="text-align: center">
-<div class="lbl">Mã 6 số · chưa hỗ trợ</div>
-<div class="mono" style="font-size: 30px; font-weight: 700; letter-spacing: 0.12em; margin-top: 4px">— — —</div>
-</div><!-- /planned -->
+<div class="pair-digits" data-pair-digits hidden><div class="lbl">Nhập mã này trên điện thoại</div><strong class="mono"></strong><div class="lbl" data-pair-device></div></div>
 <ol style="align-self: stretch; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #C3C9D2">
 <li>Kết nối điện thoại cùng mạng với PC</li>
 <li>Mở Camera và quét mã QR trên đây</li>
@@ -160,6 +157,13 @@ __PAGES__
 </div>
 
 __SETUP__
+<div id="lock-screen" hidden><div class="sv-card">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+<h2>StatHop đang khóa</h2>
+<p class="lbl">Điện thoại đã ghép vẫn dùng bình thường.</p>
+<button class="btn pri" id="unlock">Mở khóa</button>
+<p class="lbl" id="lock-note" role="status"></p>
+</div></div>
 <aside id="received-notice" class="notice-stack" hidden aria-live="polite">
   <article class="notice-card">
     <header><span id="notice-source"></span><button aria-label="Đóng thông báo" id="dismiss-receipt">×</button></header>

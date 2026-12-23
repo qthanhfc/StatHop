@@ -1,6 +1,6 @@
 # StatHop advanced setup
 
-[Hướng dẫn tiếng Việt](../README.md) · [English user guide](README.en.md)
+[User guide](../README.md)
 
 ## Linux desktop setup
 

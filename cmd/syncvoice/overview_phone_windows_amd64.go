@@ -43,10 +43,13 @@ func (read *localAIRead) start(ctx context.Context, now time.Time, manual bool) 
 func (d *desktop) phoneDashboard() overview.PhoneDashboard {
 	o := &d.dashboard.overview
 	o.phoneSeen.Store(time.Now().Unix())
+	var view overview.PhoneDashboard
 	if snapshot := o.phoneSnapshot.Load(); snapshot != nil {
-		return *snapshot
+		view = *snapshot
 	}
-	return overview.PhoneDashboard{}
+	view = d.phoneView(view, time.Now())
+	view.Agenda = d.agenda.currentRevision(view.Display.Private)
+	return view
 }
 
 func (d *desktop) refreshPhoneDashboard() {
@@ -162,7 +165,7 @@ func (o *desktopOverview) setPhoneVPS(snapshot *overview.PhoneDashboard, now tim
 	}
 }
 
-// publishPhoneExtras updates the calendar, CI and additional AI cards without
+// publishPhoneExtras updates the additional AI card without
 // waiting for the next full snapshot.
 func (d *desktop) publishPhoneExtras(now time.Time) {
 	o := &d.dashboard.overview
@@ -174,14 +177,7 @@ func (d *desktop) publishPhoneExtras(now time.Time) {
 }
 
 func (o *desktopOverview) setPhoneExtras(snapshot *overview.PhoneDashboard, now time.Time) {
-	snapshot.Calendar, snapshot.CI, snapshot.ExtraAI = nil, nil, nil
-	u := &o.utilities
-	if u.calendarKind() != "" {
-		snapshot.Calendar = overview.NewPhoneCalendar(u.calendar.data, u.calendar.updated, u.calendar.stale(now), now)
-	}
-	if u.settings.Repo != "" {
-		snapshot.CI = overview.NewPhoneCI(u.settings.Repo, u.github.data, u.github.updated, u.github.stale(now))
-	}
+	snapshot.ExtraAI = nil
 	for _, monitor := range o.additionalAI {
 		snapshot.ExtraAI = append(snapshot.ExtraAI, overview.PhoneExtraAI{Name: monitor.config.Name,
 			Updated: monitor.read.updated, Stale: monitor.read.stale(now), Usage: monitor.read.data})

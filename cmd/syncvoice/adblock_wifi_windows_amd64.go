@@ -36,7 +36,7 @@ func (d *desktop) showWiFiDNSSettings(owner walk.Form, filter desktopDNSFilter) 
 			action, heading = d.text("Dừng chia sẻ", "Stop sharing"), d.text("Đang chia sẻ qua mạng riêng", "Sharing on the private network")
 			color, background = desktopGreen, settingsSuccess
 			if !state.Paused.IsZero() {
-				heading = d.text("Tạm dừng lọc đến ", "Filtering paused until ") + state.Paused.Local().Format("15:04")
+				heading = d.text("Tạm dừng lọc đến ", "Filtering paused until ") + d.clockTime(state.Paused)
 				color, background = settingsWarningInk, settingsWarning
 			}
 		}

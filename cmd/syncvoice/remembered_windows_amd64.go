@@ -69,7 +69,13 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 		RemoteLAN:         network.Subnet,
 		OutboundFiles:     true,
 		Dashboard:         d.phoneDashboard,
-		Log:               d.logger(),
+		Calendar:          receiver.CalendarOptions{Read: d.phoneAgenda, Change: d.agenda.change, OpenMeeting: d.openMeeting},
+		Appearance:        d.phoneAppearance,
+		ConfirmPairing:    d.confirmsPairing,
+		PairingCode: func(server *receiver.Server, code receiver.PairingCode) {
+			d.onUI(func() { d.showPairingCode(server, code) })
+		},
+		Log: d.logger(),
 	})
 	if err != nil {
 		if stop != nil {

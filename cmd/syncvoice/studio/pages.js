@@ -45,6 +45,14 @@ function showStep(next) {
   window.scrollTo(0, 0);
 }
 
+// Times and temperatures follow the choices on the Settings page.
+const studioHour = options => ({...options, hourCycle:studioOptions().hour12 ? "h12" : "h23"});
+const toDegrees = celsius => studioOptions().fahrenheit ? celsius * 9 / 5 + 32 : celsius;
+const fromDegrees = value => studioOptions().fahrenheit ? (value - 32) * 5 / 9 : value;
+const studioUnit = () => studioOptions().fahrenheit ? "°F" : "°C";
+const studioDegrees = (celsius, unit = studioUnit(), digits = 0) => Number.isFinite(celsius) ?
+  toDegrees(celsius).toLocaleString(studioLocale(), {maximumFractionDigits:digits}) + unit : "—";
+
 function setField(key, text, valid) {
   for (const el of document.querySelectorAll('[data-field="' + key + '"]')) {
     const value = String(text ?? "—");
@@ -63,6 +71,7 @@ function renderStudio(data) {
   byID("startup-status").checked = Boolean(data.Startup);
   byID("language-status").selectedIndex = data.English ? 1 : 0;
   renderDesktop(data);
+  if (activePage === "settings") renderSettings(data);
   renderRemoteControl(data.Remote, data.Generation);
   renderAlerts(data.Alerts);
   layoutEditor.render(data);
@@ -77,9 +86,9 @@ function renderStudio(data) {
     const periods = [usage?.fiveHours?.used != null && "5h", usage?.week?.used != null && studioText("Tuần")].filter(Boolean);
     setField(id + "Quota", periods.join(" · ") || "—");
     setField(id + "Status", valid ? studioText("Có dữ liệu") : time ? studioText("Dữ liệu cũ") : studioText("Chưa có dữ liệu"), valid);
-    setField(id + "Time", time ? time.toLocaleString(studioLocale(), {dateStyle:"short",timeStyle:"short"}) : "—");
+    setField(id + "Time", time ? time.toLocaleString(studioLocale(), studioHour({dateStyle:"short",timeStyle:"short"})) : "—");
     setField(id + "LayoutStatus", valid ? studioText("Có dữ liệu") : time ? studioText("Dữ liệu cũ") +
-      " · " + time.toLocaleTimeString(studioLocale(), {hour:"2-digit",minute:"2-digit"}) : studioText("Chưa có dữ liệu"));
+      " · " + time.toLocaleTimeString(studioLocale(), studioHour({hour:"2-digit",minute:"2-digit"})) : studioText("Chưa có dữ liệu"));
     for (const [j,limit] of [usage?.fiveHours, usage?.week].entries()) {
       const bar = bars[index*2+j];
       if (!bar) continue;
@@ -87,9 +96,11 @@ function renderStudio(data) {
       const status = remaining !== null ? studioText("Còn") + " " + remaining + "%" :
         usage?.quotaWindows?.[j === 0 ? "fiveHours" : "week"] === false ? studioText("Không áp dụng") : studioText("Chưa có dữ liệu");
       bar.style.width = (remaining ?? 0) + "%";
-      bar.style.backgroundColor = remaining === null ? "" : remaining < 15 ? "#ff7474" : remaining < 30 ? "#ffc42a" : "";
+      // The provider color is set inline in the markup, so clearing the style would hide the bar.
+      bar.dataset.color ??= bar.style.backgroundColor;
+      bar.style.backgroundColor = remaining === null || remaining >= 30 ? bar.dataset.color : remaining < 15 ? "#ff7474" : "#ffc42a";
       bar.parentElement.title = status + (time && !valid ? " · " + studioText("Dữ liệu cũ") : "") +
-        (time ? " · " + time.toLocaleString(studioLocale(), {dateStyle:"short",timeStyle:"short"}) : "");
+        (time ? " · " + time.toLocaleString(studioLocale(), studioHour({dateStyle:"short",timeStyle:"short"})) : "");
       bar.parentElement.setAttribute("aria-label", bar.parentElement.title);
       bar.parentElement.classList.toggle("layout-stale", Boolean(time && !valid));
     }
@@ -111,13 +122,14 @@ function renderStudio(data) {
   const weatherStatus = data.Sources?.WeatherBusy ? "checking" : health.find(source => source.Key === "weather")?.Status;
   setField("weatherSourceStatus", weatherStatus ? sourceStatusLabel(weatherStatus) : "—", weatherStatus === "ok");
   const updated = new Date();
-  const timeZone = data.Snapshot?.location?.timezone || "Asia/Ho_Chi_Minh";
-  const clock = updated.toLocaleTimeString(studioLocale(),{hour:"2-digit",minute:"2-digit",timeZone});
+  const zone = data.Options?.timeZone || data.Snapshot?.location?.timezone || "Asia/Ho_Chi_Minh";
+  const timeZone = zone === "system" ? undefined : zone;
+  const clock = updated.toLocaleTimeString(studioLocale(),studioHour({hour:"2-digit",minute:"2-digit",timeZone}));
   setField("clockPreview",clock);
   setField("datePreview",updated.toLocaleDateString(studioLocale(),{weekday:"long",month:"numeric",day:"numeric",timeZone}));
   setField("weatherPreviewCity", studioText(data.Snapshot?.location?.name || "Hà Nội"));
   const weather = data.Snapshot?.weather;
-  setField("tempPreview",Number.isFinite(weather?.temperature) ? Math.round(weather.temperature)+"°" : "—");
+  setField("tempPreview",studioDegrees(weather?.temperature, "°"));
   setField("hostPreview",data.Name ? studioText("Máy tính · ")+data.Name : studioText("Máy tính"));
   setField("vpsPreview",chosen?.label || chosen?.name ? "VPS · " + (chosen.label || chosen.name) : "VPS");
   setField("layoutVPSStatus", !chosen ? studioText("Chưa cấu hình") : chosen.offline ? studioText("Ngoại tuyến") :
@@ -128,7 +140,7 @@ function renderStudio(data) {
   setField("pcCPU","CPU " + pct(pcOK ? host.cpu : null));
   setField("pcRAM","RAM " + space(pcOK ? host.memory : null));
   setField("pcGPU","GPU " + pct(pcOK ? host.gpu : null));
-  setField("pcTemp",pcOK && Number.isFinite(host.temperature) ? Math.round(host.temperature)+"°" : "—");
+  setField("pcTemp",studioDegrees(pcOK ? host.temperature : null, "°"));
   setField("serverCPU","CPU " + pct(vpsOK ? chosen.cpu : null));
   setField("serverRAM","RAM " + pct(vpsOK && chosen.memoryTotal ? chosen.memoryUsed*100/chosen.memoryTotal : null));
   setField("serverDisk","Disk " + space(vpsOK ? chosen.disk : null));

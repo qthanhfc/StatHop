@@ -17,7 +17,7 @@ const layoutEditor = (() => {
   ];
   const providers = [["claude", "Claude"], ["codex", "Codex"], ["antigravity", "Antigravity"]];
   const stats = [["short", "Hạn mức 5 giờ"], ["week", "Hạn mức tuần"], ["today", "Token hôm nay"], ["tokens", "Token tuần này"], ["requests", "Số yêu cầu"]];
-  const extraCards = [["calendar", "Lịch"], ["ci", "GitHub CI"], ["ai", "AI bổ sung"]];
+  const extraCards = [["ai", "AI bổ sung"]];
   const defaults = () => ({ widgets: initial.map(([kind, x, y, w, h]) => ({kind, x, y, w, h})) });
   const drafts = { work: defaults(), evening: defaults(), weekend: defaults() };
   const undo = { work: [], evening: [], weekend: [] };
@@ -28,6 +28,7 @@ const layoutEditor = (() => {
   const library = within('aside');
   const form = byID("layout-coordinates");
   let editProfile = "work", selected = 3, property = "data", seq = Date.now();
+  let phoneStyle = "";
   let snapshot = {}, state, initialized = false, lastReply = 0, versionsKey, targetsKey;
   let pending, importedDrafts = 0;
   let previewReady = false, portrait = false, gesture;
@@ -141,7 +142,7 @@ const layoutEditor = (() => {
       const toggleButton = row.querySelector("[data-layout-visible]");
       toggleButton.disabled = locked;
       toggleButton.setAttribute("aria-pressed", String(!widget.hidden));
-      toggleButton.setAttribute("aria-label", studioText(widget.hidden ? "Hiện widget" : "Ẩn widget") + " · " + names[i]);
+      toggleButton.setAttribute("aria-label", studioText(widget.hidden ? "Hiện widget" : "Ẩn widget") + " · " + studioText(names[i]));
       const entry = library.querySelector('[data-widget="' + i + '"]');
       entry.querySelector(".mono").textContent = studioText(widget.hidden ? "Đã ẩn" : "Đã đặt");
       entry.setAttribute("aria-pressed", String(i === selected));
@@ -205,7 +206,7 @@ const layoutEditor = (() => {
       const line = document.createElement("div");
       line.className = "layout-history-row";
       const label = document.createElement("time");
-      label.textContent = new Date(version.when).toLocaleString(studioLocale(), {dateStyle:"short",timeStyle:"short"});
+      label.textContent = new Date(version.when).toLocaleString(studioLocale(), studioHour({dateStyle:"short",timeStyle:"short"}));
       const restore = document.createElement("button");
       restore.className = "btn";
       restore.textContent = studioText("Khôi phục bản nháp");
@@ -237,6 +238,7 @@ const layoutEditor = (() => {
 
   function render(data) {
     snapshot = data.Snapshot || {};
+    phoneStyle = data.PhoneStyle || phoneStyle;
     const next = data.Layout;
     if (next && (!initialized || importedDrafts !== (next.Imported || 0))) {
       initialized = true;
@@ -274,6 +276,7 @@ const layoutEditor = (() => {
       screen: byID("layout-preview-screen").value,
       draft: includeDraft ? current() : undefined,
       snapshot,
+      style: phoneStyle,
     }, "*");
   }
 

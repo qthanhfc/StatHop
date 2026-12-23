@@ -77,10 +77,8 @@ function countdown() {
 }
 setInterval(countdown, 500);
 
-let applyStudioLanguage;
 webview.addEventListener("message", ({data}) => {
   if (typeof data === "string") data = JSON.parse(data);
-  applyStudioLanguage ??= bindStudioLabels();
   applyStudioLanguage(!!data.English);
   if (generation !== data.Generation) {
     devices = [];
@@ -88,6 +86,7 @@ webview.addEventListener("message", ({data}) => {
     byID("picked").replaceChildren();
   }
   generation = data.Generation;
+  if (renderLock(data)) return;
   byID("notice").textContent = data.Notice;
   byID("notice").hidden = !data.Notice;
   byID("port").value = data.Port || "—";
@@ -103,6 +102,12 @@ webview.addEventListener("message", ({data}) => {
     if (value && image.getAttribute("src") !== value) image.src = value;
     if (!value) image.removeAttribute("src");
   }
+  for (const box of document.querySelectorAll("[data-pair-digits]")) {
+    box.hidden = !data.PairDigits;
+    box.querySelector("strong").textContent = data.PairDigits ? data.PairDigits.slice(0, 3) + " " + data.PairDigits.slice(3) : "";
+    box.querySelector("[data-pair-device]").textContent = data.PairDevice || "";
+  }
+  byID("qr").parentElement.hidden = byID("setup-qr").parentElement.hidden = !!data.PairDigits;
   byID("qr").hidden = !data.QR;
   byID("qr-hint").hidden = !!data.QR;
   byID("qr-hint").textContent = data.Expired ? studioText("Mã QR đã hết hạn") : studioText("Tạo mã để ghép điện thoại");

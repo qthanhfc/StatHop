@@ -71,7 +71,7 @@ final class PhoneMic {
     }
     func start(token: Data, state: @escaping (MicEvent) -> Void) {
         self.state=state
-        let deadline=DispatchWorkItem { [weak self] in self?.finish(.dropped("Không kết nối được. Kiểm tra Wi-Fi và tạo mã mic mới.")) }
+        let deadline=DispatchWorkItem { [weak self] in self?.finish(.dropped(localized("Could not connect. Check the Wi-Fi and create a new microphone code."))) }
         timeout=deadline
         DispatchQueue.main.asyncAfter(deadline:.now()+5,execute:deadline)
         connection.stateUpdateHandler = { [weak self] phase in
@@ -80,17 +80,17 @@ final class PhoneMic {
             case .ready:
                 self.connection.send(content:token,completion:.contentProcessed { [weak self] error in
                     guard let self=self else{return}
-                    if error != nil { DispatchQueue.main.async { self.finish(.dropped("Không gửi được mã ghép đôi.")) };return }
+                    if error != nil { DispatchQueue.main.async { self.finish(.dropped(localized("Could not send the pairing code."))) };return }
                     self.connection.receive(minimumIncompleteLength:1,maximumLength:1) { [weak self] data,_,_,_ in
                         DispatchQueue.main.async {
                             guard let self=self,!self.stopped else{return}
                             if data == Data([1]) {self.listen();self.capture()}
-                            else {self.finish(.dropped("Mã ghép đôi hết hạn hoặc không hợp lệ."))}
+                            else {self.finish(.dropped(localized("The pairing code is invalid or has expired.")))}
                         }
                     }
                 })
             case .failed:
-                DispatchQueue.main.async { self.finish(.dropped("Kết nối mic bị ngắt.")) }
+                DispatchQueue.main.async { self.finish(.dropped(localized("The microphone connection was lost."))) }
             default: break
             }
         }
@@ -101,8 +101,8 @@ final class PhoneMic {
         connection.receive(minimumIncompleteLength:1,maximumLength:1) { [weak self] data,_,complete,error in
             DispatchQueue.main.async {
                 guard let self=self,!self.stopped else{return}
-                if data == Data([0]) {self.finish(.ended("PC đã dừng mic."))}
-                else if complete || error != nil {self.finish(.dropped("Kết nối mic bị ngắt."))}
+                if data == Data([0]) {self.finish(.ended(localized("The PC stopped the microphone.")))}
+                else if complete || error != nil {self.finish(.dropped(localized("The microphone connection was lost.")))}
                 else {self.listen()}
             }
         }
@@ -113,11 +113,11 @@ final class PhoneMic {
         observers=[
             center.addObserver(forName:AVAudioSession.interruptionNotification,object:nil,queue:.main) { [weak self] note in
                 let kind=note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-                if kind == AVAudioSession.InterruptionType.began.rawValue {self?.finish(.dropped("Mic bị ứng dụng khác tạm dừng."))}
+                if kind == AVAudioSession.InterruptionType.began.rawValue {self?.finish(.dropped(localized("Another app paused the microphone.")))}
             },
             center.addObserver(forName:.AVAudioEngineConfigurationChange,object:engine,queue:.main) { [weak self] _ in
                 guard let self=self,!self.engine.isRunning else{return}
-                self.finish(.dropped("Thiết bị âm thanh vừa thay đổi."))
+                self.finish(.dropped(localized("The audio device changed.")))
             }
         ]
     }
@@ -131,7 +131,7 @@ final class PhoneMic {
             let format=input.outputFormat(forBus:0)
             guard format.sampleRate>0,format.channelCount>0,
                   let pcm=AVAudioFormat(commonFormat:.pcmFormatInt16,sampleRate:16000,channels:1,interleaved:false),
-                  let convert=AVAudioConverter(from:format,to:pcm) else {finish(.dropped("Không mở được mic."));return}
+                  let convert=AVAudioConverter(from:format,to:pcm) else {finish(.dropped(localized("Could not open the microphone.")));return}
             var waiting=Data()
             var blocked:Date?
             input.installTap(onBus:0,bufferSize:1024,format:format){ [weak self] buffer,_ in
@@ -153,7 +153,7 @@ final class PhoneMic {
                     let since=blocked ?? Date()
                     blocked=since
                     if Date().timeIntervalSince(since)>4 {
-                        DispatchQueue.main.async {[weak self] in self?.finish(.dropped("Kết nối mic bị ngắt."))}
+                        DispatchQueue.main.async {[weak self] in self?.finish(.dropped(localized("The microphone connection was lost.")))}
                     }
                     return
                 }
@@ -162,13 +162,13 @@ final class PhoneMic {
                     // Always return the slot: iOS crashes when a semaphore in use goes away.
                     slots.signal()
                     guard let self=self else{return}
-                    if error != nil {DispatchQueue.main.async {self.finish(.dropped("Kết nối mic bị ngắt."))}}
+                    if error != nil {DispatchQueue.main.async {self.finish(.dropped(localized("The microphone connection was lost.")))}}
                 })
             }
             installed=true
             engine.prepare();try engine.start()
             streaming=true;watchAudio();state?(.live)
-        }catch{finish(.dropped("Không mở được mic. Kiểm tra quyền micro."))}
+        }catch{finish(.dropped(localized("Could not open the microphone. Check microphone access.")))}
     }
     func stop() { finish(.ended("")) }
     private func finish(_ event:MicEvent) {

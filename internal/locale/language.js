@@ -3,9 +3,10 @@
 function pageLanguage(words) {
   const button = document.querySelector("#language");
   const key = "syncvoice-language";
-  let english = false;
+  // English unless this browser was switched to Vietnamese.
+  let english = true;
   try {
-    english = localStorage.getItem(key) === "en";
+    english = localStorage.getItem(key) !== "vi";
   } catch {
     // The language can still be switched for the open page.
   }

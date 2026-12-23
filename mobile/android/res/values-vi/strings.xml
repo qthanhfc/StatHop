@@ -23,6 +23,7 @@
     <string name="offline">Chưa liên lạc được với máy tính. Kiểm tra Wi-Fi và StatHop trên máy tính.</string>
     <string name="local_save_failed">Chưa lưu được đoạn chữ trên điện thoại. Hãy thử lại.</string>
     <string name="message_key">message</string>
+    <string name="speech_language">vi-VN</string>
     <string name="mic_title">Mic StatHop (thử nghiệm)</string>
     <string name="mic_pc">Mic cho Windows</string>
     <string name="mic_link">Dán liên kết mic từ Windows</string>

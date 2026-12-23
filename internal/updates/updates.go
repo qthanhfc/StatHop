@@ -20,7 +20,9 @@ var Version = "dev"
 const (
 	repository = "https://github.com/qthanhfc/StatHop"
 	endpoint   = "https://api.github.com/repos/qthanhfc/StatHop/releases/latest"
-	maxBody    = 1 << 20
+	// The newest releases of any kind, which is the only list with prereleases.
+	betaEndpoint = "https://api.github.com/repos/qthanhfc/StatHop/releases?per_page=20"
+	maxBody      = 1 << 20
 )
 
 type State string
@@ -55,8 +57,9 @@ func initial(current string) Status {
 
 // Check performs one bounded request. Call it in a background goroutine with the
 // application's lifetime context, rather than on a UI thread or a polling route.
-func Check(ctx context.Context) Status {
-	return check(ctx, Version, runtime.GOOS, runtime.GOARCH, newClient())
+// With beta, it also offers prereleases.
+func Check(ctx context.Context, beta bool) Status {
+	return check(ctx, Version, runtime.GOOS, runtime.GOARCH, beta, newClient())
 }
 
 func newClient() *http.Client {
@@ -80,14 +83,18 @@ type release struct {
 	} `json:"assets"`
 }
 
-func check(ctx context.Context, current, goos, goarch string, client *http.Client) Status {
+func check(ctx context.Context, current, goos, goarch string, beta bool, client *http.Client) Status {
 	result := initial(current)
 	installed, ok := parseVersion(current)
 	if !ok {
 		return result
 	}
 	result.State = Unavailable
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	address := endpoint
+	if beta {
+		address = betaEndpoint
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return result
 	}
@@ -106,12 +113,8 @@ func check(ctx context.Context, current, goos, goarch string, client *http.Clien
 	if err != nil || len(body) > maxBody {
 		return result
 	}
-	var latest release
-	if json.Unmarshal(body, &latest) != nil || latest.Draft || latest.Prerelease {
-		return result
-	}
-	published, ok := parseVersion(latest.Tag)
-	if !ok || published.prerelease {
+	latest, published, ok := newest(body, beta)
+	if !ok {
 		return result
 	}
 	result.State, result.LatestVersion = Current, latest.Tag
@@ -136,6 +139,33 @@ func check(ctx context.Context, current, goos, goarch string, client *http.Clien
 	return result
 }
 
+// newest picks the release to offer. The beta list can hold drafts, older
+// releases and tags from other tools, so every entry is checked.
+func newest(body []byte, beta bool) (latest release, published version, ok bool) {
+	var releases []release
+	if beta {
+		if json.Unmarshal(body, &releases) != nil {
+			return latest, published, false
+		}
+	} else {
+		var single release
+		if json.Unmarshal(body, &single) != nil {
+			return latest, published, false
+		}
+		releases = append(releases, single)
+	}
+	for _, candidate := range releases {
+		number, valid := parseVersion(candidate.Tag)
+		if !valid || candidate.Draft || !beta && (candidate.Prerelease || number.pre != "") {
+			continue
+		}
+		if !ok || number.newerThan(published) {
+			latest, published, ok = candidate, number, true
+		}
+	}
+	return latest, published, ok
+}
+
 func assetName(tag, goos, goarch string) string {
 	var target string
 	switch goos + "/" + goarch {
@@ -156,12 +186,12 @@ func assetName(tag, goos, goarch string) string {
 }
 
 type version struct {
-	core       [3]uint64
-	prerelease bool
+	core [3]uint64
+	pre  string
 }
 
 // Only the vMAJOR.MINOR.PATCH[-prerelease] tags accepted by our build script are
-// relevant here. Release candidates never trigger a stable-update notification.
+// relevant here. Release candidates trigger a notification only in the beta channel.
 func parseVersion(tag string) (version, bool) {
 	var result version
 	if !strings.HasPrefix(tag, "v") {
@@ -194,7 +224,7 @@ func parseVersion(tag string) (version, bool) {
 			}
 		}
 	}
-	result.prerelease = hasPre
+	result.pre = pre
 	return result, true
 }
 
@@ -210,13 +240,36 @@ func digits(value string) bool {
 	return true
 }
 
-// The published candidate is always stable, so only the numeric core and the
-// installed build's prerelease flag affect this comparison.
-func (v version) newerThan(installed version) bool {
+// newerThan follows Semantic Versioning: a release comes after its prereleases.
+func (v version) newerThan(other version) bool {
 	for i, part := range v.core {
-		if part != installed.core[i] {
-			return part > installed.core[i]
+		if part != other.core[i] {
+			return part > other.core[i]
 		}
 	}
-	return !v.prerelease && installed.prerelease
+	if v.pre == "" || other.pre == "" {
+		return v.pre == "" && other.pre != ""
+	}
+	a, b := strings.Split(v.pre, "."), strings.Split(other.pre, ".")
+	for i := range min(len(a), len(b)) {
+		if order := comparePre(a[i], b[i]); order != 0 {
+			return order > 0
+		}
+	}
+	return len(a) > len(b)
+}
+
+// comparePre puts numbers before words and compares numbers by value. Leading
+// zeros were refused earlier, so a longer number is a larger one.
+func comparePre(a, b string) int {
+	if digits(a) != digits(b) {
+		if digits(a) {
+			return -1
+		}
+		return 1
+	}
+	if digits(a) && len(a) != len(b) {
+		return len(a) - len(b)
+	}
+	return strings.Compare(a, b)
 }

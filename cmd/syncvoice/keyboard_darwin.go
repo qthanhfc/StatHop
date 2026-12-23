@@ -36,12 +36,12 @@ func platformKeyboard() (localui.Keyboard, error) {
 	const frameworks = "/System/Library/Frameworks/"
 	graphics, err := purego.Dlopen(frameworks+"CoreGraphics.framework/CoreGraphics", purego.RTLD_NOW|purego.RTLD_LOCAL)
 	if err != nil {
-		return localui.Keyboard{}, fmt.Errorf("mở CoreGraphics: %w", err)
+		return localui.Keyboard{}, fmt.Errorf("open CoreGraphics: %w", err)
 	}
 	foundation, err := purego.Dlopen(frameworks+"CoreFoundation.framework/CoreFoundation", purego.RTLD_NOW|purego.RTLD_LOCAL)
 	if err != nil {
 		purego.Dlclose(graphics)
-		return localui.Keyboard{}, fmt.Errorf("mở CoreFoundation: %w", err)
+		return localui.Keyboard{}, fmt.Errorf("open CoreFoundation: %w", err)
 	}
 
 	symbols := []struct {
@@ -63,7 +63,7 @@ func platformKeyboard() (localui.Keyboard, error) {
 		if err != nil {
 			purego.Dlclose(foundation)
 			purego.Dlclose(graphics)
-			return localui.Keyboard{}, fmt.Errorf("nạp %s: %w", symbol.name, err)
+			return localui.Keyboard{}, fmt.Errorf("load %s: %w", symbol.name, err)
 		}
 		purego.RegisterFunc(symbol.target, address)
 	}

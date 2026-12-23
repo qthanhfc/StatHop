@@ -107,6 +107,7 @@ func (d *desktop) configSummary(c configFile) string {
 		}
 	}
 	add(c.Preferences != nil, "ngôn ngữ", "language")
+	add(c.Display != nil, "giờ, đơn vị và giao diện điện thoại", "clock, units and phone appearance")
 	add(c.Limits != nil, "hạn mức nhận tệp", "file limits")
 	add(c.Remote != nil, "điều khiển từ xa", "remote control")
 	if c.Shortcuts != nil {
@@ -115,6 +116,9 @@ func (d *desktop) configSummary(c configFile) string {
 	add(c.Layouts != nil, "bố cục", "layouts")
 	if c.Alerts != nil {
 		add(true, fmt.Sprintf("%d cảnh báo", len(c.Alerts.Rules)), fmt.Sprintf("%d alerts", len(c.Alerts.Rules)))
+	}
+	if c.Agenda != nil {
+		add(true, fmt.Sprintf("%d nhắc việc", len(c.Agenda.Reminders)), fmt.Sprintf("%d reminders", len(c.Agenda.Reminders)))
 	}
 	add(c.Weather != nil, "khu vực thời tiết", "weather location")
 	add(c.GitHub != nil, "GitHub CI", "GitHub CI")

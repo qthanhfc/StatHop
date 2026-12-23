@@ -95,10 +95,10 @@ func Run(ctx context.Context, name string, keyboard Keyboard, openBrowser func(s
 	go func() { done <- server.Serve(listener) }()
 
 	address := "http://" + desk.address + "/#" + desk.token
-	fmt.Println("StatHop · Bảng điều khiển / Control panel")
+	fmt.Println("StatHop · Control panel / Bảng điều khiển")
 	fmt.Println(address)
 	if err := openBrowser(address); err != nil {
-		fmt.Println("Mở địa chỉ trên trong trình duyệt. / Open the address above in your browser.")
+		fmt.Println("Open the address above in your browser. / Mở địa chỉ trên trong trình duyệt.")
 	}
 
 	select {
@@ -116,7 +116,7 @@ func Run(ctx context.Context, name string, keyboard Keyboard, openBrowser func(s
 }
 
 func (c *controller) checkForUpdates(ctx context.Context) {
-	status := updates.Check(ctx)
+	status := updates.Check(ctx, false)
 	if ctx.Err() != nil {
 		return
 	}

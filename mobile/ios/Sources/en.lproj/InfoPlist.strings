@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Scans the microphone code you create on your computer to connect.";
+"NSMicrophoneUsageDescription" = "Records only when you start the PC microphone or dictation.";
+"NSSpeechRecognitionUsageDescription" = "Recognizes your speech on this device to create a draft.";
+"NSLocalNetworkUsageDescription" = "Connects directly to your StatHop Windows PC on the same network.";

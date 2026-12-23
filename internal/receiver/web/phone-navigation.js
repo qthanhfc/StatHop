@@ -23,7 +23,7 @@ const phoneNavigationWords = {
   mouseOffline: ["Kết nối lại với PC để tiếp tục dùng chuột.", "Reconnect to the PC to use the trackpad again."],
 };
 
-function phoneNavigation({ language, trackpad, media, scanner, orientation, setDashboard }) {
+function phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen, setDashboard }) {
   const names = ["text", "images", "mouse", "media"];
   const buttons = names.map((name) => document.querySelector("#tab-" + name));
   const panels = names.map((name) => document.querySelector("#panel-" + name));
@@ -46,6 +46,9 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
   const shade = document.querySelector("#mode-shade");
   const trigger = document.querySelector("#db-host-title");
   const layoutTrigger = document.querySelector("#db-layout-mode");
+  const calendarTrigger = document.querySelector("#cal-menu");
+  const dots = document.querySelector("#page-dots");
+  const pages = ["calendar", "board", "control"].map(name => [name, document.querySelector("#dot-" + name)]);
   const mode = name => document.querySelector("#mode-" + name);
   const scanPage = document.querySelector("#panel-ocr");
   const root = document.documentElement;
@@ -82,6 +85,8 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
     rail.hidden = !(expanded || workspace || docked);
     trigger.setAttribute("aria-expanded", String(expanded));
     layoutTrigger?.setAttribute("aria-expanded", String(expanded));
+    calendarTrigger.setAttribute("aria-expanded", String(expanded));
+    root.dataset.home = state.dashboard ? state.page : "";
     const active = state.dashboard ? "dash" : selectedMode();
     for (const [key, vi, en] of [["dash", "Bảng", "Board"], ["text", "Văn bản", "Text"],
       ["control", "Điều khiển", "Control"], ["ocr", "OCR", "OCR"], ["files", "Tệp", "Files"]]) {
@@ -109,8 +114,34 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
       ? (language.english ? "Reconnect to use" : "Kết nối lại để dùng") : denied;
     document.querySelector("#pc-reconnect").hidden = !state.offline;
     document.querySelector("#pc-reconnect").textContent = language.text("reconnect");
+    renderDots(workspace);
     document.querySelector("#rights-empty").hidden = !available() || state.canType || state.images || state.inbox || state.trackpad || state.media;
     document.querySelector("#rights-empty").textContent = language.english ? "Ask the computer to grant access in Devices." : "Mở Thiết bị trên máy tính để cấp quyền cho điện thoại.";
+  }
+
+  // The dots show the pages that a horizontal swipe reaches.
+  function renderDots(workspace) {
+    const here = state.dashboard ? state.page : workspace && controlling() ? "control" : "";
+    dots.setAttribute("aria-label", language.english ? "Pages" : "Trang");
+    dots.hidden = !here || !state.canDashboard || expanded;
+    for (const [name, dot] of pages) {
+      dot.hidden = name === "control" && !(state.trackpad || state.media);
+      dot.setAttribute("aria-label", name === "calendar" ? (language.english ? "Calendar" : "Lịch") :
+        name === "board" ? (language.english ? "Board" : "Bảng") : (language.english ? "Control" : "Điều khiển"));
+      if (name === here) dot.setAttribute("aria-current", "page");
+      else dot.removeAttribute("aria-current");
+    }
+  }
+
+  function goTo(name) {
+    if (name === "control") openMode("control");
+    else showHome(name);
+  }
+
+  // The control on the current page that opens the features in landscape.
+  function railTrigger() {
+    if (state.page === "calendar") return calendarTrigger;
+    return layoutTrigger && !layoutTrigger.hidden ? layoutTrigger : trigger;
   }
 
   function closeRail() {
@@ -127,21 +158,30 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
 
   trigger.addEventListener("click", openRail);
   layoutTrigger?.addEventListener("click", openRail);
+  calendarTrigger.addEventListener("click", openRail);
+  for (const [name, dot] of pages) dot.addEventListener("click", () => goTo(name));
+  document.querySelector("#db-open-calendar").addEventListener("click", () => showHome("calendar"));
   trigger.addEventListener("keydown", event => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openRail(); }
   });
   shade.addEventListener("click", closeRail);
   document.addEventListener("keydown", event => {
-    if (expanded && event.key === "Escape") { closeRail(); (layoutTrigger && !layoutTrigger.hidden ? layoutTrigger : trigger).focus(); }
+    if (expanded && event.key === "Escape") { closeRail(); railTrigger().focus(); }
   });
-  function returnToDashboard() {
-    if (state.dashboard) return closeRail();
+  function showHome(page) {
+    if (state.dashboard) {
+      closeRail();
+      if (state.page === page || !state.canDashboard) return;
+      setDashboard(true, page);
+      window.scrollTo?.(0, 0);
+      return;
+    }
     if (!state.canDashboard) return;
     if (editing()) document.activeElement.blur();
     fullscreen.update(false);
     trackpad.setVisible(false);
     media.setVisible(false);
-    setDashboard(true);
+    setDashboard(true, page);
   }
   // Keep the bar above the keyboard until the selected action handles blur.
   rail.addEventListener("pointerdown", event => {
@@ -149,7 +189,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
       event.preventDefault();
     }
   });
-  mode("dash").addEventListener("click", returnToDashboard);
+  mode("dash").addEventListener("click", () => showHome("board"));
 
   function openMode(key) {
     if (mode(key).disabled) return;
@@ -167,16 +207,15 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
     mode(key).addEventListener("click", () => openMode(key));
   }
   phonePageSwipe({
-    direction() {
-      if (expanded || settings.open || state.pairingView || !state.connected ||
-          state.offline || root.dataset.trackpadExpanded === "true") return 0;
-      if (state.dashboard) return mode("control").disabled ? 0 : -1;
-      return controlling() && state.canDashboard ? 1 : 0;
+    // The page to the left follows a swipe to the right.
+    target(sign) {
+      if (expanded || settings.open || sheetOpen() || state.pairingView || !state.connected ||
+          state.offline || root.dataset.trackpadExpanded === "true") return "";
+      const here = state.dashboard ? state.page : controlling() && state.canDashboard ? "control" : "";
+      const next = here && pages[pages.findIndex(([name]) => name === here) - sign]?.[0];
+      return !next || next === "control" && mode("control").disabled || !state.canDashboard ? "" : next;
     },
-    switchPage(direction) {
-      if (direction < 0) openMode("control");
-      else returnToDashboard();
-    },
+    switchPage: goTo,
   });
   document.querySelector("#scan-open").addEventListener("click", () => {
     if (state.documents && available()) select("ocr", false);
@@ -343,7 +382,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
   closeSettings.addEventListener("click", () => settings.close());
   settings.addEventListener("close", () => {
     if (state.dashboard) {
-      (rail.hidden ? trigger : settingsInvoker || trigger).focus();
+      (rail.hidden ? railTrigger() : settingsInvoker || railTrigger()).focus();
       syncViewport();
       return;
     }
@@ -395,18 +434,17 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, setD
   };
 }
 
-function phonePageSwipe({ direction, switchPage }) {
-  const dashboard = document.querySelector("#phone-dashboard");
-  const workspace = document.querySelector("body > main:first-of-type");
+function phonePageSwipe({ target, switchPage }) {
+  const surfaces = { board: "#phone-dashboard", calendar: "#phone-calendar", control: "body > main:first-of-type" };
+  for (const name in surfaces) surfaces[name] = document.querySelector(surfaces[name]);
   const reserved = "#trackpad-area, .trackpad-buttons, #trackpad-options, #media-volume, dialog, input, textarea, select, [contenteditable]";
   let swipe, animation;
 
   document.addEventListener("touchstart", event => {
     swipe = undefined;
-    const sign = direction();
-    if (!sign || event.touches.length !== 1 || event.target.closest?.(reserved)) return;
+    if (!target(1) && !target(-1) || event.touches.length !== 1 || event.target.closest?.(reserved)) return;
     const { identifier, clientX, clientY } = event.touches[0];
-    swipe = { identifier, clientX, clientY, sign };
+    swipe = { identifier, clientX, clientY };
   }, { passive: true });
 
   document.addEventListener("touchmove", event => {
@@ -422,11 +460,10 @@ function phonePageSwipe({ direction, switchPage }) {
       swipe = undefined;
       return;
     }
-    // Claim only horizontal movement toward an available screen. Chromium can
+    // Claim only horizontal movement toward an available page. Chromium can
     // make touchend non-cancelable once it starts handling a gesture itself.
-    const forward = x * swipe.sign;
-    const horizontal = forward >= 12 && forward >= Math.abs(y) * 1.5;
-    if (event.cancelable && direction() === swipe.sign && (swipe.claimed || horizontal)) {
+    const horizontal = Math.abs(x) >= 12 && Math.abs(x) >= Math.abs(y) * 1.5 && target(Math.sign(x));
+    if (event.cancelable && (swipe.claimed || horizontal)) {
       event.preventDefault();
       swipe.claimed = true;
     }
@@ -436,21 +473,20 @@ function phonePageSwipe({ direction, switchPage }) {
   document.addEventListener("touchend", event => {
     const start = swipe;
     swipe = undefined;
-    if (!start || direction() !== start.sign || event.touches.length) return;
+    if (!start || event.touches.length) return;
     if (!start.claimed && !event.cancelable) return;
     const touch = event.changedTouches[0];
     if (!touch || touch.identifier !== start.identifier) return;
-    const distance = (touch.clientX - start.clientX) * start.sign;
-    if (distance < 56 || distance < Math.abs(touch.clientY - start.clientY) * 1.5) return;
+    const x = touch.clientX - start.clientX, sign = Math.sign(x), next = sign && target(sign);
+    if (!next || Math.abs(x) < 56 || Math.abs(x) < Math.abs(touch.clientY - start.clientY) * 1.5) return;
 
     // The horizontal swipe owns this gesture. Do not let its final touch also tap a button.
     if (event.cancelable) event.preventDefault();
-    switchPage(start.sign);
+    switchPage(next);
     animation?.cancel();
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
-    const nextPage = start.sign < 0 ? workspace : dashboard;
-    animation = nextPage?.animate?.([
-      { transform: `translateX(${-start.sign * 30}px)`, opacity: .85 },
+    animation = surfaces[next]?.animate?.([
+      { transform: `translateX(${-sign * 30}px)`, opacity: .85 },
       { transform: "translateX(0)", opacity: 1 },
     ], { duration: 190, easing: "ease-out" });
   }, { passive: false });

@@ -89,7 +89,6 @@ function phoneMedia({ language, request, token, unauthorized }) {
     captureURL = URL.createObjectURL(blob);
     const link = document.querySelector("#sys-capture-save");
     link.href = captureURL;
-    link.textContent = language.english ? "Save screenshot" : "Lưu ảnh chụp";
     link.hidden = false;
   }
 
@@ -173,11 +172,12 @@ function phoneMedia({ language, request, token, unauthorized }) {
     volumeUp.setAttribute("aria-label", language.text("mediaVolumeUp"));
     const percent = volumeAvailable ? info.volume + "%" : "";
     if (level.textContent !== percent) level.textContent = percent;
+    get("speaker").setAttribute("aria-label", (language.text("mediaVolume") + " " + percent).trim());
+    document.querySelector("#sys-capture-save").textContent = language.english ? "Save screenshot" : "Lưu ảnh chụp";
     volumeProgress.hidden = !volumeAvailable;
     if (volumeAvailable) {
       volumeProgress.value = info.volume;
       volumeSwipe.style.setProperty("--volume", percent);
-      get("speaker").setAttribute("aria-label", language.text("mediaVolume") + " " + percent);
     }
     const muteAvailable = volumeAvailable && typeof info.muted === "boolean";
     mute.hidden = !muteAvailable;
@@ -227,8 +227,8 @@ function phoneMedia({ language, request, token, unauthorized }) {
     ["claude", "claude"], ["slack", "slack"],
     ["ghi chú", "notes"], ["notes", "notes"], ["notepad", "notes"],
   ]);
-  function shortcutIcon(initial, name) {
-    const key = shortcuts.get(name.trim().toLowerCase());
+  function shortcutIcon(initial, name, known) {
+    const key = known || shortcuts.get(name.trim().toLowerCase());
     if (key) initial.dataset.icon = key;
     const glyph = key && get("icon-" + key)?.content;
     if (glyph) initial.append(glyph.cloneNode(true));
@@ -265,10 +265,10 @@ function phoneMedia({ language, request, token, unauthorized }) {
         image.hidden = true;
         initial.className = "media-app-initial";
         initial.setAttribute("aria-hidden", "true");
-        shortcutIcon(initial, app.name);
+        shortcutIcon(initial, app.name, app.glyph);
         label.textContent = app.name;
         button.append(initial, image, label);
-        if (app.color) initial.dataset.color = app.color;
+        if (app.color) initial.dataset.color = image.dataset.color = app.color;
         button.addEventListener("click", () => {
           if (button.disabled) return;
           if (app.confirm && !window.confirm((language.english ? "Run shortcut on the PC?\n" : "Chạy lối tắt trên PC?\n") + app.name)) return;
@@ -277,7 +277,8 @@ function phoneMedia({ language, request, token, unauthorized }) {
         row.append(button);
         const tile = { button, image, initial };
         appTiles.set(app.id, tile);
-        void loadIcon(app.id, tile, iconRequests.signal);
+        // Key shortcuts only have their built-in picture.
+        if (!app.glyph || app.glyph === "browser") void loadIcon(app.id, tile, iconRequests.signal);
         return row;
       }), add);
     }

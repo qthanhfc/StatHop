@@ -91,6 +91,11 @@ type SendOptions struct {
 	RemoteLAN           netip.Prefix
 	OutboundFiles       bool
 	Dashboard           func() overview.PhoneDashboard
+	Calendar            CalendarOptions
+	Appearance          func() ui.Appearance
+	// ConfirmPairing asks a new phone for the number passed to PairingCode.
+	ConfirmPairing func() bool
+	PairingCode    func(*Server, PairingCode)
 	// Log receives connection and delivery results without their content.
 	Log *slog.Logger
 }
@@ -165,6 +170,7 @@ type Server struct {
 	mu           sync.Mutex
 	closed       bool
 	code         string
+	confirming   *pendingPairing
 	pairAccess   Access
 	pairLifetime time.Duration
 	deadline     time.Time
@@ -395,6 +401,7 @@ func (s *Server) NewPairingFor(rights Access, lifetime time.Duration) (url strin
 		return "", time.Time{}
 	}
 	s.pairAccess, s.pairLifetime = rights, lifetime
+	s.endConfirmLocked()
 	var random [pairingBytes]byte
 	rand.Read(random[:])
 	s.code = base64.RawURLEncoding.EncodeToString(random[:])
@@ -407,6 +414,7 @@ func (s *Server) CancelPairing() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.code = ""
+	s.endConfirmLocked()
 }
 
 func (s *Server) Origin() string { return s.origin }
@@ -476,6 +484,7 @@ func (s *Server) RevokeAll() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.code = ""
+	s.endConfirmLocked()
 	var err error
 	if store := s.options.Remembered; store != nil {
 		err = store.ForgetAll()
@@ -492,6 +501,7 @@ func (s *Server) Close() {
 	s.mu.Lock()
 	s.closed = true
 	s.code = ""
+	s.endConfirmLocked()
 	s.releaseTrackpad(nil)
 	for token, session := range s.sessions {
 		s.revokeLocked(token, session)
@@ -550,6 +560,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		Code        string `json:"code"`
 		Token       string `json:"token"`
 		RememberKey string `json:"rememberKey,omitempty"`
+		Confirm     string `json:"confirm,omitempty"`
 	}
 	if !readJSON(w, r, &input) {
 		return
@@ -565,7 +576,14 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	token, expires, ok := s.claimPairing(input.Code, input.Token, r.UserAgent(), input.RememberKey)
+	s.mu.Lock()
+	if status, answer := s.confirmPairingLocked(input.Code, input.Token, r.UserAgent(), input.Confirm); status != 0 {
+		s.mu.Unlock()
+		writeJSON(w, status, answer)
+		return
+	}
+	token, expires, ok := s.claimPairingLocked(input.Code, input.Token, r.UserAgent(), input.RememberKey)
+	s.mu.Unlock()
 	if !ok {
 		s.log().Warn("pairing refused", "reason", "expired or used code")
 		writeJSON(w, http.StatusGone, errorInfo{"pair_expired"})
@@ -577,9 +595,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	s.sessionResponse(w, token, token != input.Token)
 }
 
-func (s *Server) claimPairing(code, token, userAgent, rememberKey string) (sessionToken string, expires time.Time, ok bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *Server) claimPairingLocked(code, token, userAgent, rememberKey string) (sessionToken string, expires time.Time, ok bool) {
 	switch {
 	case s.closed:
 		return "", time.Time{}, false
@@ -692,6 +708,7 @@ func (s *Server) sessionResponse(w http.ResponseWriter, token string, includeTok
 		Media         bool                 `json:"media,omitempty"`
 		Inbox         bool                 `json:"inbox,omitempty"`
 		Dashboard     bool                 `json:"dashboard,omitempty"`
+		Style         string               `json:"style"`
 	}{
 		sessionInfo:   info,
 		Output:        output,
@@ -708,6 +725,7 @@ func (s *Server) sessionResponse(w http.ResponseWriter, token string, includeTok
 		Media:         s.options.Media.available() && session.access&(UseMedia|OpenApps) != 0,
 		Inbox:         s.options.OutboundFiles && session.access.Has(ReceiveFiles),
 		Dashboard:     s.options.Dashboard != nil && session.access.Has(ViewDashboard),
+		Style:         s.appearance().Version(),
 	})
 }
 

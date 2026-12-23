@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-//go:embed studio.css dashboard-fonts/*.woff2
+//go:embed studio.css theme-light.css theme-oled.css dashboard-fonts/*.woff2
 var assets embed.FS
 
 //go:embed stathop-icon-64.png
@@ -31,6 +31,9 @@ func DesktopStyles() string {
 	fonts, _ := assets.ReadDir("dashboard-fonts")
 	for _, file := range fonts {
 		name := file.Name()
+		if strings.HasPrefix(name, "space-") {
+			continue // Only the phone offers this number font.
+		}
 		family, weight := "Inter", "100 900"
 		if strings.HasPrefix(name, "jetbrains-") {
 			family, weight = "JetBrains Mono", "100 800"

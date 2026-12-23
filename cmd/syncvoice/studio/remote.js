@@ -147,3 +147,7 @@ for (const [id,key] of [["remote-media-source","source"],["remote-media-device",
 }
 byID("remote-media-cover").addEventListener("change", event => action("media-setting", 0, "", {Key:"cover", Value:String(event.target.checked)}));
 for (const el of document.querySelectorAll("[data-system-setting]")) el.addEventListener("change", () => action("system-setting", 0, "", {Key:el.dataset.systemSetting, Value:String(el.checked)}));
+
+// Last script on the page: every label exists and the saved language shows before the first Go snapshot.
+const applyStudioLanguage = bindStudioLabels();
+applyStudioLanguage(document.documentElement.lang === "en");

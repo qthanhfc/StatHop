@@ -35,11 +35,13 @@ type configFile struct {
 	Created time.Time `json:"created"`
 
 	Preferences *configPreferences     `json:"preferences,omitempty"`
+	Display     *displayOptions        `json:"display,omitempty"`
 	Limits      *imagestore.Policy     `json:"limits,omitempty"`
 	Remote      *configRemote          `json:"remote,omitempty"`
 	Shortcuts   *[]windowsMediaApp     `json:"shortcuts,omitempty"`
 	Layouts     *studioLayoutFile      `json:"layouts,omitempty"`
 	Alerts      *configAlerts          `json:"alerts,omitempty"`
+	Agenda      *configAgenda          `json:"agenda,omitempty"`
 	Weather     *overview.WeatherPlace `json:"weather,omitempty"`
 	GitHub      *configGitHub          `json:"github,omitempty"`
 	VPS         *configVPS             `json:"vps,omitempty"`
@@ -65,6 +67,17 @@ type configAlerts struct {
 	Quiet bool                 `json:"quiet"`
 	Start int                  `json:"start"`
 	End   int                  `json:"end"`
+}
+
+// configAgenda has no connected calendar and no notices for single events.
+type configAgenda struct {
+	Reminders  []overview.Reminder  `json:"reminders"`
+	Countdowns []overview.Countdown `json:"countdowns"`
+	Lead       int                  `json:"lead"`
+}
+
+func (a configAgenda) agenda() overview.Agenda {
+	return overview.Agenda{Reminders: a.Reminders, Countdowns: a.Countdowns, Lead: a.Lead}
 }
 
 type configGitHub struct {
@@ -94,6 +107,8 @@ func (d *desktop) exportConfig(now time.Time) configFile {
 		preferences.Output = &option
 	}
 	config.Preferences = &preferences
+	display := d.options.displayOptions
+	config.Display = &display
 	if d.images != nil {
 		policy := d.images.Policy()
 		config.Limits = &policy
@@ -117,6 +132,8 @@ func (d *desktop) exportConfig(now time.Time) configFile {
 	if alerts := d.studio.alerts.file; alerts.Rules != nil {
 		config.Alerts = &configAlerts{Rules: alerts.Rules, Quiet: alerts.Quiet, Start: alerts.Start, End: alerts.End}
 	}
+	agenda := d.agenda.snapshot()
+	config.Agenda = &configAgenda{Reminders: agenda.Reminders, Countdowns: agenda.Countdowns, Lead: agenda.Lead}
 	if o.weatherPlace.Valid() {
 		place := o.weatherPlace
 		config.Weather = &place
@@ -165,6 +182,9 @@ func (c configFile) valid() bool {
 	if p := c.Preferences; p != nil && !slices.Contains(desktopSessionLengths[:], time.Duration(p.SessionHours)*time.Hour) {
 		return false
 	}
+	if c.Display != nil && !c.Display.valid() {
+		return false
+	}
 	if c.Limits != nil && !c.Limits.Valid() {
 		return false
 	}
@@ -191,6 +211,9 @@ func (c configFile) valid() bool {
 		return false
 	}
 	if a := c.Alerts; a != nil && !validAlertFile(alertFile{Rules: a.Rules, Quiet: a.Quiet, Start: a.Start, End: a.End}) {
+		return false
+	}
+	if c.Agenda != nil && !c.Agenda.agenda().Valid() {
 		return false
 	}
 	if c.Weather != nil && !c.Weather.Valid() {
@@ -254,6 +277,11 @@ func (d *desktop) applyConfig(c configFile, now time.Time) configResult {
 		}
 		section("preferences", d.writePreferences())
 	}
+	if c.Display != nil {
+		d.options.displayOptions = *c.Display
+		d.publishOptions()
+		section("appearance", d.writePreferences())
+	}
 	if c.Limits != nil && d.images != nil {
 		section("limits", d.images.SetPolicy(*c.Limits))
 	}
@@ -306,6 +334,9 @@ func (d *desktop) applyConfig(c configFile, now time.Time) configResult {
 			clear(alerts.resets)
 		}
 		section("alerts", err)
+	}
+	if c.Agenda != nil {
+		section("reminders", d.agenda.replace(c.Agenda.agenda()))
 	}
 	if c.Weather != nil {
 		section("weather", d.setWeatherPlace(*c.Weather))

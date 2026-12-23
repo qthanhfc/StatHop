@@ -128,7 +128,7 @@ func (d *desktop) showReceivedHistory(err error) {
 	if hasFiles {
 		inbox.list.SetCurrentIndex(0)
 		d.recentFile = inbox.model.files[0].Path
-		d.fileLocationAction.SetEnabled(true)
+		d.fileLocationAction.SetEnabled(!d.locked)
 	}
 	if inbox.historyError {
 		d.receivedStatus("Không cập nhật được lịch sử Đã nhận trên đĩa.", "Could not update the received file history on disk.")

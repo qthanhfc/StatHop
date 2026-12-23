@@ -22,7 +22,7 @@ func (d *desktop) sourcePCState() *studioSourcePC {
 		pc.Disks = append(pc.Disks, studioOption{Code: pc.Settings.Disk, Label: pc.Settings.Disk + " · " + d.text("Không khả dụng", "Unavailable"), Disabled: true})
 	}
 	pc.Disks = append(pc.Disks, studioOption{Code: "all", Label: d.text("Tất cả", "All drives")})
-	pc.Adapters = append(pc.Adapters, studioOption{Code: "auto", Label: d.text("Tự động", "Automatic")})
+	pc.Adapters = append(pc.Adapters, studioOption{Code: "auto", Label: d.text("Tự động", "Auto")})
 	selected := pc.Settings.Adapter == "auto"
 	for _, adapter := range host.current.Network.Adapters {
 		label := adapter.Name

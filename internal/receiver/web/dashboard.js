@@ -1,9 +1,8 @@
 "use strict";
 
-function phoneDashboard({ request, recheckSession, language, preview = false }) {
+function phoneDashboard({ request, recheckSession, language, showAppearance, theme, snapshot, preview = false }) {
   const root = document.documentElement;
   const page = document.querySelector("#phone-dashboard");
-  const theme = document.querySelector('meta[name="theme-color"]');
   const node = (id) => document.querySelector("#db-" + id);
   const background = node("background");
   const vpsStack = node("vps-stack");
@@ -23,7 +22,12 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   };
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const hours = (date) => two(date.getUTCHours()) + ":" + two(date.getUTCMinutes());
+  let display = {};
+  const clockTime = (date) => display.hour12 ? (date.getUTCHours() % 12 || 12) + ":" + two(date.getUTCMinutes()) :
+    two(date.getUTCHours()) + ":" + two(date.getUTCMinutes());
+  const halfDay = (date) => date.getUTCHours() < 12 ? say("SA", "AM") : say("CH", "PM");
+  const hours = (date) => clockTime(date) + (display.hour12 ? " " + halfDay(date) : "");
+  const degrees = (celsius) => sized(display.fahrenheit && Number.isFinite(celsius) ? celsius * 9 / 5 + 32 : celsius, "°");
   const range = (value, unit, divisor) => {
     if (!(value?.total > 0) || !Number.isFinite(value.used)) return dash;
     const show = (bytes) => String(Number((bytes / divisor).toFixed(1)));
@@ -37,10 +41,21 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
   let lastPoll = 0;
   let localClock;
   let timeZone = "";
+  let clockOffset;
+  let clockName = "";
+  let weatherLocation;
   let clockPlace = "Hà Nội";
+  // The default place has a saved Vietnamese name. Other places keep theirs.
+  const clockLabel = () => clockOffset === undefined ? clockName || placeLabel() : say("Giờ máy tính", "Computer time");
+  const placeLabel = () => clockPlace === "Hà Nội" ? say("Hà Nội", "Hanoi") : clockPlace;
 
-  function setDashboardLocation(location) {
-    const nextZone = typeof location?.timezone === "string" ? location.timezone : "";
+  // The clock follows the weather place unless Settings on the PC choose another zone.
+  function setDashboardLocation(location, choice = display) {
+    weatherLocation = location;
+    display = choice;
+    clockOffset = Number.isInteger(display.offsetMinutes) ? display.offsetMinutes : undefined;
+    const ownZone = clockOffset === undefined && typeof display.timezone === "string" ? display.timezone : "";
+    const nextZone = ownZone || (typeof location?.timezone === "string" ? location.timezone : "");
     if (timeZone !== nextZone) {
       timeZone = nextZone;
       localClock = undefined;
@@ -54,12 +69,14 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
       }
     }
     clockPlace = localClock && location?.name ? location.name : "Hà Nội";
-    node("clock-location").title = clockPlace;
-    node("weather-card").setAttribute("aria-label", say("Thời tiết · ", "Weather · ") + clockPlace);
+    clockName = ownZone && localClock ? ownZone.split("/").pop().replaceAll("_", " ") : "";
+    node("clock-location").title = clockLabel();
+    node("weather-card").setAttribute("aria-label", say("Thời tiết · ", "Weather · ") + placeLabel());
     clock(Date.now());
   }
 
   function dashboardDate(ms) {
+    if (clockOffset !== undefined) return new Date(ms + clockOffset * 60000);
     if (!localClock) return new Date(ms + 7 * 3600000);
     const parts = Object.fromEntries(localClock.formatToParts(ms).map(({ type, value }) => [type, value]));
     return new Date(Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second));
@@ -78,10 +95,10 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     const hour = local.getUTCHours();
     const seconds = local.getUTCSeconds();
     const progress = Math.round((hour * 60 + local.getUTCMinutes()) / 14.4);
-    put("clock-location", clockPlace + " · " + (localClock ? gmtOffset(now, local) : "GMT+7"));
-    put("clock", hours(local));
+    put("clock-location", clockLabel() + " · " + gmtOffset(now, local));
+    put("clock", clockTime(local));
     put("seconds", ":" + two(seconds));
-    put("period", hour < 12 ? say("Sáng", "Morning") : hour < 18 ? say("Chiều", "Afternoon") : say("Tối", "Evening"));
+    put("period", display.hour12 ? halfDay(local) : hour < 12 ? say("Sáng", "Morning") : hour < 18 ? say("Chiều", "Afternoon") : say("Tối", "Evening"));
     put("weekday", say(weekdays.vi, weekdays.en)[local.getUTCDay()]);
     put("date", local.getUTCDate() + say(" tháng " + (local.getUTCMonth() + 1) + ", ", " " + months[local.getUTCMonth()] + " ") + local.getUTCFullYear());
     put("day-percent", progress + "%");
@@ -166,8 +183,8 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
   }, { capture: true });
 
   function weather(w) {
-    put("weather-temperature", sized(w?.temperature, "°"));
-    put("weather-range", say("C", "H") + sized(w?.high, "°") + say(" · T", " · L") + sized(w?.low, "°"));
+    put("weather-temperature", degrees(w?.temperature));
+    put("weather-range", say("C", "H") + degrees(w?.high) + say(" · T", " · L") + degrees(w?.low));
     put("humidity", sized(w?.humidity, "%"));
     put("wind", sized(w?.wind, " km/h"));
     put("uv", sized(w?.uv, ""));
@@ -188,7 +205,7 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
       return Math.floor(minutes / 60) + say("g ", "h ") + two(minutes % 60) + say("p", "m");
     }
     const reset = dashboardDate(unix * 1000);
-    if (showDate) return two(reset.getUTCDate()) + "/" + two(reset.getUTCMonth() + 1) + " " + hours(reset);
+    if (showDate) return say(two(reset.getUTCDate()) + "/" + two(reset.getUTCMonth() + 1), reset.getUTCDate() + " " + months[reset.getUTCMonth()]) + " " + hours(reset);
     const day = say(reset.getUTCDay() === 0 ? "CN" : "T" + (reset.getUTCDay() + 1), weekdays.en[reset.getUTCDay()].slice(0, 3));
     return day + " " + hours(reset);
   }
@@ -275,7 +292,7 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
   function host(identity, fallbackName, online, hostSampleAge) {
     const age = Number.isFinite(hostSampleAge) ? hostSampleAge : Date.now() - Date.parse(identity?.updated);
     const data = online && age >= 0 && age < 15000 ? identity : null;
-    put("host-name", [identity?.name || fallbackName, identity?.os].filter(Boolean).join(" · ") || dash);
+    put("host-name", [identity?.name || !display.private && fallbackName, identity?.os].filter(Boolean).join(" · ") || dash);
     put("host-status", online ? say("Trực tuyến", "Online") : say("Mất kết nối", "Disconnected"));
     node("host-dot").dataset.status = online ? "ok" : "down";
     gauge("cpu", data?.cpu, "%", sized(data?.cpuClockGHz, " GHz", 1));
@@ -283,6 +300,7 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     gauge("gpu", data?.gpu, "%", range(data?.gpuMemory, "G", 2 ** 30));
     const heatSource = data?.temperatureSource === "gpu" ? "GPU" : Number.isFinite(data?.temperature) ? "CPU pkg" : say("Chưa có số liệu", "No data");
     gauge("heat", data?.temperature, "°", heatSource);
+    put("heat", degrees(data?.temperature));
     const drive = identity?.diskName;
     const driveLabel = drive === "all" ? say("Tất cả ổ", "All drives") : say("Ổ ", "Drive ") + (/^[A-Z]:$/.test(drive) ? drive : "C:");
     put("drive-name", driveLabel);
@@ -340,9 +358,9 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     service("ssl", "SSL", sslDays < 0 ? 0 : s?.ssl, sslDays !== null && sslDays <= 14);
   }
 
-  // Cards for sources added on the PC. They sit below the main grid, so adding
+  // A card for sources added on the PC. It sits below the main grid, so adding
   // one never moves or covers a widget that was placed there.
-  const extras = { calendar: node("calendar-card"), ci: node("ci-card"), ai: node("extra-ai-card") };
+  const extras = { ai: node("extra-ai-card") };
   let hiddenExtras = [];
 
   function extraRow(state, title, detail, meta) {
@@ -369,34 +387,9 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     return row;
   }
 
-  function extraNote(text) {
-    const row = document.createElement("li");
-    row.className = "dash-label";
-    row.textContent = text;
-    return row;
-  }
-
   function extraStatus(source) {
     if (!source.updated) return source.stale ? say("Chưa đọc được", "Unavailable") : say("Đang đọc…", "Reading…");
     return source.stale ? say("Cũ · ", "Old · ") + hours(dashboardDate(Date.parse(source.updated))) : "";
-  }
-
-  function eventDay(date, now) {
-    const today = dashboardDate(now);
-    const days = Math.round((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) -
-      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) / 86400000);
-    if (days <= 0) return say("Hôm nay", "Today");
-    if (days === 1) return say("Ngày mai", "Tomorrow");
-    return say(weekdays.vi, weekdays.en)[date.getUTCDay()] + say(", " + date.getUTCDate() + "/" + (date.getUTCMonth() + 1),
-      " " + date.getUTCDate() + " " + months[date.getUTCMonth()]);
-  }
-
-  function ago(when, now) {
-    const minutes = Math.max(0, Math.floor((now - Date.parse(when)) / 60000));
-    if (!Number.isFinite(minutes)) return dash;
-    if (minutes < 60) return minutes + say(" phút", "m");
-    if (minutes < 1440) return Math.floor(minutes / 60) + say(" giờ", "h");
-    return Math.floor(minutes / 1440) + say(" ngày", "d");
   }
 
   function extraUsage(usage) {
@@ -414,43 +407,17 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     ].filter(Boolean).join(" · ");
   }
 
-  const ciStates = {
-    success: ["ok", "Đạt", "Passed"], failure: ["down", "Lỗi", "Failed"], running: ["warning", "Đang chạy", "Running"],
-    queued: ["", "Đang chờ", "Queued"], neutral: ["", "Đã dừng", "Stopped"],
-  };
-
   let extraSignature = "";
   function renderExtras(data) {
-    const now = Date.now();
-    const { calendar, ci } = data ?? {};
     const services = Array.isArray(data?.extraAI) ? data.extraAI : [];
-    const show = { calendar: calendar && !hiddenExtras.includes("calendar"), ci: ci && !hiddenExtras.includes("ci"),
-      ai: services.length > 0 && !hiddenExtras.includes("ai") };
-    const signature = JSON.stringify([show, calendar, ci, services, page.lang, timeZone, Math.floor(now / 60000)]);
+    const show = { ai: services.length > 0 && !hiddenExtras.includes("ai") };
+    const signature = JSON.stringify([show, services, page.lang, timeZone, clockOffset, display.hour12]);
     if (signature === extraSignature) return;
     extraSignature = signature;
     for (const [key, card] of Object.entries(extras)) card.hidden = !show[key];
     const any = Object.values(show).some(Boolean);
     node("extras").hidden = !any;
     page.toggleAttribute("data-extras", any);
-    if (show.calendar) {
-      put("calendar-status", extraStatus(calendar));
-      node("calendar-list").replaceChildren(...(calendar.events?.length ? calendar.events.map(event => {
-        const at = event.day ? new Date(event.day + "T00:00:00Z") : dashboardDate(Date.parse(event.start));
-        const current = !event.day && Date.parse(event.start) <= now;
-        return extraRow(current ? "ok" : "", event.title || say("Không có tiêu đề", "Untitled"),
-          eventDay(at, now), event.day ? say("Cả ngày", "All day") : hours(at));
-      }) : [extraNote(calendar.updated ? say("Không có sự kiện trong 30 ngày tới.", "No events in the next 30 days.") :
-        say("Chưa có dữ liệu lịch.", "No calendar data yet."))]));
-    }
-    if (show.ci) {
-      put("ci-repo", ci.repo || "");
-      put("ci-status", extraStatus(ci));
-      node("ci-list").replaceChildren(...(ci.runs?.length ? ci.runs.map(run => {
-        const [state, vi, en] = ciStates[run.state] || ciStates.neutral;
-        return extraRow(state, run.name || "Workflow", [say(vi, en), run.branch].filter(Boolean).join(" · "), ago(run.created, now));
-      }) : [extraNote(ci.updated ? say("Chưa có lượt chạy nào.", "No runs yet.") : say("Chưa có dữ liệu CI.", "No CI data yet."))]));
-    }
     if (show.ai) {
       node("extra-ai-list").replaceChildren(...services.map(service => extraRow(
         service.stale ? "warning" : service.updated ? "ok" : "", service.name + (service.usage?.plan ? " · " + service.usage.plan : ""),
@@ -606,7 +573,7 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
       version = nextVersion?.revision;
       applyLayout(nextVersion?.draft);
     }
-    if (data || !keepUsage && !retainLayout) setDashboardLocation(data?.location);
+    if (data || !keepUsage && !retainLayout) setDashboardLocation(data?.location, data?.display ?? {});
     host(data?.host, computer, online, data?.hostSampleAgeMs);
     weather(data?.weather);
     if (!keepUsage) lastAI = data?.ai;
@@ -631,7 +598,9 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
       const result = await request("/api/dashboard", undefined, check);
       if (controller !== check) return;
       if (result.status === 200) {
+        showAppearance?.(result.data?.style);
         render(result.data, true);
+        snapshot?.(result.data);
         const layout = result.data?.layout;
         if (layout?.revision && !layout.received && acknowledgingRevision !== layout.revision) {
           const revision = layout.revision;
@@ -658,7 +627,13 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     if (active) root.dataset.dashboardBackground = light ? "light" : "dark";
     else delete root.dataset.dashboardBackground;
     background.setAttribute("aria-pressed", String(light));
-    theme?.setAttribute("content", active && light ? "#f5f6f7" : "#07090c");
+    recolor();
+  }
+
+  // The browser bar uses the background color of the current style sheet.
+  function recolor() {
+    const name = active && root.dataset.dashboardBackground === "light" ? "--c-backdrop" : "--c-bg";
+    theme?.setAttribute("content", getComputedStyle(root).getPropertyValue(name).trim() || "#07090c");
   }
 
   const labels = [...page.querySelectorAll("[data-en]")].map(element => [element, element.textContent, element.dataset.en]);
@@ -668,7 +643,7 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
     page.lang = say("vi", "en");
     for (const [element, vi, en] of labels) setText(element, say(vi, en));
     for (const [element, name, vi, en] of names) element.setAttribute(name, say(vi, en));
-    setDashboardLocation(timeZone ? { timezone: timeZone, name: clockPlace } : undefined);
+    setDashboardLocation(weatherLocation);
     pomodoro(Date.now());
     repaint();
   }
@@ -698,6 +673,13 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
   let ticker = null;
   let lightBackground = false;
   return {
+    recolor,
+    // The calendar page shares this clock and its units.
+    clock: {
+      date: dashboardDate, hours, degrees, active: () => active, display: () => display,
+      zone: () => clockOffset ?? (localClock ? timeZone : ""),
+      vietnam: () => clockOffset !== undefined ? clockOffset === 420 : !localClock || /^Asia\/(Ho_Chi_Minh|Saigon)$/.test(timeZone),
+    },
     preview(data, draft) {
       if (!preview) return;
       if (draft !== previewLayout) {
@@ -706,13 +688,14 @@ function phoneDashboard({ request, recheckSession, language, preview = false }) 
       }
       render(data, true);
     },
-    update(visible, name) {
+    // away means that the calendar page covers the board, which keeps reading.
+    update(visible, name, away = false) {
       computer = name || "";
+      page.hidden = !visible || away;
       if (active === visible) return;
       if (active) lightBackground = root.dataset.dashboardBackground === "light";
       active = visible;
       pressedBackground = false;
-      page.hidden = !visible;
       root.dataset.phoneDashboard = String(visible);
       setBackground(visible && lightBackground);
       if (visible) {

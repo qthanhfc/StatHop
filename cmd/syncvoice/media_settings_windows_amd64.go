@@ -15,7 +15,11 @@ type windowsMediaSettings struct {
 	mu       sync.RWMutex
 	path     string
 	selected []windowsMediaApp
-	icons    map[string][]byte
+	// Icons are kept by iconSource. iconRevision tells the page when to redraw.
+	icons        map[string]shortcutIcon
+	iconLoads    map[string]chan struct{}
+	iconRevision int
+	readIcon     func(windowsMediaApp) []byte
 }
 
 func openWindowsMediaSettings() *windowsMediaSettings {
@@ -27,7 +31,7 @@ func openWindowsMediaSettings() *windowsMediaSettings {
 }
 
 func loadWindowsMediaSettings(path string) *windowsMediaSettings {
-	settings := &windowsMediaSettings{path: path, icons: make(map[string][]byte)}
+	settings := &windowsMediaSettings{path: path, icons: make(map[string]shortcutIcon), iconLoads: make(map[string]chan struct{}), readIcon: readShortcutIcon}
 	if data, err := os.ReadFile(path); err == nil {
 		var apps []windowsMediaApp
 		if json.Unmarshal(data, &apps) == nil {
@@ -59,7 +63,7 @@ func (s *windowsMediaSettings) save(apps []windowsMediaApp) error {
 		return err
 	}
 	s.selected = slices.Clone(apps)
-	clear(s.icons)
+	s.dropUnusedIcons()
 	return nil
 }
 
@@ -68,7 +72,7 @@ func (s *windowsMediaSettings) apps() []receiver.MediaApp {
 	defer s.mu.RUnlock()
 	apps := make([]receiver.MediaApp, 0, len(s.selected))
 	for _, app := range s.selected {
-		apps = append(apps, receiver.MediaApp{ID: app.id(), Name: app.Name, Color: app.Color, Confirm: app.Confirm})
+		apps = append(apps, receiver.MediaApp{ID: app.id(), Name: app.Name, Color: app.Color, Confirm: app.Confirm, Glyph: app.glyph()})
 	}
 	return apps
 }
@@ -94,27 +98,6 @@ func (s *windowsMediaSettings) launch(id string) receiver.MediaLaunchResult {
 		return receiver.MediaLaunchFailed
 	}
 	return receiver.MediaLaunchRequested
-}
-
-func (s *windowsMediaSettings) icon(id string) []byte {
-	s.mu.RLock()
-	icon, cached := s.icons[id]
-	app, found := s.selectedApp(id)
-	s.mu.RUnlock()
-	if !found || cached {
-		return icon
-	}
-	if app.Kind != "" && app.Kind != "app" {
-		return nil
-	}
-	icon = windowsMediaAppIcon(app)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if current, found := s.selectedApp(id); !found || current != app {
-		return nil
-	}
-	s.icons[id] = icon
-	return icon
 }
 
 func (s *windowsMediaSettings) mediaOptions(editor *windowsEditTracker, settings *remoteMedia) receiver.MediaOptions {

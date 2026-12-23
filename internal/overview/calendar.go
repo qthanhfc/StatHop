@@ -3,10 +3,13 @@ package overview
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -17,7 +20,13 @@ import (
 
 const (
 	calendarLimit = 8 << 20
-	calendarItems = 4
+	calendarItems = 4 // Rows on the PC card.
+	calendarAhead = 30
+
+	// The phone shows whole months, from last month to a year ahead.
+	calendarEvents = 600
+	calendarRepeat = 400
+	calendarMonths = 12
 )
 
 var (
@@ -36,11 +45,20 @@ type CalendarEvent struct {
 	Title string
 	Start time.Time
 	Day   string `json:",omitempty"`
+
+	// The rest is for the phone's calendar page.
+	ID string `json:"-"`
+	// Days counts the days of an all-day event. End belongs to the other events.
+	Days    int       `json:"-"`
+	End     time.Time `json:"-"`
+	Place   string    `json:"-"`
+	Meeting string    `json:"-"`
 }
 
 type CalendarPreview struct {
 	Events  []CalendarEvent
 	Partial bool
+	All     []CalendarEvent `json:"-"`
 }
 
 func CalendarURL(raw string) *url.URL {
@@ -107,7 +125,8 @@ func parseCalendar(ctx context.Context, data []byte, now time.Time) (CalendarPre
 		return CalendarPreview{}, ErrCalendarFormat
 	}
 	loc := now.Location()
-	until := now.AddDate(0, 0, 30)
+	from := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, loc)
+	until := time.Date(now.Year(), now.Month()+calendarMonths+1, 1, 0, 0, 0, 0, loc)
 	events := calendar.Events()
 	type occurrence struct {
 		uid string
@@ -142,15 +161,22 @@ func parseCalendar(ctx context.Context, data []byte, now time.Time) (CalendarPre
 		allDay := prop.ValueType() == ical.ValueDate
 		title, _ := event.Props.Text(ical.PropSummary)
 		title = utilityText(title)
+		uid, _ := event.Props.Text(ical.PropUID)
+		meeting := eventMeeting(event)
+		place, _ := event.Props.Text(ical.PropLocation)
+		place = eventPlace(place)
+		length := end.Sub(start)
 		add := func(at time.Time) bool {
-			if !at.Before(until) || at.Before(now) && !at.Add(end.Sub(start)).After(now) {
+			if !at.Before(until) || !at.After(from) && !at.Add(length).After(from) {
 				return false
 			}
-			item := CalendarEvent{Title: title, Start: at}
+			item := CalendarEvent{ID: eventID(uid, title, at), Title: title, Start: at, Place: place, Meeting: meeting}
 			if allDay {
-				item.Day = at.Format(time.DateOnly)
+				item.Day, item.Days = at.Format(time.DateOnly), max(1, int((length+12*time.Hour)/(24*time.Hour)))
+			} else {
+				item.End = at.Add(length)
 			}
-			preview.Events = append(preview.Events, item)
+			preview.All = append(preview.All, item)
 			return true
 		}
 		if event.Props.Get(ical.PropRecurrenceID) != nil || event.Props.Get(ical.PropRecurrenceRule) == nil {
@@ -177,9 +203,8 @@ func parseCalendar(ctx context.Context, data []byte, now time.Time) (CalendarPre
 		if rule := set.GetRRule(); rule.OrigOptions.Until.IsZero() || until.Before(rule.OrigOptions.Until) {
 			rule.Until(until)
 		}
-		uid, _ := event.Props.Text(ical.PropUID)
 		next := set.Iterator()
-		for added := 0; added < calendarItems; {
+		for added := 0; added < calendarRepeat; {
 			if attempts <= 0 {
 				clipped = true
 				break
@@ -198,7 +223,98 @@ func parseCalendar(ctx context.Context, data []byte, now time.Time) (CalendarPre
 		}
 	}
 	preview.Partial = preview.Partial || clipped
-	slices.SortStableFunc(preview.Events, func(a, b CalendarEvent) int { return a.Start.Compare(b.Start) })
-	preview.Events = preview.Events[:min(len(preview.Events), calendarItems)]
+	slices.SortStableFunc(preview.All, func(a, b CalendarEvent) int { return a.Start.Compare(b.Start) })
+	soon := now.AddDate(0, 0, calendarAhead)
+	for _, event := range preview.All {
+		if len(preview.Events) < calendarItems && event.Start.Before(soon) && (!event.Start.Before(now) || event.ends().After(now)) {
+			preview.Events = append(preview.Events, event)
+		}
+	}
+	if extra := len(preview.All) - calendarEvents; extra > 0 {
+		// A full calendar gives up its past first and then its far end.
+		past := 0
+		for past < extra && !preview.All[past].ends().After(now) {
+			past++
+		}
+		preview.All = preview.All[past:][:calendarEvents]
+		preview.Partial = true
+	}
 	return preview, nil
+}
+
+func (event CalendarEvent) ends() time.Time {
+	if event.Day != "" {
+		return event.Start.AddDate(0, 0, event.Days)
+	}
+	return event.End
+}
+
+// eventID stays the same between two reads, so a phone can name the event
+// without receiving its link.
+func eventID(uid, title string, at time.Time) string {
+	if uid == "" {
+		uid = title
+	}
+	sum := sha256.Sum256([]byte(uid + "\x00" + at.UTC().Format(time.RFC3339)))
+	return hex.EncodeToString(sum[:8])
+}
+
+var linkText = regexp.MustCompile(`https://[^\s<>"'\\]+`)
+
+// eventPlace drops links. The phone shows the name of the meeting service instead.
+func eventPlace(place string) string {
+	return utilityText(strings.Trim(linkText.ReplaceAllString(place, ""), " \t\r\n;,|-"))
+}
+
+// eventMeeting finds the video meeting of an event. Anyone who sends an
+// invitation chooses these links, so only known meeting services count.
+func eventMeeting(event ical.Event) string {
+	for _, name := range []string{"X-GOOGLE-CONFERENCE", "X-MICROSOFT-SKYPETEAMSMEETINGURL", "CONFERENCE", ical.PropURL, ical.PropLocation, ical.PropDescription} {
+		for _, prop := range event.Props[name] {
+			text := prop.Value
+			if parts, err := prop.TextList(); err == nil {
+				text = strings.Join(parts, " ")
+			}
+			for _, link := range linkText.FindAllString(text, 20) {
+				link = strings.TrimRight(link, ".,;)]")
+				if MeetingService(link) != "" {
+					return link
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// MeetingService names the service behind a meeting link, or returns nothing for
+// any other address.
+func MeetingService(link string) string {
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || len(link) > 2048 || strings.Trim(u.Path, "/") == "" {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	on := func(domain string) bool { return host == domain || strings.HasSuffix(host, "."+domain) }
+	switch {
+	case host == "meet.google.com":
+		return "Google Meet"
+	case on("zoom.us") || on("zoom.com"):
+		// An invitation also links to phone numbers and help pages.
+		for _, join := range []string{"/j/", "/w/", "/s/", "/my/", "/wc/"} {
+			if strings.HasPrefix(u.Path, join) {
+				return "Zoom"
+			}
+		}
+	case host == "teams.microsoft.com" || host == "teams.live.com" || host == "teams.cloud.microsoft":
+		if strings.HasPrefix(u.Path, "/meet/") || strings.HasPrefix(u.Path, "/l/meetup-join/") {
+			return "Microsoft Teams"
+		}
+	case on("webex.com"):
+		return "Webex"
+	case host == "whereby.com":
+		return "Whereby"
+	case host == "meet.jit.si":
+		return "Jitsi Meet"
+	}
+	return ""
 }

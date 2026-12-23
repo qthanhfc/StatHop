@@ -33,6 +33,7 @@ jobs:
       - run: go vet ./...
       - run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
       - run: govulncheck ./...
+      - run: node cmd/syncvoice/studio/language.test.mjs
       - run: node internal/localui/web/desktop.test.mjs
       - run: node internal/receiver/web/phone.test.mjs
       - run: node internal/receiver/web/images.test.mjs

@@ -130,7 +130,7 @@ public final class MicActivity extends Activity {
             });
             Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"vi-VN").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,getString(R.string.speech_language)).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
             listening=true;render();status.setText(R.string.mic_listening);active.startListening(intent);
         }catch(RuntimeException error){stopWords();status.setText(R.string.mic_offline);}
     }

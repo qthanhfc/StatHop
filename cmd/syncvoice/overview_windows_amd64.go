@@ -227,6 +227,9 @@ func (d *desktop) setupOverview(ctx context.Context) {
 	d.renderOverview()
 	d.refreshOverviewVPS()
 	d.studio.alerts.load()
+	if err := d.agenda.load(agendaPath()); err != nil {
+		d.logger().Error("agenda not loaded", "error", err)
+	}
 	go func() {
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
@@ -274,6 +277,9 @@ func (d *desktop) setupOverview(ctx context.Context) {
 				}
 				d.refreshAlertSources(now, phoneActive)
 				d.tickAlerts(time.Now())
+				d.tickAgenda(now, phoneActive)
+				d.tickBackup(now)
+				d.tickLock()
 				if d.window.Visible() && d.studio.page == "alerts" {
 					d.studio.refresh()
 				}
@@ -287,12 +293,12 @@ func (d *desktop) setupOverview(ctx context.Context) {
 				}
 				if phoneActive {
 					d.refreshPhoneDashboard()
+					d.refreshAdditionalAI("all", now, false)
 					d.publishPhoneDashboard(now, supplemental)
 					d.finishComputerCheck(now)
 					if desktopActive {
 						if d.studio.page == "sources" && d.window.Visible() {
-							d.refreshUtilitySources("all", now, false)
-							d.refreshAdditionalAI("all", now, false)
+							d.refreshUtilitySources("github-ci", now, false)
 						}
 						d.studio.refresh()
 					}

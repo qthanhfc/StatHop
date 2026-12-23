@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "StatHop – Lọc quảng cáo YouTube",
+  "default_locale": "en",
+  "name": "__MSG_name__",
   "version": "0.1.0",
   "minimum_chrome_version": "121",
-  "description": "Ẩn video tài trợ và giảm gián đoạn do quảng cáo khi xem YouTube.",
+  "description": "__MSG_description__",
   "permissions": ["declarativeNetRequestWithHostAccess"],
   "host_permissions": [
     "https://www.youtube.com/*",

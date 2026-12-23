@@ -7,6 +7,12 @@ import UIKit
     var body: some Scene { WindowGroup { MicView() } }
 }
 
+/// Status text is a plain String, which SwiftUI does not look up in Localizable.strings.
+func localized(_ english: String) -> String { NSLocalizedString(english, comment: "") }
+
+/// Dictation listens in the language the app is shown in.
+private let dictationLanguage = Bundle.main.preferredLocalizations.first == "vi" ? "vi-VN" : "en-US"
+
 private struct MicView: View {
     @StateObject private var model = MicModel()
     @Environment(\.scenePhase) private var phase
@@ -18,42 +24,42 @@ private struct MicView: View {
         TabView(selection:$tab) {
             NavigationView {
                 Form {
-                    Section("Kết nối Windows") {
-                        Button("Quét mã Mic") { focus = false; scanning = true }
+                    Section("Connect to Windows") {
+                        Button("Scan microphone code") { focus = false; scanning = true }
                             .disabled(model.mic != nil)
-                        TextField("Liên kết mic từ PC",text:$model.micLink)
+                        TextField("Microphone link from the PC",text:$model.micLink)
                             .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus)
-                        Button(model.mic == nil ? "Bật mic cho PC" : "Dừng mic") {
+                        Button(LocalizedStringKey(model.mic == nil ? "Start PC microphone" : "Stop microphone")) {
                             focus=false
                             if model.mic == nil {model.startMic()} else {model.leave()}
                         }
                         if !model.status.isEmpty {Text(model.status)}
                     }
-                }.navigationTitle("Mic cho Windows (thử nghiệm)")
-            }.navigationViewStyle(.stack).tabItem {Label("Mic cho PC",systemImage:"mic")}.tag(0)
+                }.navigationTitle("Windows microphone (experimental)")
+            }.navigationViewStyle(.stack).tabItem {Label("PC microphone",systemImage:"mic")}.tag(0)
             NavigationView {
                 Form {
-                    Section("Đọc tiếng Việt ngoại tuyến") {
-                        Button(model.listening ? "Dừng và xem lại" : "Nói") {
+                    Section("Offline dictation") {
+                        Button(LocalizedStringKey(model.listening ? "Stop and review" : "Dictate")) {
                             focus=false
                             if model.listening {model.endWords()} else {model.startWords()}
                         }.disabled(model.finishingWords)
                         TextEditor(text:$model.draft).frame(minHeight:108).focused($focus)
-                        Button("Sao chép bản nháp") {
+                        Button("Copy draft") {
                             UIPasteboard.general.string = model.draft
-                            model.status = "Đã sao chép. Dán vào StatHop để sửa hoặc gửi."
+                            model.status = localized("Draft copied. Paste it in StatHop to edit or send.")
                         }.disabled(model.listening || model.finishingWords || model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                         if !model.status.isEmpty {Text(model.status)}
                     }
-                    Section("Gửi chữ đã duyệt sang PC") {
-                        TextField("Liên kết chia sẻ văn bản của StatHop",text:$model.textLink)
+                    Section("Send reviewed text to the PC") {
+                        TextField("StatHop text sharing link",text:$model.textLink)
                             .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus)
-                        Button("Gửi chữ") {focus=false; model.sendWords()}
+                        Button("Send text") {focus=false; model.sendWords()}
                             .disabled(model.listening || model.finishingWords || model.sending ||
                                       model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                     }
-                }.navigationTitle("Văn bản")
-            }.navigationViewStyle(.stack).tabItem {Label("Văn bản",systemImage:"text.bubble")}.tag(1)
+                }.navigationTitle("Text")
+            }.navigationViewStyle(.stack).tabItem {Label("Text",systemImage:"text.bubble")}.tag(1)
         }
         .onOpenURL { value in
             if value.absoluteString == "svmic://dictate" { tab = 1 }
@@ -64,11 +70,11 @@ private struct MicView: View {
                 MicQRScanner { result in
                     scanning = false
                     if let link = result { model.micLink = link }
-                    else { model.status = "Không mở được camera. Kiểm tra quyền camera hoặc dán liên kết Mic." }
+                    else { model.status = localized("Could not open the camera. Check camera access or paste the microphone link.") }
                 }
-                .navigationTitle("Quét mã Mic")
+                .navigationTitle("Scan microphone code")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { scanning = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { scanning = false } } }
             }.navigationViewStyle(.stack)
         }
         .onChange(of:tab) { _ in focus=false;model.leave() }
@@ -85,7 +91,7 @@ private struct MicView: View {
     @Published private(set) var finishingWords=false
     @Published private(set) var sending=false
     @Published private(set) var mic:PhoneMic?
-    private let speech = SFSpeechRecognizer(locale:Locale(identifier:"vi-VN"))
+    private let speech = SFSpeechRecognizer(locale:Locale(identifier:dictationLanguage))
     private let engine = AVAudioEngine()
     private var request:SFSpeechAudioBufferRecognitionRequest?
     private var task:SFSpeechRecognitionTask?
@@ -102,15 +108,15 @@ private struct MicView: View {
         status=""
     }
     func startMic() {
-        guard let link=MicLink(micLink) else {status="Dán liên kết mic mới từ Windows.";return}
+        guard let link=MicLink(micLink) else {status=localized("Paste a new microphone link from Windows.");return}
         attempt+=1;let current=attempt
         AVAudioSession.sharedInstance().requestRecordPermission { allowed in
             Task { @MainActor in
                 guard current==self.attempt else{return}
-                guard allowed else {self.status="Hãy cấp quyền micro.";return}
+                guard allowed else {self.status=localized("Allow microphone access.");return}
                 // iOS stops the microphone when the screen locks, so keep it on during a call.
                 UIApplication.shared.isIdleTimerDisabled=true
-                self.status="Đang kết nối…"
+                self.status=localized("Connecting…")
                 self.connect(link,current)
             }
         }
@@ -122,7 +128,7 @@ private struct MicView: View {
             switch event {
             case .live:
                 self.micLive=true
-                self.status="Đang truyền mic trong mạng nội bộ. Hãy giữ ứng dụng này mở; màn hình sẽ luôn sáng."
+                self.status=localized("Microphone streaming on the local network. Keep this app open; the screen stays on.")
             case .ended(let text):
                 self.endMic();self.status=text
             case .dropped(let text):
@@ -134,7 +140,7 @@ private struct MicView: View {
     private func retry(_ link:MicLink,_ current:Int,_ reason:String) {
         if micLive {micLive=false;resumeUntil=Date().addingTimeInterval(PhoneMic.resumeWindow)}
         guard let until=resumeUntil, Date()<until else {endMic();status=reason;return}
-        status="Mất kết nối. Đang nối lại…"
+        status=localized("Connection lost. Reconnecting…")
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds:1_000_000_000)
             guard let self=self, current == self.attempt else{return}
@@ -147,14 +153,14 @@ private struct MicView: View {
     }
     func startWords() {
         guard let speech=speech,speech.supportsOnDeviceRecognition,speech.isAvailable else {
-            status="Thiết bị chưa hỗ trợ nhận dạng tiếng Việt ngoại tuyến.";return
+            status=localized("This device does not support offline English dictation.");return
         }
         attempt+=1;let current=attempt
         SFSpeechRecognizer.requestAuthorization { speechAccess in
             AVAudioSession.sharedInstance().requestRecordPermission { micAccess in
                 Task { @MainActor in
                     guard current==self.attempt else{return}
-                    guard speechAccess == .authorized && micAccess else {self.status="Hãy cấp quyền micro và nhận dạng giọng nói.";return}
+                    guard speechAccess == .authorized && micAccess else {self.status=localized("Allow microphone and speech recognition access.");return}
                     self.recordWords(speech,current)
                 }
             }
@@ -165,7 +171,7 @@ private struct MicView: View {
             try AVAudioSession.sharedInstance().setCategory(.record,mode:.measurement)
             try AVAudioSession.sharedInstance().setActive(true)
             let input=engine.inputNode, format=engine.inputNode.outputFormat(forBus:0)
-            guard format.sampleRate>0,format.channelCount>0 else {stopWords();status="Không mở được micro.";return}
+            guard format.sampleRate>0,format.channelCount>0 else {stopWords();status=localized("Could not open the microphone.");return}
             let request=SFSpeechAudioBufferRecognitionRequest()
             request.requiresOnDeviceRecognition=true
             request.shouldReportPartialResults=true
@@ -183,13 +189,13 @@ private struct MicView: View {
                     }
                     if done {
                         self.attempt+=1;self.stopWords()
-                        self.status=self.draft==self.wordsBefore ? "Chưa nhận được chữ." : "Xem lại chữ trước khi gửi."
+                        self.status=self.draft==self.wordsBefore ? localized("No speech recognized.") : localized("Review the text before sending.")
                     }
                 }
             }
             engine.prepare();try engine.start()
-            listening=true;status="Đang nghe…"
-        } catch { stopWords();status="Không bắt đầu được nhận dạng ngoại tuyến." }
+            listening=true;status=localized("Listening…")
+        } catch { stopWords();status=localized("Could not start offline dictation.") }
     }
     func endWords() {
         guard listening else{return}
@@ -200,7 +206,7 @@ private struct MicView: View {
         let current=attempt
         DispatchQueue.main.asyncAfter(deadline:.now()+4){[weak self] in
             guard let self=self,self.attempt==current else{return}
-            self.attempt+=1;self.stopWords();self.status="Xem lại chữ trước khi gửi."
+            self.attempt+=1;self.stopWords();self.status=localized("Review the text before sending.")
         }
     }
     private func stopWords() {
@@ -213,7 +219,7 @@ private struct MicView: View {
     }
     func sendWords() {
         guard let address=TextShareLink(textLink),draft.count<=2000 else {
-            status="Kiểm tra lại liên kết chia sẻ hoặc độ dài bản nháp.";return
+            status=localized("Check the sharing link or the length of the draft.");return
         }
         let text=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !text.isEmpty,!sending else{return}
@@ -227,11 +233,11 @@ private struct MicView: View {
                         _=try? await address.send(["confirm":receipt])
                     }
                     if draft.trimmingCharacters(in:.whitespacesAndNewlines)==text {draft=""}
-                    status="Đã gửi chữ sang PC."
+                    status=localized("Text sent to the PC.")
                 } else {
-                    status="PC chưa xác nhận đã nhận chữ. Kiểm tra kết nối và ô nhập trên PC."
+                    status=localized("The PC has not confirmed the text. Check the connection and the destination field on the PC.")
                 }
-            } catch {status="Không xác nhận được lượt gửi. Kiểm tra PC trước khi gửi lại."}
+            } catch {status=localized("Could not confirm the send. Check the PC before sending again.")}
         }
     }
 }

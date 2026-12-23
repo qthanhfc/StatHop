@@ -35,6 +35,8 @@ type MediaApp struct {
 	Name    string `json:"name"`
 	Color   string `json:"color,omitempty"`
 	Confirm bool   `json:"confirm,omitempty"`
+	// Glyph names a built-in picture for entries without a Windows icon.
+	Glyph string `json:"glyph,omitempty"`
 }
 
 type MediaLaunchResult string

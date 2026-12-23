@@ -59,7 +59,7 @@ func (d *desktop) showAdBlockSettings(owner walk.Form, filter desktopDNSFilter) 
 			color, background = settingsErrorInk, settingsError
 		case !state.Paused.IsZero():
 			headline = d.text("Tạm dừng", "Paused")
-			note = d.text("Tự tiếp tục lúc ", "Automatically resumes at ") + state.Paused.Local().Format("15:04")
+			note = d.text("Tự tiếp tục lúc ", "Automatically resumes at ") + d.clockTime(state.Paused)
 			color, background = settingsWarningInk, settingsWarning
 		case state.On:
 			headline = d.text("Đang bật", "On")

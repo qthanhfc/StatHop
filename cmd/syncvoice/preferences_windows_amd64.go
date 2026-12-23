@@ -11,10 +11,12 @@ import (
 )
 
 // Choices made in Settings and Inbox that would otherwise reset with the app.
+// A file without a language keeps the default, English.
 type desktopPreferences struct {
-	English      bool                        `json:"english,omitempty"`
+	English      *bool                       `json:"english,omitempty"`
 	Output       *translation.LanguageOption `json:"output,omitempty"`
 	SessionHours int                         `json:"sessionHours,omitempty"`
+	desktopOptions
 }
 
 func desktopPreferencesPath() string {
@@ -25,13 +27,20 @@ func desktopPreferencesPath() string {
 }
 
 func (d *desktop) restorePreferences(path string) {
+	d.english = true
 	d.preferencesPath = path
+	d.options = defaultOptions()
+	defer d.publishOptions()
 	b, err := os.ReadFile(path)
-	var saved desktopPreferences
-	if err != nil || len(b) > 4096 || json.Unmarshal(b, &saved) != nil {
+	saved := desktopPreferences{desktopOptions: defaultOptions()}
+	if err != nil || len(b) > 8192 || json.Unmarshal(b, &saved) != nil {
 		return
 	}
-	d.english = saved.English
+	d.options = saved.desktopOptions.repaired()
+	d.locked = d.options.LockMinutes > 0
+	if saved.English != nil {
+		d.english = *saved.English
+	}
 	if saved.Output != nil {
 		d.output.Restore(*saved.Output)
 	}
@@ -41,7 +50,7 @@ func (d *desktop) restorePreferences(path string) {
 }
 
 func (d *desktop) writePreferences() error {
-	saved := desktopPreferences{English: d.english, SessionHours: int(d.nextLifetime / time.Hour)}
+	saved := desktopPreferences{English: &d.english, SessionHours: int(d.nextLifetime / time.Hour), desktopOptions: d.options}
 	if option := d.output.Choice(); option.Code != "" {
 		saved.Output = &option
 	}

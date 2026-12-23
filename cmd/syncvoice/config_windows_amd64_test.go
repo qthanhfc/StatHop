@@ -26,6 +26,9 @@ func configDesktop(t *testing.T, appData string) *desktop {
 	d.studio.owner = d
 	d.studio.loadLayouts()
 	d.studio.alerts.load()
+	if err := d.agenda.load(agendaPath()); err != nil {
+		t.Fatal(err)
+	}
 	o := &d.dashboard.overview
 	o.weatherPlace = readWeatherPlace(weatherPlacePath())
 	o.utilities.settings = readUtilitySettings(utilitySettingsPath())
@@ -62,6 +65,12 @@ func sampleConfigDesktop(t *testing.T) *desktop {
 	d.studio.alerts.file.History = []alertEntry{{ID: "disk-c", Name: "Lịch sử riêng"}}
 	o.weatherPlace = overview.WeatherPlace{ID: 5, Name: "Đà Nẵng", Latitude: 16, Longitude: 108, Timezone: "Asia/Ho_Chi_Minh"}
 	o.utilities.settings = utilitySettings{CalendarLink: []byte("protected-calendar"), Repo: "owner/repo", Branch: "main"}
+	for _, c := range []overview.AgendaChange{{Action: "reminder_save", Title: "Gửi báo giá", Date: "2099-01-05", Time: "16:30"},
+		{Action: "countdown_save", Title: "Khai trương", Date: "2099-02-01"}, {Action: "lead", Minutes: 30}} {
+		if err := d.agenda.change(c); err != nil {
+			t.Fatal(err)
+		}
+	}
 	o.vps.settings = overviewVPSSettings{Label: "Chính", Enabled: true, Connection: overview.VPSConnection{SSHHost: "me@one.example", SSHPort: 22, PrometheusPort: 9090}}
 	o.vpsFleet.extra = []*additionalVPS{{id: "server-two", overviewVPSMonitor: overviewVPSMonitor{settings: overviewVPSSettings{Label: "Hai", Enabled: true, Connection: overview.VPSConnection{SSHHost: "two.example", SSHPort: 22, PrometheusPort: 9090}}}}}
 	o.additionalAI = []*additionalAIMonitor{
@@ -75,6 +84,8 @@ func sampleConfigDesktop(t *testing.T) *desktop {
 func TestConfigMovesToAnotherPCWithoutSecrets(t *testing.T) {
 	source := sampleConfigDesktop(t)
 	now := time.Now()
+	source.options.Hour12, source.options.TimeZone, source.options.Appearance.Accent = true, "Asia/Tokyo", "teal"
+	source.options.HidePersonal, source.options.BackupDir = true, `E:\private`
 	path := filepath.Join(t.TempDir(), "StatHop.json")
 	if err := writeConfig(path, source.exportConfig(now)); err != nil {
 		t.Fatal(err)
@@ -96,6 +107,8 @@ func TestConfigMovesToAnotherPCWithoutSecrets(t *testing.T) {
 	appData := t.TempDir()
 	target := configDesktop(t, appData)
 	target.remote.MediaDevice = "speaker-here"
+	target.english = false
+	target.options.ConfirmPair, target.options.LockMinutes, target.options.BackupDir = true, 15, `D:\backup`
 	ownApp := windowsMediaApp{Name: "Máy tính", ParsingName: `C:\Windows\System32\calc.exe`}
 	if err := target.mediaApps.save([]windowsMediaApp{ownApp, {Name: "Cũ", ParsingName: "stathop:aa", Kind: "keys", Target: "paste"}}); err != nil {
 		t.Fatal(err)
@@ -117,11 +130,17 @@ func TestConfigMovesToAnotherPCWithoutSecrets(t *testing.T) {
 		if !d.english || d.nextLifetime != 24*time.Hour || d.output.Selected() != "ja" {
 			t.Errorf("%s: preferences were not imported", name)
 		}
+		if got := d.options; got.displayOptions != source.options.displayOptions || got.HidePersonal || !got.ConfirmPair || got.LockMinutes != 15 || got.BackupDir != `D:\backup` {
+			t.Errorf("%s: options = %+v", name, got)
+		}
 		if d.images.Policy() != source.images.Policy() || d.images.Folder().Path != filepath.Join(appData, "received") {
 			t.Errorf("%s: limits = %+v, folder %s", name, d.images.Policy(), d.images.Folder().Path)
 		}
 		if d.remote.IdleMinutes != 30 || d.remote.Trackpad.Speed != 1.5 || d.remote.MediaDevice != "speaker-here" || !d.remote.System[receiver.MediaSystemLock] {
 			t.Errorf("%s: remote = %+v", name, d.remote)
+		}
+		if a := d.agenda.snapshot(); len(a.Reminders) != 1 || a.Reminders[0].Title != "Gửi báo giá" || len(a.Countdowns) != 1 || a.Lead != 30 {
+			t.Errorf("%s: agenda = %+v", name, a)
 		}
 		var names []string
 		for _, app := range d.mediaApps.selected {
@@ -192,6 +211,8 @@ func TestConfigRejectsUnsafeOrInvalidFiles(t *testing.T) {
 		"other JSON":       []byte(`{"format":"something"}`),
 		"newer version":    change("version", 2),
 		"session length":   change("preferences.sessionHours", 900),
+		"clock zone":       change("display.timeZone", "../../etc/passwd"),
+		"accent":           change("display.appearance.accent", "red;}"),
 		"limits":           change("limits.SessionMiB", -1),
 		"idle":             change("remote.idleMinutes", 3),
 		"trackpad":         change("remote.trackpad.speed", 99),
