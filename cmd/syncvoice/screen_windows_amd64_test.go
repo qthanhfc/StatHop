@@ -359,3 +359,56 @@ func TestScreenCaptureSpeed(t *testing.T) {
 	}
 	t.Log("one capture takes", time.Since(started)/20)
 }
+
+var (
+	originalBar uintptr
+	growingBar  = windows.NewCallback(func(hwnd win.HWND, message uint32, wParam, lParam uintptr) uintptr {
+		if message == win.WM_APP+9 {
+			return uintptr(useStack(200))
+		}
+		return win.CallWindowProc(originalBar, hwnd, message, wParam, lParam)
+	})
+)
+
+//go:noinline
+func useStack(depth int) byte {
+	var pad [1024]byte
+	if depth == 0 {
+		return pad[0]
+	}
+	pad[depth%1024] = byte(depth)
+	return pad[depth*7%1024] + useStack(depth-1)
+}
+
+// Windows writes the next message while it calls back into Go. When that call
+// needs a larger stack, Go moves the stack. The bar once missed the message
+// that closes it because of that, and stayed on the screen.
+func TestScreenBarClosesAfterItsStackMoved(t *testing.T) {
+	if len(windowsScreens()) == 0 {
+		t.Skip("no screen here")
+	}
+	for range 3 {
+		bar := screenBar(false, receiver.ScreenView{Device: receiver.Device{Label: "Pixel 9"}, Since: time.Now()}, func() {})
+		bar.open()
+		handle := func() win.HWND { bar.mu.Lock(); defer bar.mu.Unlock(); return bar.hwnd }
+		reached := func(done func() bool) bool {
+			for end := time.Now().Add(3 * time.Second); !done(); time.Sleep(time.Millisecond) {
+				if time.Now().After(end) {
+					return false
+				}
+			}
+			return true
+		}
+		if !reached(func() bool { return handle() != 0 }) {
+			t.Skip("the bar did not open")
+		}
+		time.Sleep(100 * time.Millisecond)
+		window := handle()
+		originalBar = win.SetWindowLongPtr(window, win.GWLP_WNDPROC, growingBar)
+		win.SendMessage(window, win.WM_APP+9, 0, 0)
+		bar.close()
+		if !reached(func() bool { return handle() == 0 }) {
+			t.Fatal("the bar stayed")
+		}
+	}
+}

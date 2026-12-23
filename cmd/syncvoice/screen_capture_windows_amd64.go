@@ -75,6 +75,7 @@ type windowsScreenSource struct {
 	width  int32
 	height int32
 	scaler screenview.Scaler
+	direct screenDuplicator
 }
 
 func openWindowsScreen() (receiver.ScreenSource, error) {
@@ -86,6 +87,7 @@ func openWindowsScreen() (receiver.ScreenSource, error) {
 			call()
 		}
 		s.drop()
+		s.direct.close()
 	}()
 	return s, nil
 }
@@ -125,14 +127,22 @@ func (s *windowsScreenSource) capture(index, maxWidth int) (receiver.ScreenShot,
 	if !s.prepare(source, width, height) {
 		return shot, errors.New("no memory for the picture of the screen")
 	}
-	if !win.BitBlt(s.dc, 0, 0, width, height, source, area.Left, area.Top, win.SRCCOPY|win.CAPTUREBLT) {
-		shot.Blocked = true
-		return shot, nil
+	pixels := unsafe.Slice((*byte)(s.pixels), int(width)*int(height)*4)
+	shot.Method = "duplication"
+	if !s.direct.update(area, pixels) {
+		shot.Method = "gdi"
+		if s.direct.problem != nil {
+			shot.Method = "gdi, " + s.direct.problem.Error()
+		}
+		if !win.BitBlt(s.dc, 0, 0, width, height, source, area.Left, area.Top, win.SRCCOPY|win.CAPTUREBLT) {
+			shot.Blocked = true
+			return shot, nil
+		}
+		win.GdiFlush()
 	}
-	win.GdiFlush()
 	shot.FullWidth, shot.FullHeight = int(width), int(height)
 	started := time.Now()
-	shot.Shot = s.scaler.Scale(screenview.Shot{Pix: unsafe.Slice((*byte)(s.pixels), int(width)*int(height)*4), Width: int(width), Height: int(height)}, maxWidth)
+	shot.Shot = s.scaler.Scale(screenview.Shot{Pix: pixels, Width: int(width), Height: int(height)}, maxWidth)
 	shot.Scaling = time.Since(started)
 	cursor := screenCursorInfo{size: uint32(unsafe.Sizeof(screenCursorInfo{}))}
 	const showing = 1

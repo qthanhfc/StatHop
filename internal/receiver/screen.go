@@ -40,7 +40,7 @@ const (
 	screenAbsence   = 6 * time.Second
 	screenHold      = 5 * time.Second
 	screenResume    = 2 * time.Minute
-	screenMinGap    = 50 * time.Millisecond
+	screenMinGap    = 33 * time.Millisecond
 	screenBreath    = 5 * time.Millisecond
 	screenQuietGap  = 100 * time.Millisecond
 	screenContext   = "StatHop screen view v1\n"
@@ -106,6 +106,8 @@ type ScreenShot struct {
 	// The size of the screen itself and the time to make the picture smaller.
 	FullWidth, FullHeight int
 	Scaling               time.Duration
+	// Method names how the picture was taken, for the log.
+	Method string
 }
 
 // ScreenSource captures the screen for one view. Its picture stays valid until
@@ -244,7 +246,7 @@ type screenUpdate struct {
 type screenStats struct {
 	pictures, bytes        int
 	capture, scale, encode time.Duration
-	full                   string
+	full, method           string
 	// moving counts pictures that directly follow another one. Their pace shows
 	// how smooth the view is, without the time in which nothing changed.
 	moving     int
@@ -514,7 +516,7 @@ func (s *Server) endScreenLocked(view *screenView, reason string) {
 		seconds := time.Since(view.since).Seconds()
 		stats, pictures := view.stats, max(1, view.stats.pictures)
 		s.log().Info("screen view ended", "device", view.device.ID, "reason", reason, "seconds", int(seconds),
-			"pictures", stats.pictures, "movingPerSecond", int(float64(stats.moving)/max(.05, stats.movingTime.Seconds())+.5), "screen", stats.full,
+			"pictures", stats.pictures, "movingPerSecond", int(float64(stats.moving)/max(.05, stats.movingTime.Seconds())+.5), "screen", stats.full, "method", stats.method,
 			"captureMs", (stats.capture-stats.scale).Milliseconds()/int64(pictures), "scaleMs", stats.scale.Milliseconds()/int64(pictures), "encodeMs", stats.encode.Milliseconds()/int64(pictures),
 			"averageKB", stats.bytes/pictures/1024, "width", view.width, "KBperSecond", int(view.speed.rate/1024))
 	}()
@@ -762,6 +764,7 @@ func (s *Server) takeScreen(view *screenView) (*screenUpdate, error) {
 		view.stats.scale += shot.Scaling
 		view.stats.encode += time.Since(captured)
 		view.stats.full = strconv.Itoa(shot.FullWidth) + "x" + strconv.Itoa(shot.FullHeight)
+		view.stats.method = shot.Method
 	}
 	return next, nil
 }

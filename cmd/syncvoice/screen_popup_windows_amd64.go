@@ -71,6 +71,9 @@ type popup struct {
 	fonts         map[[2]int32]win.HFONT
 	mu            sync.Mutex
 	closing       bool
+	// Windows fills message while it calls popupProc. A variable of the loop could
+	// move at that moment, because Go moves its stacks, and the message was lost.
+	message win.MSG
 }
 
 func (p *popup) px(n int32) int32 { return int32(math.Round(float64(n) * p.scale)) }
@@ -90,13 +93,13 @@ func (p *popup) open() {
 			}
 			return
 		}
-		var message win.MSG
-		for win.GetMessage(&message, 0, 0, 0) > 0 {
-			if win.IsDialogMessage(p.hwnd, &message) {
+		message := &p.message
+		for win.GetMessage(message, 0, 0, 0) > 0 {
+			if win.IsDialogMessage(p.hwnd, message) {
 				continue
 			}
-			win.TranslateMessage(&message)
-			win.DispatchMessage(&message)
+			win.TranslateMessage(message)
+			win.DispatchMessage(message)
 		}
 		for _, font := range p.fonts {
 			win.DeleteObject(win.HGDIOBJ(font))
