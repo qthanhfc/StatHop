@@ -768,6 +768,7 @@
   <section class="screen-view" id="screen-view" aria-label="PC screen" data-state="closed" hidden>
     <header class="screen-head">
       <div class="screen-state"><strong id="screen-name">PC</strong><span role="status"><i aria-hidden="true"></i><span id="screen-status"></span></span><small id="screen-detail"></small></div>
+      <button type="button" class="screen-full" id="screen-full" aria-label="Fullscreen" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg></button>
     </header>
     <div class="screen-stage" id="screen-stage" role="application" aria-label="Picture of the PC screen">
       <canvas id="screen-canvas" width="16" height="9"></canvas>
@@ -799,20 +800,49 @@
     </div>
     <button type="button" class="screen-stop" id="screen-stop">Stop viewing</button>
     <div class="screen-keys" id="screen-keys" role="group" aria-label="PC keys">
-<button type="button" id="screen-key-esc">Esc</button>
-<button type="button" id="screen-key-tab">Tab</button>
-<button type="button" id="screen-mod-ctrl" aria-pressed="false">Ctrl</button>
-<button type="button" id="screen-mod-alt" aria-pressed="false">Alt</button>
-<button type="button" id="screen-mod-shift" aria-pressed="false">Shift</button>
-<button type="button" id="screen-mod-win" aria-pressed="false">Win</button>
-<button type="button" id="screen-key-left">←</button>
-<button type="button" id="screen-key-up">↑</button>
-<button type="button" id="screen-key-down">↓</button>
-<button type="button" id="screen-key-right">→</button>
-<button type="button" id="screen-key-delete">Del</button>
-<button type="button" id="screen-key-copy">Copy</button>
-<button type="button" id="screen-key-paste">Paste</button>
-<button type="button" class="screen-keys-done" id="screen-keys-done">Done</button>
+      <div class="screen-key-page" id="screen-keys-main">
+        <button type="button" id="screen-key-esc">Esc</button>
+        <button type="button" id="screen-key-tab">Tab</button>
+        <button type="button" id="screen-mod-ctrl" aria-pressed="false">Ctrl</button>
+        <button type="button" id="screen-mod-alt" aria-pressed="false">Alt</button>
+        <button type="button" id="screen-mod-shift" aria-pressed="false">Shift</button>
+        <button type="button" id="screen-mod-win" aria-pressed="false">Win</button>
+        <button type="button" id="screen-key-left">←</button>
+        <button type="button" id="screen-key-up">↑</button>
+        <button type="button" id="screen-key-down">↓</button>
+        <button type="button" id="screen-key-right">→</button>
+        <button type="button" id="screen-key-delete">Del</button>
+        <button type="button" id="screen-key-copy">Copy</button>
+        <button type="button" id="screen-key-paste">Paste</button>
+        <button type="button" id="screen-key-more">More</button>
+        <button type="button" class="screen-keys-done" id="screen-keys-done">Done</button>
+      </div>
+      <div class="screen-key-page" id="screen-more" hidden>
+        <button type="button" data-keys="f1">F1</button>
+        <button type="button" data-keys="f2">F2</button>
+        <button type="button" data-keys="f3">F3</button>
+        <button type="button" data-keys="f4">F4</button>
+        <button type="button" data-keys="f5">F5</button>
+        <button type="button" data-keys="f6">F6</button>
+        <button type="button" data-keys="f7">F7</button>
+        <button type="button" data-keys="f8">F8</button>
+        <button type="button" data-keys="f9">F9</button>
+        <button type="button" data-keys="f10">F10</button>
+        <button type="button" data-keys="f11">F11</button>
+        <button type="button" data-keys="f12">F12</button>
+        <button type="button" data-keys="home">Home</button>
+        <button type="button" data-keys="end">End</button>
+        <button type="button" data-keys="pageup">PgUp</button>
+        <button type="button" data-keys="pagedown">PgDn</button>
+        <button type="button" class="screen-combo" data-keys="alt+tab">Alt+Tab<small>Switch window</small></button>
+        <button type="button" class="screen-combo" data-keys="win+d">Win+D<small>Show desktop</small></button>
+        <button type="button" class="screen-combo" data-keys="ctrl+z">Ctrl+Z<small>Undo</small></button>
+        <button type="button" class="screen-combo" data-keys="ctrl+a">Ctrl+A<small>Select all</small></button>
+        <button type="button" class="screen-combo" data-keys="ctrl+s">Ctrl+S<small>Save</small></button>
+        <button type="button" class="screen-combo" data-keys="alt+f4">Alt+F4<small>Close window</small></button>
+        <button type="button" class="screen-combo" id="screen-key-back">Back</button>
+        <button type="button" class="screen-keys-done" id="screen-more-done">Done</button>
+      </div>
     </div>
     <input id="screen-field" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="enter" aria-label="Type on the PC">
   </section>

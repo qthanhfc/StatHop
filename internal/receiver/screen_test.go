@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha512"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -33,6 +34,8 @@ type testScreen struct {
 	released int
 	closed   int
 	viewing  *ScreenView
+	captures int
+	work     time.Duration // of one capture
 }
 
 func newTestScreen() *testScreen {
@@ -50,6 +53,8 @@ func (t *testScreen) with(change func()) {
 func (t *testScreen) Capture(screen, _ int) (ScreenShot, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.captures++
+	time.Sleep(t.work)
 	shot := t.shot
 	shot.Pix = bytes.Clone(shot.Pix)
 	shot.Screen = min(screen, shot.Screens-1)
@@ -105,6 +110,14 @@ func (p *screenPhoneTest) startBody() string {
 		signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(p.signer, []byte(screenContext+p.id+"\n"+p.public)))
 	}
 	return fmt.Sprintf(`{"id":%q,"key":%q,"signature":%q}`, p.id, p.public, signature)
+}
+
+// resumeBody asks to continue the current view after a lost connection.
+func (p *screenPhoneTest) resumeBody() string {
+	id, key := p.id, p.key
+	body := p.startBody()
+	proof := sha512.Sum512(append(key[:], screenContinues+p.id+"\n"+p.public...))
+	return strings.TrimSuffix(body, "}") + fmt.Sprintf(`,"resume":%q,"proof":%q}`, id, base64.RawURLEncoding.EncodeToString(proof[:]))
 }
 
 func (p *screenPhoneTest) accept(response *httptest.ResponseRecorder) screenReply {
@@ -535,5 +548,201 @@ func TestScreenStopsDuringAWaitingRequest(t *testing.T) {
 	started := time.Now()
 	if _, _, result := phone.poll(); result != screenStopped || time.Since(started) > 2*time.Second {
 		t.Fatal(result, time.Since(started))
+	}
+}
+
+func TestAViewContinuesAfterALostConnection(t *testing.T) {
+	s, windows, phone := screenTestServer(t)
+	lose := func() {
+		s.screen.mu.Lock()
+		defer s.screen.mu.Unlock()
+		s.screen.view.expires = time.Now()
+		s.armScreenLocked(s.screen.view)
+	}
+	openTestScreen(t, s, phone, ScreenAnswer{Allow: true, Control: true})
+	touched := time.Now().Add(-time.Minute)
+	s.screen.mu.Lock()
+	s.screen.view.lastTouch = touched
+	s.screen.mu.Unlock()
+
+	// The PC noticed first, then the phone, then an answer got lost.
+	lose()
+	if _, watching := s.ScreenViewing(); watching {
+		t.Fatal("still watching")
+	}
+	body := phone.resumeBody()
+	phone.request("start", body)
+	lose()
+	if reply := phone.accept(phone.request("start", body)); reply.Result != "active" || !reply.Control {
+		t.Fatal(reply)
+	}
+	s.screen.mu.Lock()
+	if !s.screen.view.lastTouch.Equal(touched) {
+		t.Error("a lost connection counts as a touch")
+	}
+	s.screen.mu.Unlock()
+	if header, _, result := phone.poll(); result != "" || header.Width != 320 {
+		t.Fatal(result)
+	}
+	if reply := phone.accept(phone.request("start", phone.resumeBody())); reply.Result != "active" {
+		t.Fatal(reply)
+	}
+	if reply := phone.input(`[{"kind":"click","button":"left"}]`); reply.Result != string(Sent) || len(windows.asked) != 1 {
+		t.Fatal(reply, windows.asked)
+	}
+	phone.poll()
+
+	// The session token alone, as heard on the network, does not continue it.
+	stranger := *phone
+	rand.Read(stranger.key[:])
+	assertStatus(t, stranger.request("start", stranger.resumeBody()), http.StatusForbidden)
+	if view, watching := s.ScreenViewing(); !watching || view.ID != phone.id {
+		t.Fatal("a wrong proof ended the view")
+	}
+	other := &screenPhoneTest{t: t, s: s, token: strings.Repeat("r", 32), id: phone.id, key: phone.key}
+	assertStatus(t, pairRequest(s, qrCode(t, s), other.token), http.StatusOK)
+	assertStatus(t, other.request("start", other.resumeBody()), http.StatusConflict)
+
+	refused := func(what string) {
+		t.Helper()
+		copied := *phone
+		response := copied.request("start", copied.resumeBody())
+		if response.Code == http.StatusOK || len(windows.asked) != 1 {
+			t.Fatal(what, response.Body.String(), len(windows.asked))
+		}
+	}
+	reopen := func() {
+		t.Helper()
+		windows.with(func() { windows.asked = nil })
+		openTestScreen(t, s, phone, ScreenAnswer{Allow: true, Control: true})
+	}
+	// Too late. The PC is not asked either.
+	lose()
+	s.screen.mu.Lock()
+	s.screen.grant.until = time.Now()
+	s.screen.mu.Unlock()
+	refused("too late")
+	reopen()
+	s.StopScreen()
+	refused("stopped on the PC")
+	reopen()
+	lose()
+	s.StopScreen()
+	refused("stopped while the phone was away")
+	reopen()
+	lose()
+	windows.with(func() { windows.settings.Enabled = false })
+	s.ApplyScreenSettings()
+	windows.with(func() { windows.settings.Enabled = true })
+	refused("switched off")
+	reopen()
+	assertStatus(t, phone.request("stop", fmt.Sprintf(`{"id":%q}`, phone.id)), http.StatusOK)
+	refused("stopped on the phone")
+	// The rights of today count, not those of the earlier view.
+	reopen()
+	lose()
+	windows.with(func() { windows.settings.ViewOnly = true })
+	if reply := phone.accept(phone.request("start", phone.resumeBody())); reply.Result != "active" || reply.Control {
+		t.Fatal(reply)
+	}
+	phone.poll()
+	lose()
+	if err := s.SetDeviceAccess(s.Devices()[0].ID, FullAccess&^UsePointer); err != nil {
+		t.Fatal(err)
+	}
+	if s.screen.grant != nil {
+		t.Fatal("the grant survived the lost right")
+	}
+}
+
+func TestScreenDetailFollowsTheMeasuredSpeed(t *testing.T) {
+	var speed screenSpeed
+	send := func(perSecond, times int) {
+		for range times {
+			speed.add(200<<10, 200*1000/perSecond) // in KB
+		}
+	}
+	send(200000, 5)
+	speed.add(10<<10, 5000) // The radio slept before a small update.
+	if speed.level != 0 {
+		t.Fatal(speed)
+	}
+	send(700, 7)
+	if speed.level != 1 {
+		t.Fatal(speed)
+	}
+	send(1400, 20) // Better, but not enough to change back.
+	if speed.level != 1 {
+		t.Fatal(speed)
+	}
+	send(200, 20)
+	if speed.level != 2 {
+		t.Fatal(speed)
+	}
+	send(5000, 2) // One fast moment is not enough.
+	if speed.level != 2 {
+		t.Fatal(speed)
+	}
+	send(5000, 20)
+	if speed.level != 0 {
+		t.Fatal(speed)
+	}
+
+	s, _, phone := screenTestServer(t)
+	openTestScreen(t, s, phone, ScreenAnswer{Allow: true})
+	view := s.screen.view
+	for range 4 {
+		view.sent = 200 << 10
+		assertStatus(t, phone.request("pictures", fmt.Sprintf(`{"id":%q,"after":%d,"screen":7,"took":2000}`, phone.id, view.number)), http.StatusOK)
+	}
+	if view.width != screenNarrow {
+		t.Fatal(view.width, view.speed)
+	}
+}
+
+func TestTheNextPictureIsMadeWhileThePhoneReceives(t *testing.T) {
+	s, windows, phone := screenTestServer(t)
+	openTestScreen(t, s, phone, ScreenAnswer{Allow: true})
+	view := s.screen.view
+	change := func() { windows.with(func() { windows.shot.Pix[0]++ }) }
+	made := func() bool {
+		view.frames.Lock()
+		defer view.frames.Unlock()
+		return view.next != nil
+	}
+	eventually(t, "nothing was prepared after the first picture", made)
+	// It had no change, so the phone gets the change that came later.
+	change()
+	if header, _, _ := phone.poll(); len(header.Patches) != 1 {
+		t.Fatal(header)
+	}
+	change()
+	eventually(t, "nothing was prepared", made)
+	windows.with(func() { windows.work = 200 * time.Millisecond })
+	started := time.Now()
+	if header, _, _ := phone.poll(); len(header.Patches) != 1 || time.Since(started) > 100*time.Millisecond {
+		t.Fatal(header, time.Since(started))
+	}
+	windows.with(func() { windows.work = 0 })
+	// A prepared change is useless after a lost update: the phone gets everything.
+	change()
+	eventually(t, "nothing was prepared", made)
+	phone.after--
+	if header, _, _ := phone.poll(); header.Patches[0][2] != 320 {
+		t.Fatal(header)
+	}
+	// Preparing never touches a closed capture, and stops with the view.
+	s.StopScreen()
+	eventually(t, "not closed", func() (closed bool) { windows.with(func() { closed = windows.closed == 1 }); return })
+	before := 0
+	windows.with(func() { before = windows.captures })
+	s.prepareScreen(view)
+	windows.with(func() {
+		if windows.captures != before {
+			t.Error("captured after the end")
+		}
+	})
+	if view.stats.moving == 0 || view.stats.movingTime <= 0 {
+		t.Error("the pace was not measured", view.stats)
 	}
 }

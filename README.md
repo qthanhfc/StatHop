@@ -204,7 +204,11 @@ See the Windows screen on the phone, tap where you want to click, and type with 
 | Drag with two fingers | Scroll |
 | Pinch | Zoom on the phone only |
 
-A blue border and a bar with **Stop** stay on the PC screen while a phone is viewing. The view ends by itself after 5 minutes without a touch, which you can change. The phone cannot see or use the Windows lock screen, administrator prompts or programs that run as administrator. There is no sound, and games or videos will not look smooth.
+Choose **Keyboard** to type. The row above the phone's keyboard has Esc, Tab, Ctrl, Alt, Shift, Win and the arrows. **More** adds F1 to F12, Home, End, Page Up, Page Down and shortcuts such as Alt+Tab.
+
+If the Wi-Fi drops or you switch to another app, the view continues by itself for up to 2 minutes without asking again on the PC. Stopping it on either side ends it at once. On a slow connection, the automatic picture quality lowers the detail and raises it again later.
+
+A blue border and a bar with **Stop** stay on the PC screen while a phone is viewing. The view ends by itself after 5 minutes without a touch, which you can change. The phone cannot see or use the Windows lock screen, administrator prompts or programs that run as administrator. It tells you when a window ignores your taps for that reason. There is no sound, and games or videos will not look smooth.
 
 ![Remote control page with phone permissions, screen viewing, app shortcuts, system actions, trackpad and safety settings](docs/images/screens/pc-remote-control.png)
 

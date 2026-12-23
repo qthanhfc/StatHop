@@ -40,12 +40,20 @@ type Patch struct {
 
 // Encoder remembers what one viewer has already received.
 type Encoder struct {
+	// Motion is the JPEG quality while much of the screen moves. Zero is the default.
+	Motion int
+
 	width, height int
 	sent          []byte
 	// soft marks tiles that were sent with less detail while much of the
 	// screen was moving. They get a sharp copy once the screen is quiet.
 	soft []bool
+	// quiet counts captures without a change. Videos and scrolling pause for a
+	// moment as well, and a sharp copy between two of their pictures is wasted.
+	quiet int
 }
+
+const quietCaptures = 3
 
 // Reset forgets the previous update, so the next one covers the whole screen.
 func (e *Encoder) Reset() { e.width, e.height = 0, 0 }
@@ -72,6 +80,11 @@ func (e *Encoder) Next(shot Shot) []Patch {
 			}
 		}
 	}
+	if count > 0 {
+		e.quiet = 0
+	} else if e.quiet++; e.quiet < quietCaptures {
+		return nil
+	}
 	quality := sharpQuality
 	moving := !whole && count*4 > len(changed)
 	switch {
@@ -88,6 +101,9 @@ func (e *Encoder) Next(shot Shot) []Patch {
 		}
 	case moving:
 		quality = motionQuality
+		if e.Motion > 0 {
+			quality = e.Motion
+		}
 	}
 	for index, now := range changed {
 		if now {

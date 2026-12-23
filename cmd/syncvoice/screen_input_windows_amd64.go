@@ -1,12 +1,16 @@
 package main
 
 import (
+	"errors"
 	"runtime"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"unsafe"
 
 	"github.com/lxn/win"
+	"golang.org/x/sys/windows"
 
 	"syncvoice/internal/receiver"
 )
@@ -29,6 +33,8 @@ func injectInputs[T input | mouseInputPacket](inputs []T) int {
 const (
 	mouseAbsolute    = 0x8000
 	mouseVirtualDesk = 0x4000
+
+	screenUnits = 65535 // positions in the picture run from 0 to this
 )
 
 // windowsScreenInput applies touches on the picture of the screen.
@@ -37,6 +43,60 @@ type windowsScreenInput struct {
 	pad  windowsTrackpad // owns the buttons that a phone holds
 	keys func([]input) int
 	area func(screen int) (screenArea, desktop win.RECT, ok bool)
+	// above tells whether the window at a point, or the active window, ignores
+	// input from StatHop. Windows does not report that by itself.
+	above func(point *win.POINT) bool
+}
+
+// screenElevated reaches the phone, which then explains why nothing happened.
+const screenElevated = receiver.Delivery("elevated")
+
+// windowIgnoresInput compares the rights of the program that owns a window with
+// those of StatHop. The input is sent anyway, because this is only a hint.
+func windowIgnoresInput(point *win.POINT) bool {
+	window := win.GetForegroundWindow()
+	if point != nil {
+		window = win.WindowFromPoint(*point)
+	}
+	if window == 0 {
+		return false
+	}
+	var process uint32
+	if win.GetWindowThreadProcessId(window, &process); process == 0 || process == windows.GetCurrentProcessId() {
+		return false
+	}
+	own, err := processIntegrity(windows.GetCurrentProcessId())
+	if err != nil {
+		return false
+	}
+	other, err := processIntegrity(process)
+	if err != nil {
+		// Windows does not show an administrator's program to other programs.
+		return errors.Is(err, windows.ERROR_ACCESS_DENIED)
+	}
+	return other > own
+}
+
+func processIntegrity(id uint32) (uint32, error) {
+	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, id)
+	if err != nil {
+		return 0, err
+	}
+	defer windows.CloseHandle(process)
+	var token windows.Token
+	if err := windows.OpenProcessToken(process, windows.TOKEN_QUERY, &token); err != nil {
+		return 0, err
+	}
+	defer token.Close()
+	buffer := make([]uint64, 32) // aligned for the structure inside
+	size := uint32(len(buffer) * 8)
+	if err := windows.GetTokenInformation(token, windows.TokenIntegrityLevel, (*byte)(unsafe.Pointer(&buffer[0])), size, &size); err != nil {
+		return 0, err
+	}
+	label := (*windows.Tokenmandatorylabel)(unsafe.Pointer(&buffer[0]))
+	level := label.Label.Sid.SubAuthority(uint32(label.Label.Sid.SubAuthorityCount()) - 1)
+	runtime.KeepAlive(buffer)
+	return level, nil
 }
 
 func windowsScreenArea(screen int) (screenArea, desktop win.RECT, ok bool) {
@@ -54,7 +114,7 @@ func windowsScreenArea(screen int) (screenArea, desktop win.RECT, ok bool) {
 // which run from 0 to 65535 across all monitors together.
 func screenPointer(x, y int, area, desktop win.RECT) mouseInputPacket {
 	axis := func(position int, from, to, first, last int32) int32 {
-		pixel := int64(from) + int64(position)*int64(to-from-1)/65535 - int64(first)
+		pixel := int64(from) + int64(position)*int64(to-from-1)/screenUnits - int64(first)
 		size := int64(last - first)
 		return int32(min(65535, (pixel*65536+size-1)/size))
 	}
@@ -79,6 +139,11 @@ var screenVirtualKeys = map[string]keyboardInput{
 func screenKey(name string) (keyboardInput, bool) {
 	if key, ok := screenVirtualKeys[name]; ok {
 		return key, true
+	}
+	if number, ok := strings.CutPrefix(name, "f"); ok && number != "" {
+		if n, err := strconv.Atoi(number); err == nil && n >= 1 && n <= 12 {
+			return keyboardInput{virtualKey: uint16(win.VK_F1 + n - 1)}, true
+		}
 	}
 	if len(name) == 1 && (name[0] >= 'a' && name[0] <= 'z' || name[0] >= '0' && name[0] <= '9') {
 		code := name[0]
@@ -109,13 +174,46 @@ func screenKeyInputs(event receiver.ScreenEvent) []input {
 func (s *windowsScreenInput) apply(screen int, events []receiver.ScreenEvent) receiver.Delivery {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	result := receiver.Sent
 	for _, event := range events {
+		// Look first: the click may open or close windows.
+		ignored := s.ignored(screen, event)
 		if result := s.one(screen, event); result != receiver.Sent {
 			s.pad.release()
 			return result
 		}
+		if ignored {
+			result = screenElevated
+		}
 	}
-	return receiver.Sent
+	return result
+}
+
+func (s *windowsScreenInput) ignored(screen int, event receiver.ScreenEvent) bool {
+	above := s.above
+	if above == nil {
+		above = windowIgnoresInput
+	}
+	switch event.Kind {
+	case "key", "text":
+		return above(nil)
+	case "click", "down":
+		if !event.At {
+			return false
+		}
+		if area, _, ok := s.find(screen); ok {
+			return above(&win.POINT{X: area.Left + int32(int64(event.X)*int64(area.Right-area.Left-1)/screenUnits),
+				Y: area.Top + int32(int64(event.Y)*int64(area.Bottom-area.Top-1)/screenUnits)})
+		}
+	}
+	return false
+}
+
+func (s *windowsScreenInput) find(screen int) (screenArea, desktop win.RECT, ok bool) {
+	if s.area != nil {
+		return s.area(screen)
+	}
+	return windowsScreenArea(screen)
 }
 
 func (s *windowsScreenInput) one(screen int, event receiver.ScreenEvent) receiver.Delivery {
@@ -146,11 +244,7 @@ func (s *windowsScreenInput) one(screen int, event receiver.ScreenEvent) receive
 		}
 	}
 	if event.At {
-		find := s.area
-		if find == nil {
-			find = windowsScreenArea
-		}
-		area, desktop, ok := find(screen)
+		area, desktop, ok := s.find(screen)
 		if !ok || s.pad.inject([]mouseInputPacket{screenPointer(event.X, event.Y, area, desktop)}) != 1 {
 			return receiver.Blocked
 		}

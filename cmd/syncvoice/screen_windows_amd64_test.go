@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/lxn/win"
+	"golang.org/x/sys/windows"
 
 	"syncvoice/internal/receiver"
 )
@@ -46,7 +48,8 @@ func screenInputTest() (*windowsScreenInput, *[]mouseInputPacket, *[]input) {
 	var mouse []mouseInputPacket
 	var keys []input
 	s := &windowsScreenInput{
-		keys: func(inputs []input) int { keys = append(keys, inputs...); return len(inputs) },
+		above: func(*win.POINT) bool { return false },
+		keys:  func(inputs []input) int { keys = append(keys, inputs...); return len(inputs) },
 		area: func(int) (win.RECT, win.RECT, bool) {
 			return win.RECT{Right: 1000, Bottom: 500}, win.RECT{Right: 1000, Bottom: 500}, true
 		},
@@ -111,6 +114,36 @@ func TestScreenKeysAreReleasedInReverse(t *testing.T) {
 	*keys = nil
 	if s.apply(0, []receiver.ScreenEvent{{Kind: "text", Text: "ấ👋"}}) != receiver.Sent || len(*keys) != 6 {
 		t.Fatal(len(*keys))
+	}
+}
+
+func TestScreenInputTellsWhenAWindowIgnoresIt(t *testing.T) {
+	s, mouse, keys := screenInputTest()
+	var asked []string
+	s.above = func(point *win.POINT) bool {
+		if point == nil {
+			asked = append(asked, "active")
+		} else {
+			asked = append(asked, fmt.Sprint(point.X, " ", point.Y))
+		}
+		return true
+	}
+	result := s.apply(0, []receiver.ScreenEvent{{Kind: "click", At: true, X: 65535, Y: 65535, Button: "left"}, {Kind: "point", At: true}, {Kind: "scroll", DY: 120}})
+	if result != screenElevated || len(*mouse) != 5 {
+		t.Fatal(result, len(*mouse))
+	}
+	if s.apply(0, []receiver.ScreenEvent{{Kind: "key", Key: "f5"}}) != screenElevated || len(*keys) != 2 || (*keys)[0].keyboard.virtualKey != win.VK_F5 {
+		t.Fatal(*keys)
+	}
+	if !slices.Equal(asked, []string{"999 499", "active"}) {
+		t.Fatal(asked)
+	}
+	// The real check runs and does not suspect ordinary programs.
+	if level, err := processIntegrity(windows.GetCurrentProcessId()); err != nil || level == 0 {
+		t.Fatal(level, err)
+	}
+	if windowIgnoresInput(nil) || windowIgnoresInput(&win.POINT{X: 5, Y: 5}) {
+		t.Fatal("an ordinary window")
 	}
 }
 
@@ -325,4 +358,57 @@ func TestScreenCaptureSpeed(t *testing.T) {
 		source.Capture(0, 0)
 	}
 	t.Log("one capture takes", time.Since(started)/20)
+}
+
+var (
+	originalBar uintptr
+	growingBar  = windows.NewCallback(func(hwnd win.HWND, message uint32, wParam, lParam uintptr) uintptr {
+		if message == win.WM_APP+9 {
+			return uintptr(useStack(200))
+		}
+		return win.CallWindowProc(originalBar, hwnd, message, wParam, lParam)
+	})
+)
+
+//go:noinline
+func useStack(depth int) byte {
+	var pad [1024]byte
+	if depth == 0 {
+		return pad[0]
+	}
+	pad[depth%1024] = byte(depth)
+	return pad[depth*7%1024] + useStack(depth-1)
+}
+
+// Windows writes the next message while it calls back into Go. When that call
+// needs a larger stack, Go moves the stack. The bar once missed the message
+// that closes it because of that, and stayed on the screen.
+func TestScreenBarClosesAfterItsStackMoved(t *testing.T) {
+	if len(windowsScreens()) == 0 {
+		t.Skip("no screen here")
+	}
+	for range 3 {
+		bar := screenBar(false, receiver.ScreenView{Device: receiver.Device{Label: "Pixel 9"}, Since: time.Now()}, func() {})
+		bar.open()
+		handle := func() win.HWND { bar.mu.Lock(); defer bar.mu.Unlock(); return bar.hwnd }
+		reached := func(done func() bool) bool {
+			for end := time.Now().Add(3 * time.Second); !done(); time.Sleep(time.Millisecond) {
+				if time.Now().After(end) {
+					return false
+				}
+			}
+			return true
+		}
+		if !reached(func() bool { return handle() != 0 }) {
+			t.Skip("the bar did not open")
+		}
+		time.Sleep(100 * time.Millisecond)
+		window := handle()
+		originalBar = win.SetWindowLongPtr(window, win.GWLP_WNDPROC, growingBar)
+		win.SendMessage(window, win.WM_APP+9, 0, 0)
+		bar.close()
+		if !reached(func() bool { return handle() == 0 }) {
+			t.Fatal("the bar stayed")
+		}
+	}
 }
