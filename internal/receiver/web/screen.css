@@ -19,6 +19,9 @@ html:is([data-screen-view="open"], [data-screen-view="typing"]) #mode-rail { vis
 .screen-view button[aria-pressed="true"] { background: var(--c-accent-tint); border-color: var(--c-accent-line); color: var(--sv-accent); }
 
 .screen-head { grid-area: head; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.screen-view .screen-full { flex: none; width: 38px; padding: 0; display: grid; place-items: center; }
+.screen-view .screen-full[hidden] { display: none; }
+.screen-head:has(.screen-full:not([hidden])) small { display: none; }
 .screen-state { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
 .screen-state strong { grid-column: 1 / -1; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .screen-state > span { display: flex; align-items: center; gap: 6px; color: var(--sv-muted); font-size: 12px; white-space: nowrap; }
@@ -31,7 +34,8 @@ html:is([data-screen-view="open"], [data-screen-view="typing"]) #mode-rail { vis
   border-radius: 14px; background: var(--c-sunken); touch-action: none;
 }
 #screen-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.screen-view:not([data-state="live"]) #screen-canvas { visibility: hidden; }
+.screen-view:not([data-state="live"], [data-state="lost"]) #screen-canvas { visibility: hidden; }
+.screen-view[data-state="lost"] #screen-canvas { opacity: .45; }
 .screen-cursor { position: absolute; left: 0; top: 0; pointer-events: none; fill: #fff; stroke: #10161e; stroke-width: 2.4; stroke-linejoin: round; }
 .screen-ring {
   position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; pointer-events: none;
@@ -73,8 +77,14 @@ html:is([data-screen-view="open"], [data-screen-view="typing"]) #mode-rail { vis
 .screen-clicks { grid-area: clicks; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .screen-view .screen-clicks button { min-height: 52px; }
 .screen-view .screen-stop { grid-area: stop; background: var(--c-red-deep); border-color: var(--c-red-line); color: var(--c-red-ink); }
-.screen-keys { grid-area: keys; display: none; gap: 6px; }
+.screen-keys { grid-area: keys; display: none; }
+.screen-key-page { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 6px; }
+.screen-key-page[hidden] { display: none; }
+.screen-key-page :is(.screen-combo, .screen-keys-done) { grid-column: span 2; }
 .screen-view .screen-keys button { padding: 0 2px; border-radius: 11px; font-size: 12.5px; }
+.screen-view #screen-more button { font-size: 11.5px; letter-spacing: -.2px; }
+.screen-view .screen-keys .screen-combo { line-height: 1.2; }
+.screen-keys .screen-combo small { display: block; color: var(--sv-muted); font-size: 10.5px; font-weight: 500; }
 .screen-view .screen-keys .screen-keys-done { background: var(--sv-accent); border-color: transparent; color: var(--c-on-accent); }
 /* iPhones zoom in on fields with smaller text. */
 #screen-field { position: absolute; left: 12px; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; pointer-events: none; }
@@ -96,8 +106,8 @@ html[data-mode-rail="bottom"] .screen-tools button { min-height: 58px; }
 
 html[data-screen-view="typing"] .screen-view { padding-bottom: 8px; grid-template: "stage" minmax(0, 1fr) "keys" auto / minmax(0, 1fr); }
 html[data-screen-view="typing"] .screen-view > :is(.screen-head, .screen-modes, .screen-tools, .screen-pad, .screen-clicks, .screen-stop) { display: none; }
-html[data-screen-view="typing"] .screen-keys { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); }
-html[data-screen-view="typing"][data-mode-rail="bottom"] .screen-keys { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+html[data-screen-view="typing"] .screen-keys { display: block; }
+html[data-mode-rail="bottom"] .screen-key-page { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 html[data-screen-view="typing"] .screen-stage { aspect-ratio: auto; min-height: 0; max-height: none; }
 
 /* Before and after a view only its message is shown, and the tabs stay in reach. */

@@ -15,6 +15,7 @@ function element() {
     setAttribute(name, value) { this[name] = value; },
     querySelector(name) { if (!parts.has(name)) parts.set(name, element()); return parts.get(name); },
     addEventListener(type, listener) { listeners.set(type, [...listeners.get(type) ?? [], listener]); },
+    removeEventListener(type, listener) { listeners.set(type, (listeners.get(type) ?? []).filter(item => item !== listener)); },
     dispatch(type, event = {}) { for (const listener of listeners.get(type) ?? []) listener({ preventDefault() {}, ...event }); },
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
     setPointerCapture() {}, focus() {}, blur() { this.dispatch("blur"); },
@@ -26,7 +27,9 @@ function load({ screen = "on", input = true, english = false, answer = () => und
   const elements = Object.fromEntries([...markup.matchAll(/\bid="(screen-[a-z-]+)"/g)].map(([, id]) => [id, element()]));
   const drawn = [], sent = [], requests = [];
   elements["screen-canvas"].getContext = () => ({ drawImage: (image, x, y) => drawn.push([image, x, y]) });
-  const document = { documentElement: { dataset: {} }, querySelector: selector => elements[selector.slice(1)] };
+  const more = [...markup.matchAll(/data-keys="([a-z0-9+]+)"/g)].map(([, keys]) => Object.assign(element(), { dataset: { keys } }));
+  elements["screen-more"].querySelectorAll = () => more;
+  const document = Object.assign(element(), { hidden: false, documentElement: { dataset: {} }, querySelector: selector => elements[selector.slice(1)] });
   let now = 1_000_000;
   const timers = new Map();
   const window = Object.assign(element(), { visualViewport: Object.assign(element(), { height: 500, offsetTop: 0 }), createImageBitmap: async blob => blob });
@@ -36,7 +39,7 @@ function load({ screen = "on", input = true, english = false, answer = () => und
   const pc = { updates: [], waiting: [], after: [], screens: [], ended: "", next: 1 };
   const scope = {
     document, window, history, localStorage, TextEncoder, TextDecoder, crypto: webcrypto, Uint8Array, DataView, Blob, AbortController, Promise,
-    btoa, atob, URL, console, navigator: {}, Date: { now: () => now },
+    btoa, atob, URL, console, navigator: {}, Date: { now: () => now }, performance: { now: () => now },
     setTimeout: (run, time) => { const id = Symbol(); timers.set(id, { run, at: now + time }); return id; },
     clearTimeout: id => timers.delete(id),
     fetch: (path, options) => new Promise((resolve, reject) => {
@@ -44,22 +47,29 @@ function load({ screen = "on", input = true, english = false, answer = () => und
       requests.push([path.replace("/api/screen/", ""), body]);
       options.signal?.addEventListener("abort", () => reject(new Error("aborted")));
       const json = (value, status = 200) => resolve({ status, headers: { get: () => "application/json" }, json: async () => value });
+      if (pc.away) { reject(new Error("no network")); return; }
       const special = answer(path, body, json);
       if (special !== undefined) return;
       if (path.endsWith("/start")) {
         const { pair, nacl } = pc;
         pc.key = nacl.box.before(new Uint8Array(Buffer.from(body.key, "base64url")), pair.secretKey);
-        json({ result: "pending", key: Buffer.from(pair.publicKey).toString("base64url") });
+        const proof = body.resume && Buffer.from(nacl.hash(new Uint8Array(Buffer.concat([pc.earlier, Buffer.from(`StatHop screen resume v1\n${body.id}\n${body.key}`)])))).toString("base64url");
+        if (body.resume) assert.equal(body.proof, proof);
+        pc.next = 1;
+        if (pc.resumed === "active") pc.ended = "";
+        json({ result: pc.resumed || "pending", control: true, key: Buffer.from(pair.publicKey).toString("base64url") }, pc.resumed === "gone" ? 409 : 200);
       } else if (path.endsWith("/pictures") && body.wait) pc.allow = result => json(result);
       else if (path.endsWith("/pictures")) {
         if (pc.ended) { json({ result: pc.ended }, 409); return; }
         pc.after.push(body.after);
+        pc.took = body.took;
         pc.screens.push(body.screen);
         pc.waiting.push(bytes => resolve({ status: 200, headers: { get: () => "application/octet-stream" }, arrayBuffer: async () => bytes }));
       } else if (path.endsWith("/input")) {
         const nonce = new Uint8Array(24);
         nonce[0] = 1;
         nonce[23] = body.sequence;
+        if (pc.ended) { json({ result: pc.ended }, 409); return; }
         const message = pc.nacl.secretbox.open(new Uint8Array(Buffer.from(body.box, "base64")), nonce, pc.key);
         assert.ok(message, "input cannot be opened");
         assert.equal(body.sequence, pc.next++);
@@ -84,7 +94,7 @@ function load({ screen = "on", input = true, english = false, answer = () => und
   const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(resolve => setImmediate(resolve)); };
   let number = 0;
   return {
-    phone, view, pc, kept, sent, drawn, requests, history, window, document, signed, settle,
+    phone, view, pc, kept, more, sent, drawn, requests, history, window, document, signed, settle,
     get left() { return left; },
     at: name => elements["screen-" + name],
     // tick lets time pass, like the wait of a held finger.
@@ -387,4 +397,113 @@ test("refusals and lost sessions are explained", async () => {
   await gone.settle();
   assert.equal(gone.left, true);
   assert.equal(gone.at("view").hidden, true);
+});
+
+test("a view continues after a gap without a new question", async () => {
+  const run = load();
+  await run.start();
+  await run.picture({}, [[0, 0, [1]]], { n: 1 });
+  const lose = async () => {
+    // The page was hidden, and the PC ended the view meanwhile.
+    run.pc.earlier = run.pc.key;
+    run.pc.waiting.length = 0;
+    run.document.hidden = true;
+    run.document.dispatch("visibilitychange");
+    run.tick(30000);
+    await run.settle();
+    run.pc.ended = "gone";
+    run.document.hidden = false;
+    run.document.dispatch("visibilitychange");
+    await run.settle();
+    run.pc.resumed = "active";
+    run.tick(300);
+    await run.settle();
+  };
+  await lose();
+  assert.equal(run.at("view").dataset.state, "lost");
+  assert.equal(run.at("tip").textContent, "Mất kết nối. Đang nối lại…");
+  assert.equal(run.at("cover").hidden, true);
+  assert.equal(run.document.documentElement.dataset.screenView, "open");
+  const starts = run.requests.filter(([path]) => path === "start");
+  assert.equal(starts.length, 2);
+  assert.equal(starts[1][1].resume, starts[0][1].id);
+  // Taps during the gap are not sent later.
+  run.tap(480, 270);
+  run.tick(1000);
+  await run.settle();
+  run.pc.waiting.splice(0, run.pc.waiting.length - 1);
+  await run.picture({}, [[0, 0, [2]]], { n: 1 });
+  assert.equal(run.at("view").dataset.state, "live");
+  assert.equal(run.at("tip").hidden, true);
+  assert.equal(run.drawn.length, 2);
+  assert.equal(run.sent.length, 0);
+  run.tick(1000);
+  run.tap(480, 270);
+  await run.settle();
+  assert.deepEqual(plain(run.sent).map(event => event.kind).filter(kind => kind !== "touch"), ["click"]);
+});
+
+test("a long gap ends the view and does not disturb the PC", async () => {
+  const run = load();
+  await run.start();
+  await run.picture({}, [[0, 0, [1]]], { n: 1 });
+  run.pc.earlier = run.pc.key;
+  run.pc.away = true;
+  run.at("tool-keyboard").dispatch("click");
+  // A tap notices the gap before the waiting request does.
+  run.tick(1000);
+  run.tap(480, 270);
+  for (let i = 0; i < 6; i++) { await run.settle(); run.tick(400); }
+  await run.settle();
+  assert.equal(run.at("view").dataset.state, "lost");
+  assert.equal(run.document.documentElement.dataset.screenView, "open");
+  run.pc.away = false;
+  run.pc.resumed = "gone";
+  run.tick(1000);
+  await run.settle();
+  assert.equal(run.at("title").textContent, "Mất kết nối với máy tính");
+  assert.equal(run.at("again").textContent, "Xem lại");
+  // Without any network the phone gives up after a minute.
+  const cut = load();
+  await cut.start();
+  await cut.picture({}, [], { n: 1 });
+  cut.pc.away = true;
+  cut.pc.waiting.length = 0;
+  cut.window.dispatch("nothing");
+  cut.tick(14000);
+  for (let i = 0; i < 80 && cut.at("view").dataset.state !== "ended"; i++) { await cut.settle(); cut.tick(1000); }
+  assert.equal(cut.at("title").textContent, "Mất kết nối với máy tính");
+});
+
+test("the second page of keys and connected keyboards send combinations", async () => {
+  const run = load();
+  await run.start();
+  await run.picture({}, [], { n: 1 });
+  run.at("tool-keyboard").dispatch("click");
+  assert.equal(run.at("more").hidden, true);
+  run.at("mod-shift").dispatch("click");
+  run.at("key-more").dispatch("click");
+  assert.equal(run.at("more").hidden, false);
+  assert.equal(run.at("keys-main").hidden, true);
+  const press = keys => run.more.find(button => button.dataset.keys === keys).dispatch("click");
+  press("f10");
+  press("alt+tab");
+  press("pagedown");
+  const field = run.at("field"), key = (name, held = {}) => field.dispatch("keydown", { key: name, ...held });
+  key("F5");
+  key("c", { ctrlKey: true });
+  key("ArrowLeft", { shiftKey: true });
+  key("@", { ctrlKey: true, altKey: true });
+  key("q", { ctrlKey: true, altKey: true });
+  key("a");
+  await run.settle();
+  assert.deepEqual(plain(run.sent), [{ kind: "key", key: "f10", mods: ["shift"] }, { kind: "key", key: "tab", mods: ["alt"] }, { kind: "key", key: "pagedown" },
+    { kind: "key", key: "f5" }, { kind: "key", key: "c", mods: ["ctrl"] }, { kind: "key", key: "left", mods: ["shift"] }]);
+  run.pc.result = "elevated";
+  key("Enter");
+  await run.settle();
+  assert.match(run.at("tip").textContent, /quyền quản trị/);
+  // The trackpad mode is kept for the next visit.
+  run.at("mode-pad").dispatch("click");
+  assert.equal(run.kept.get("stathop-screen-mode"), "pad");
 });

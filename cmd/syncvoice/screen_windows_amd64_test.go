@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/lxn/win"
+	"golang.org/x/sys/windows"
 
 	"syncvoice/internal/receiver"
 )
@@ -46,7 +48,8 @@ func screenInputTest() (*windowsScreenInput, *[]mouseInputPacket, *[]input) {
 	var mouse []mouseInputPacket
 	var keys []input
 	s := &windowsScreenInput{
-		keys: func(inputs []input) int { keys = append(keys, inputs...); return len(inputs) },
+		above: func(*win.POINT) bool { return false },
+		keys:  func(inputs []input) int { keys = append(keys, inputs...); return len(inputs) },
 		area: func(int) (win.RECT, win.RECT, bool) {
 			return win.RECT{Right: 1000, Bottom: 500}, win.RECT{Right: 1000, Bottom: 500}, true
 		},
@@ -111,6 +114,36 @@ func TestScreenKeysAreReleasedInReverse(t *testing.T) {
 	*keys = nil
 	if s.apply(0, []receiver.ScreenEvent{{Kind: "text", Text: "ấ👋"}}) != receiver.Sent || len(*keys) != 6 {
 		t.Fatal(len(*keys))
+	}
+}
+
+func TestScreenInputTellsWhenAWindowIgnoresIt(t *testing.T) {
+	s, mouse, keys := screenInputTest()
+	var asked []string
+	s.above = func(point *win.POINT) bool {
+		if point == nil {
+			asked = append(asked, "active")
+		} else {
+			asked = append(asked, fmt.Sprint(point.X, " ", point.Y))
+		}
+		return true
+	}
+	result := s.apply(0, []receiver.ScreenEvent{{Kind: "click", At: true, X: 65535, Y: 65535, Button: "left"}, {Kind: "point", At: true}, {Kind: "scroll", DY: 120}})
+	if result != screenElevated || len(*mouse) != 5 {
+		t.Fatal(result, len(*mouse))
+	}
+	if s.apply(0, []receiver.ScreenEvent{{Kind: "key", Key: "f5"}}) != screenElevated || len(*keys) != 2 || (*keys)[0].keyboard.virtualKey != win.VK_F5 {
+		t.Fatal(*keys)
+	}
+	if !slices.Equal(asked, []string{"999 499", "active"}) {
+		t.Fatal(asked)
+	}
+	// The real check runs and does not suspect ordinary programs.
+	if level, err := processIntegrity(windows.GetCurrentProcessId()); err != nil || level == 0 {
+		t.Fatal(level, err)
+	}
+	if windowIgnoresInput(nil) || windowIgnoresInput(&win.POINT{X: 5, Y: 5}) {
+		t.Fatal("an ordinary window")
 	}
 }
 

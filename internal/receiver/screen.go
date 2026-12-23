@@ -5,6 +5,8 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/sha512"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -36,9 +38,11 @@ const (
 	screenWait      = 8 * time.Second
 	screenAbsence   = 6 * time.Second
 	screenHold      = 5 * time.Second
+	screenResume    = 2 * time.Minute
 	screenMinGap    = 66 * time.Millisecond
 	screenQuietGap  = 100 * time.Millisecond
 	screenContext   = "StatHop screen view v1\n"
+	screenContinues = "StatHop screen resume v1\n"
 	screenMaxEvents = 24
 	screenMaxText   = 200
 	screenFromPhone = 1
@@ -141,6 +145,47 @@ type screenState struct {
 	mu   sync.Mutex
 	view *screenView // the current request or view
 	last *screenView // the previous one, so its phone learns why it ended
+	// grant lets a phone that lost the connection continue without a question.
+	grant *screenGrant
+}
+
+// screenGrant remembers what the PC allowed in a view that was cut off.
+type screenGrant struct {
+	id        string
+	phone     *phoneSession
+	key       [32]byte
+	control   bool
+	lastTouch time.Time
+	until     time.Time
+}
+
+// proves checks that the phone has the key of the earlier view. The session
+// token alone can be overheard, so it does not continue a view.
+func (g *screenGrant) proves(id, key, proof string) bool {
+	sent, ok := decodeKey(proof, sha512.Size)
+	want := sha512.Sum512(append(g.key[:], screenContinues+id+"\n"+key...))
+	return ok && subtle.ConstantTimeCompare(sent, want[:]) == 1
+}
+
+func (g *screenGrant) belongs(phone *phoneSession) bool {
+	return g.phone == phone || phone.rememberedKey != "" && g.phone.rememberedKey == phone.rememberedKey
+}
+
+// The caller holds mu. A view that is still open on the PC counts as cut off,
+// because the phone may notice a lost connection first.
+func (s *screenState) grantFor(id string, phone *phoneSession) *screenGrant {
+	grant := s.grant
+	if view := s.view; view != nil && view.active && view.id == id {
+		grant = view.grant()
+	}
+	if grant == nil || grant.id != id || !grant.belongs(phone) || !time.Now().Before(grant.until) {
+		return nil
+	}
+	return grant
+}
+
+func (v *screenView) grant() *screenGrant {
+	return &screenGrant{id: v.id, phone: v.phone, key: v.key, control: v.control, lastTouch: v.lastTouch, until: time.Now().Add(screenResume)}
 }
 
 type screenView struct {
@@ -165,6 +210,7 @@ type screenView struct {
 	inputs     uint64
 	inputHash  [sha256.Size]byte
 	inputReply screenReply
+	watched    bool // the phone has asked for a picture
 
 	// shown is the screen in the latest picture, which taps refer to.
 	shown atomic.Int64
@@ -177,7 +223,8 @@ type screenView struct {
 	header   screenHeader // the previous one, to notice a moved pointer
 	captured time.Time
 	width    int
-	slow     int
+	speed    screenSpeed
+	sent     int // bytes in the latest update
 	stats    screenStats
 }
 
@@ -242,6 +289,9 @@ func (s *Server) startScreen(w http.ResponseWriter, r *http.Request) {
 		ID        string `json:"id"`
 		Key       string `json:"key"`
 		Signature string `json:"signature,omitempty"`
+		// Resume names an earlier view of this phone that lost its connection.
+		Resume string `json:"resume,omitempty"`
+		Proof  string `json:"proof,omitempty"`
 	}
 	if !readJSON(w, r, &input) {
 		return
@@ -273,11 +323,20 @@ func (s *Server) startScreen(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, view.reply())
 			return
 		}
-		if view.phone != phone {
+		if view.phone != phone && !(input.Resume != "" && state.grantFor(input.Resume, phone) != nil) {
 			writeJSON(w, http.StatusConflict, screenReply{Result: "busy"})
 			return
 		}
-		s.endScreenLocked(view, screenReplaced)
+	}
+	var grant *screenGrant
+	if input.Resume != "" {
+		if grant = state.grantFor(input.Resume, phone); grant != nil && !grant.proves(input.ID, input.Key, input.Proof) {
+			writeJSON(w, http.StatusForbidden, errorInfo{"invalid_proof"})
+			return
+		}
+	}
+	if state.view != nil {
+		s.endScreenLocked(state.view, screenReplaced)
 	}
 	public, private, err := box.GenerateKey(rand.Reader)
 	if err != nil {
@@ -293,12 +352,31 @@ func (s *Server) startScreen(w http.ResponseWriter, r *http.Request) {
 	}
 	box.Precompute(&view.key, (*[32]byte)(peer), private)
 	state.view = view
+	if grant != nil {
+		s.openScreenLocked(view, grant.control)
+		if view.active {
+			// The answer may get lost as well, so the grant stays until the phone
+			// has used this view. Waiting must not look like a touch.
+			state.grant = grant
+			view.lastTouch = grant.lastTouch
+			s.armScreenLocked(view)
+		}
+		writeJSON(w, http.StatusOK, view.reply())
+		return
+	}
+	state.grant = nil
 	if view.canTrust {
 		if trusted, control := s.options.Remembered.screenTrust(phone.rememberedKey); trusted {
 			s.openScreenLocked(view, control)
 			writeJSON(w, http.StatusOK, view.reply())
 			return
 		}
+	}
+	if input.Resume != "" {
+		// Do not ask on the PC only because a phone came back much later.
+		state.view = nil
+		writeJSON(w, http.StatusConflict, screenReply{Result: screenGone})
+		return
 	}
 	view.expires = time.Now().Add(screenAskTime)
 	s.armScreenLocked(view)
@@ -387,6 +465,13 @@ func (s *Server) endScreenLocked(view *screenView, reason string) {
 		s.log().Info("screen view not started", "device", view.device.ID, "reason", reason)
 		return
 	}
+	switch {
+	case reason != screenGone:
+		// Somebody ended it on purpose, or this phone already continues.
+		s.screen.grant = nil
+	case view.watched:
+		s.screen.grant = view.grant()
+	}
 	s.options.Screen.Release()
 	if s.options.Screen.Changed != nil {
 		s.options.Screen.Changed(nil)
@@ -402,7 +487,7 @@ func (s *Server) endScreenLocked(view *screenView, reason string) {
 		s.log().Info("screen view ended", "device", view.device.ID, "reason", reason, "seconds", int(seconds),
 			"pictures", stats.pictures, "perSecond", int(float64(stats.pictures)/max(1, seconds)+.5),
 			"captureMs", stats.capture.Milliseconds()/int64(pictures), "encodeMs", stats.encode.Milliseconds()/int64(pictures),
-			"averageKB", stats.bytes/pictures/1024, "width", view.width)
+			"averageKB", stats.bytes/pictures/1024, "width", view.width, "KBperSecond", int(view.speed.rate/1024))
 	}()
 }
 
@@ -442,6 +527,9 @@ func (s *Server) StopScreen() { s.endScreen(nil, screenStopped) }
 func (s *Server) ApplyScreenSettings() {
 	s.screen.mu.Lock()
 	defer s.screen.mu.Unlock()
+	if !s.options.Screen.Settings().Enabled {
+		s.screen.grant = nil
+	}
 	view := s.screen.view
 	if view == nil {
 		return
@@ -459,6 +547,9 @@ func (s *Server) ApplyScreenSettings() {
 func (s *Server) endScreen(phone *phoneSession, reason string) {
 	s.screen.mu.Lock()
 	defer s.screen.mu.Unlock()
+	if grant := s.screen.grant; grant != nil && (phone == nil || grant.belongs(phone)) {
+		s.screen.grant = nil
+	}
 	if view := s.screen.view; view != nil && (phone == nil || view.phone == phone) {
 		s.endScreenLocked(view, reason)
 	}
@@ -536,6 +627,8 @@ func (s *Server) screenPictures(w http.ResponseWriter, r *http.Request) {
 		// Wait asks only for the answer to the question on the PC. The answer
 		// may have been given before this request arrived.
 		Wait bool `json:"wait,omitempty"`
+		// Took is how long the phone received the previous update, in milliseconds.
+		Took int `json:"took,omitempty"`
 	}
 	if !readJSON(w, r, &input) {
 		return
@@ -550,6 +643,7 @@ func (s *Server) screenPictures(w http.ResponseWriter, r *http.Request) {
 	defer s.screenSeen(view, false)
 	s.screen.mu.Lock()
 	waiting, changed := !view.active && view.ended == "", view.changed
+	view.watched = view.watched || view.active && !input.Wait
 	s.screen.mu.Unlock()
 	if waiting || input.Wait {
 		if waiting {
@@ -566,6 +660,9 @@ func (s *Server) screenPictures(w http.ResponseWriter, r *http.Request) {
 	}
 	view.frames.Lock()
 	defer view.frames.Unlock()
+	if input.After == view.number && input.After != 0 {
+		view.speed.add(view.sent, input.Took)
+	}
 	if input.After != view.number || input.Screen != view.screen {
 		// The phone missed an update or wants the other screen.
 		view.encoder.Reset()
@@ -576,41 +673,67 @@ func (s *Server) screenPictures(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, screenReply{Result: reason})
 		return
 	}
+	view.sent = len(body)
 	w.Header().Set("Content-Type", "application/octet-stream")
-	started := time.Now()
 	w.Write(body)
-	if flusher, ok := w.(http.Flusher); ok {
-		flusher.Flush()
-	}
-	view.adapt(s.options.Screen.Settings().Detail, len(body), time.Since(started))
-}
-
-// adapt lowers the detail when large updates need too long. The writes of the
-// first kilobytes only fill buffers, so small updates say nothing.
-func (v *screenView) adapt(detail, size int, took time.Duration) {
-	if detail != 0 || size < 96<<10 || v.width <= screenNarrow {
-		return
-	}
-	if took < 350*time.Millisecond {
-		v.slow = 0
-		return
-	}
-	if v.slow++; v.slow >= 3 {
-		v.slow, v.width = 0, screenNarrow
-	}
 }
 
 const (
 	screenWide   = 1920
 	screenNarrow = 1280
+	screenFast   = 4000 << 10 // bytes per second, more makes no difference
+	screenRough  = 40         // JPEG quality of moving pictures on a slow connection
 )
 
+// screenSpeed chooses the detail from the speed that the phone measures. The PC
+// cannot measure it, because its writes only fill buffers.
+type screenSpeed struct {
+	rate  float64 // bytes per second
+	level int     // 0 is the full detail, 2 the lowest
+	votes int
+}
+
+// A level starts below the first speed and ends above the second. The gap
+// keeps the picture from switching back and forth.
+var screenSpeeds = [...][2]float64{{1000 << 10, 1800 << 10}, {400 << 10, 700 << 10}}
+
+func (s *screenSpeed) add(size, milliseconds int) {
+	// Small updates mostly measure how long the phone's radio slept.
+	if size < 64<<10 || milliseconds < 0 {
+		return
+	}
+	// One very fast moment must not hide the slow ones after it.
+	now := min(screenFast, float64(size)*1000/float64(max(1, milliseconds)))
+	if s.rate == 0 {
+		s.rate = now
+	}
+	s.rate += .5 * (now - s.rate)
+	want := s.level
+	switch {
+	case s.level < len(screenSpeeds) && s.rate < screenSpeeds[s.level][0]:
+		want++
+	case s.level > 0 && s.rate > screenSpeeds[s.level-1][1]:
+		want--
+	}
+	if want == s.level {
+		s.votes = 0
+	} else if s.votes++; s.votes >= 3 {
+		s.level, s.votes = want, 0
+	}
+}
+
 func (s *Server) nextPicture(ctx context.Context, view *screenView, first bool) ([]byte, string) {
+	view.encoder.Motion = 0
 	switch detail := s.options.Screen.Settings().Detail; {
 	case detail != 0:
 		view.width = detail
-	case view.width != screenNarrow:
+	case view.speed.level == 0:
 		view.width = screenWide
+	default:
+		view.width = screenNarrow
+		if view.speed.level > 1 {
+			view.encoder.Motion = screenRough
+		}
 	}
 	for {
 		s.screen.mu.Lock()
@@ -774,7 +897,8 @@ func validScreenEvents(events []ScreenEvent) bool {
 
 // ScreenKeys are the keys that a phone may press. Letters and digits are for
 // combinations such as Ctrl+C.
-var ScreenKeys = append([]string{"esc", "tab", "enter", "backspace", "delete", "left", "right", "up", "down", "home", "end", "pageup", "pagedown", "win", "space"},
+var ScreenKeys = append([]string{"esc", "tab", "enter", "backspace", "delete", "left", "right", "up", "down", "home", "end", "pageup", "pagedown", "win", "space",
+	"f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"},
 	strings.Split("abcdefghijklmnopqrstuvwxyz0123456789", "")...)
 
 var screenModifiers = []string{"ctrl", "alt", "shift", "win"}

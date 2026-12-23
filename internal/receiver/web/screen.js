@@ -3,7 +3,7 @@
 // The picture of the PC screen. Updates and input are encrypted here, because
 // the default connection uses plain HTTP.
 const screenCipher = (() => {
-  const context = "StatHop screen view v1\n";
+  const context = "StatHop screen view v1\n", continues = "StatHop screen resume v1\n";
   const encode = bytes => {
     let text = "";
     for (let i = 0; i < bytes.length; i += 4096) text += String.fromCharCode(...bytes.subarray(i, i + 4096));
@@ -20,12 +20,21 @@ const screenCipher = (() => {
   }
 
   return {
-    request(sign) {
+    // before is an earlier view whose connection was lost. Its key proves that
+    // this is the same phone, so the PC does not ask again.
+    request(sign, before) {
       const pair = nacl.box.keyPair();
       const id = encodeURL(crypto.getRandomValues(new Uint8Array(16))), key = encodeURL(pair.publicKey);
       const body = { id, key };
       const signature = sign(context + id + "\n" + key);
       if (signature) body.signature = signature;
+      if (before) {
+        const text = new TextEncoder().encode(continues + id + "\n" + key), message = new Uint8Array(32 + text.length);
+        message.set(before.key);
+        message.set(text, 32);
+        body.resume = before.id;
+        body.proof = encodeURL(nacl.hash(message));
+      }
       return { id, body, secret: pair.secretKey };
     },
     agree(secret, publicKey) {
@@ -81,18 +90,27 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   const field = node("field"), ring = node("ring"), map = node("map"), mapView = node("map-view"), tip = node("tip");
   const word = (vi, en) => language.english ? en : vi;
   const context = canvas.getContext?.("2d");
-  const historyKey = "stathopScreen", directKey = "stathop-screen-direct";
+  const historyKey = "stathopScreen", directKey = "stathop-screen-direct", modeKey = "stathop-screen-mode";
   const picture = { width: 0, height: 0, screen: 0, screens: 1 };
 
   // closed: another page is shown. page: ready to start. ended: explains why.
   let state = "closed"; // closed, page, asking, live or ended
   let reason = "", computer = "", available = "";
   let session, generation = 0;
-  let control = false, blocked = false, waiting = false;
-  let mode = "touch", rightNext = false, typing = false;
+  // lost: the connection is gone, and the last picture stays while the phone tries again.
+  let control = false, blocked = false, waiting = false, lost = false;
+  let mode = saved(modeKey) === "pad" ? "pad" : "touch", more = false, rightNext = false, typing = false;
   let zoom = 1, offsetX = 0, offsetY = 0, scale = 1;
   let pointer = { x: 0, y: 0, moved: 0 };
   const modifiers = new Set();
+  const usable = () => state === "live" && !blocked && !lost;
+
+  function saved(key) {
+    try { return localStorage.getItem(key) || ""; } catch { return ""; }
+  }
+  function save(key, value) {
+    try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* It only applies to this visit. */ }
+  }
 
   // Connection.
 
@@ -104,7 +122,8 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
         headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" },
       });
       if (response.status === 200 && response.headers.get("Content-Type") === "application/octet-stream") {
-        return { status: 200, buffer: await response.arrayBuffer() };
+        const started = performance.now(), buffer = await response.arrayBuffer();
+        return { status: 200, buffer, took: Math.round(performance.now() - started) };
       }
       return { status: response.status, data: await response.json() };
     } finally {
@@ -144,8 +163,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
     lastSeen = Date.now();
     picture.width = picture.height = picture.screen = 0;
     picture.screens = 1;
-    mode = "touch";
-    waiting = blocked = control = false;
+    waiting = blocked = control = lost = false;
     zoom = 1;
     offsetX = offsetY = 0;
     rightNext = false;
@@ -154,7 +172,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
       let answer = await post("start", body, current.controller, 8000);
       if (run !== generation || refused(answer)) return;
       current.key = screenCipher.agree(secret, answer.data.key);
-      remember(answer.data.result === "active");
+      save(directKey, answer.data.result === "active" ? "yes" : "");
       while (answer.data.result === "pending") {
         waiting = true;
         render();
@@ -175,34 +193,103 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
     }
   }
 
+  // While the page is hidden, phones stop its timers and its connections.
+  function visible() {
+    if (!document.hidden) return Promise.resolve();
+    return new Promise(resolve => document.addEventListener("visibilitychange", function shown() {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", shown);
+      resolve();
+    }));
+  }
+
+  function setLost(next) {
+    if (lost === next) return;
+    lost = next;
+    if (lost) {
+      stopTyping();
+      release();
+      clearTimeout(tipTimer);
+      tip.textContent = word("Mất kết nối. Đang nối lại…", "Connection lost. Reconnecting…");
+    }
+    tip.hidden = !lost;
+    render();
+  }
+
+  // How long to try while someone is looking. The PC allows two minutes.
+  const tryTime = 60000;
+
+  // resume continues a view that the PC ended because the phone was silent.
+  async function resume(run, old) {
+    const { id, body, secret } = screenCipher.request(sign, old);
+    let until = Date.now() + tryTime;
+    while (run === generation) {
+      if (document.hidden) {
+        await visible();
+        until = Date.now() + tryTime;
+      }
+      const controller = new AbortController();
+      let answer;
+      try {
+        answer = await post("start", body, controller, 5000);
+      } catch (error) {
+        if (Date.now() > until) throw error;
+        await pause(1000);
+        continue;
+      }
+      if (run !== generation || refused(answer)) return;
+      if (answer.data.result !== "active") {
+        finish(answer.data.result);
+        return;
+      }
+      control = answer.data.control === true;
+      return session = { id, controller, key: screenCipher.agree(secret, answer.data.key), sequence: 1, queue: [], sending: false, damaged: 0 };
+    }
+  }
+
   async function receive(run, current) {
-    let after = 0, number = 0, failures = 0;
+    let after = 0, number = 0, took = 0, failing = 0, resumed = false;
     let drawing = Promise.resolve(true);
     while (run === generation) {
       let answer;
       const poll = current.poll = new AbortController();
       poll.screen = picture.screen;
       try {
-        answer = await post("pictures", { id: current.id, after, screen: picture.screen }, poll, 20000);
+        if (!current.broken) answer = await post("pictures", { id: current.id, after, screen: picture.screen, took }, poll, 14000);
       } catch (error) {
         if (run !== generation) return;
-        if (poll.screen !== picture.screen) {
-          // The other screen was chosen while this request waited for a change.
-          after = 0;
-          continue;
-        }
+        after = took = 0;
+        // The other screen was chosen while this request waited for a change.
+        if (poll.screen !== picture.screen) continue;
+        const now = Date.now();
+        failing ||= now;
+        if (document.hidden) {
+          await visible();
+          failing = Date.now();
+        } else if (now - failing > tryTime) throw error;
+        else if (now - failing > 1200) setLost(true);
         // Short gaps are normal on Wi-Fi. The PC keeps the view for a while.
-        if (++failures > 5) throw error;
-        after = 0;
-        await pause(300 * failures);
+        await pause(300);
         continue;
       }
       if (run !== generation) return;
+      if (!answer || answer.status === 409 && ["gone", "inactive"].includes(answer.data?.result)) {
+        setLost(true);
+        if (resumed) await pause(1000); // The last try brought no picture.
+        const next = await resume(run, current);
+        if (!next) return;
+        resumed = true;
+        current = next;
+        after = number = took = failing = 0;
+        continue;
+      }
       if (answer.buffer === undefined) {
         if (refused(answer)) return;
         continue;
       }
-      failures = 0;
+      failing = 0;
+      resumed = false;
+      setLost(false);
       const update = screenCipher.open(current.key, number, answer.buffer);
       if (!update) {
         after = 0;
@@ -211,6 +298,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
       }
       current.damaged = 0;
       after = number = update.n;
+      took = answer.took;
       // Ask for the next picture while this one is being decoded, but never
       // get more than one ahead of what the phone can draw.
       if (!await drawing) after = 0;
@@ -272,7 +360,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   // Input. One request at a time keeps clicks and letters in order.
 
   function send(...events) {
-    if (state !== "live" || !session) return;
+    if (state !== "live" || !session || lost) return;
     for (const event of events) {
       const last = session.queue.at(-1);
       if (last && last.kind === event.kind && (event.kind === "point" || event.kind === "scroll" && last.at === event.at)) {
@@ -301,16 +389,21 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
             answer = await post("input", body, new AbortController(), 5000);
           } catch (error) {
             // The PC recognizes a repeated number and does not act twice.
-            if (attempt === 3 || current !== session) throw error;
+            if (attempt === 2 || current !== session) throw error;
             await pause(250);
           }
         }
-        if (current !== session || refused(answer)) return;
+        if (current !== session) return;
+        if (answer.status === 409 && ["gone", "inactive"].includes(answer.data?.result)) throw new Error("The view ended");
+        if (refused(answer)) return;
         current.sequence = answer.data.next || current.sequence + 1;
         report(answer.data.result);
       }
     } catch {
-      if (current === session) finish("connection");
+      // Taps from before a gap must not arrive later. A new connection starts.
+      current.queue.length = 0;
+      current.broken = true;
+      if (current === session) current.poll?.abort();
     } finally {
       current.sending = false;
     }
@@ -318,7 +411,8 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
 
   function report(result) {
     if (result === "sent") return;
-    if (result === "blocked") showTip(word("Windows không nhận thao tác ở đây", "Windows does not accept input here"));
+    if (result === "elevated") showTip(word("Cửa sổ này chạy quyền quản trị nên không nhận thao tác từ điện thoại", "This window runs as administrator and ignores the phone"), 4000);
+    else if (result === "blocked") showTip(word("Windows không nhận thao tác ở đây", "Windows does not accept input here"));
     else if (result === "permission_denied") showTip(word("Máy tính chưa cho phép thao tác này", "The PC does not allow this"));
     else if (result === "view_only") showTip(word("Máy tính chỉ cho xem", "The PC allows viewing only"));
   }
@@ -395,11 +489,12 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   }
 
   let tipTimer, ringTimer;
-  function showTip(text) {
+  function showTip(text, time = 1800) {
+    if (lost) return; // The message about the connection stays.
     clearTimeout(tipTimer);
     tip.textContent = text;
     tip.hidden = !text;
-    if (text) tipTimer = setTimeout(() => { tip.hidden = true; }, 1800);
+    if (text) tipTimer = setTimeout(() => { tip.hidden = true; }, time);
   }
 
   function showRing() {
@@ -454,7 +549,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
     }
 
     target.addEventListener("pointerdown", event => {
-      if (state !== "live" || blocked || event.button > 0) return;
+      if (!usable() || event.button > 0) return;
       event.preventDefault();
       try { target.setPointerCapture(event.pointerId); } catch { /* The gesture still ends with pointerup. */ }
       points.set(event.pointerId, local(event));
@@ -578,6 +673,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   function startTyping() {
     if (!control || !input()) { report(control ? "permission_denied" : "view_only"); return; }
     typing = true;
+    more = false;
     resetField();
     // Keep this synchronous, or phones do not open their keyboard.
     field.focus();
@@ -618,17 +714,33 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   });
   field.addEventListener("keydown", event => {
     if (event.isComposing) return;
-    const key = { Enter: "enter", Tab: "tab", Escape: "esc", ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Delete: "delete" }[event.key];
+    // Keyboards that are connected to the phone have these keys as well.
+    const held = [event.ctrlKey && "ctrl", event.altKey && "alt", event.shiftKey && "shift", event.metaKey && "win"].filter(Boolean);
+    let key = { Enter: "enter", Tab: "tab", Escape: "esc", ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down",
+      Delete: "delete", Home: "home", End: "end", PageUp: "pageup", PageDown: "pagedown" }[event.key];
+    if (/^F([1-9]|1[0-2])$/.test(event.key)) key = event.key.toLowerCase();
+    if (!key && (event.ctrlKey !== event.altKey || event.metaKey) && /^[a-z0-9]$/i.test(event.key)) key = event.key.toLowerCase();
     if (!key) return;
     event.preventDefault();
     resetField();
-    press(key);
+    press(key, [...new Set([...modifiers, ...held])]);
   });
   field.addEventListener("blur", stopTyping);
 
   const keyNames = { esc: ["Esc", "Esc"], tab: ["Tab", "Tab"], left: ["Mũi tên trái", "Left arrow"], up: ["Mũi tên lên", "Up arrow"],
     down: ["Mũi tên xuống", "Down arrow"], right: ["Mũi tên phải", "Right arrow"], delete: ["Xóa", "Delete"], copy: ["Sao chép", "Copy"], paste: ["Dán", "Paste"] };
   const keyButtons = [...["esc", "tab", "left", "up", "down", "right", "delete", "copy", "paste"].map(name => [name, node("key-" + name)])];
+  const comboNames = { "alt+tab": ["Đổi cửa sổ", "Switch window"], "win+d": ["Hiện desktop", "Show desktop"], "ctrl+z": ["Hoàn tác", "Undo"],
+    "ctrl+a": ["Chọn hết", "Select all"], "ctrl+s": ["Lưu", "Save"], "alt+f4": ["Đóng cửa sổ", "Close window"] };
+  // The second page of keys. The name of each button is what it presses.
+  const moreButtons = [...node("more").querySelectorAll("button[data-keys]")];
+  for (const button of moreButtons) button.addEventListener("click", () => {
+    const keys = button.dataset.keys.split("+"), key = keys.pop();
+    resetField();
+    press(key, keys.length ? keys : undefined);
+  });
+  node("key-more").addEventListener("click", () => { more = !more; render(); });
+  node("key-back").addEventListener("click", () => { more = !more; render(); });
   const modifierButtons = ["ctrl", "alt", "shift", "win"].map(name => [name, node("mod-" + name)]);
   for (const [name, button] of keyButtons) button.addEventListener("click", () => {
     resetField();
@@ -665,7 +777,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   }
 
   function renderTools() {
-    const live = state === "live" && !blocked;
+    const live = usable();
     const pressed = { keyboard: typing, right: rightNext, zoom: zoom > 1.02 };
     const labels = {
       keyboard: word("Bàn phím", "Keyboard"), right: word("Chuột phải", "Right click"),
@@ -695,7 +807,16 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
     node("key-copy").textContent = word("Chép", "Copy");
     node("key-paste").textContent = word("Dán", "Paste");
     for (const [name, button] of modifierButtons) button.setAttribute("aria-pressed", String(modifiers.has(name)));
-    node("keys-done").textContent = word("Xong", "Done");
+    for (const name of ["keys-done", "more-done"]) node(name).textContent = word("Xong", "Done");
+    node("key-more").textContent = word("Thêm", "More");
+    node("key-more").setAttribute("aria-label", word("Phím F1 đến F12 và tổ hợp phím", "F1 to F12 and shortcuts"));
+    node("key-back").textContent = word("Quay lại", "Back");
+    node("keys-main").hidden = more;
+    node("more").hidden = !more;
+    for (const button of moreButtons) {
+      const names = comboNames[button.dataset.keys];
+      if (names) button.querySelector("small").textContent = word(...names);
+    }
     node("keys").setAttribute("aria-label", word("Phím máy tính", "PC keys"));
     field.setAttribute("aria-label", word("Gõ vào máy tính", "Type on the PC"));
   }
@@ -708,18 +829,18 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
     }
     // Only a running view covers the whole page. Otherwise the tabs stay.
     root.dataset.screenView = state !== "live" ? "page" : typing ? "typing" : "open";
-    const live = state === "live" && !blocked, at = computer || "PC";
-    view.dataset.state = live ? "live" : state === "live" ? "blocked" : state;
+    const live = usable(), at = computer || "PC";
+    view.dataset.state = live ? "live" : state !== "live" ? state : blocked ? "blocked" : "lost";
     view.setAttribute("aria-label", word("Màn hình ", "Screen of ") + at);
     node("name").textContent = at;
-    node("status").textContent = live ? control ? word("Đang xem", "Viewing") : word("Chỉ xem", "View only") : word("Tạm dừng", "Paused");
+    node("status").textContent = live ? control ? word("Đang xem", "Viewing") : word("Chỉ xem", "View only") : lost ? word("Đang nối lại", "Reconnecting") : word("Tạm dừng", "Paused");
     node("detail").textContent = live ? word("Đã mã hóa", "Encrypted") : "";
     node("stop").textContent = word("Dừng xem", "Stop viewing");
     node("pad-help").textContent = word("1 ngón để di chuyển, chạm để bấm. 2 ngón để cuộn, chạm 2 ngón để bấm chuột phải.",
       "Move with one finger, tap to click. Scroll with two fingers, tap with two to right-click.");
     pad.setAttribute("aria-label", "Trackpad");
     stage.setAttribute("aria-label", word("Hình màn hình máy tính", "Picture of the PC screen"));
-    node("cover").hidden = live;
+    node("cover").hidden = live || state === "live" && !blocked;
     let title = "", text = "", action = "";
     if (state === "page" && available !== "on") reason = available === "off" ? "off" : "permission_denied";
     if (state === "page" && available === "on") {
@@ -746,25 +867,33 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
     node("again").hidden = !action;
     node("guide").textContent = state === "page" && action ? word("Chạm để bấm · Giữ để bấm chuột phải · Kéo để cuộn · Chụm hai ngón để phóng to",
       "Tap to click · Hold to right-click · Drag to scroll · Pinch to zoom") : "";
+    node("full").hidden = !canFill();
+    node("full").setAttribute("aria-label", word("Toàn màn hình", "Fullscreen"));
     renderTools();
     renderKeys();
     place();
   }
 
+  // Android hides its address bar on request, which leaves more room sideways.
+  // Turning the phone upright ends it.
+  function canFill() {
+    return state === "live" && document.fullscreenEnabled === true && typeof root.requestFullscreen === "function" &&
+      !document.fullscreenElement && root.dataset.modeRail === "side";
+  }
+  node("full").addEventListener("click", () => root.requestFullscreen({ navigationUI: "hide" }).catch(() => {}));
+  document.addEventListener("fullscreenchange", render);
+
   // A phone that needs no question on the PC starts as soon as the page opens.
   // The others wait for a tap, so that a wrong tap shows nothing on the PC.
-  function startsDirectly() {
-    try { return localStorage.getItem(directKey) === "yes"; } catch { return false; }
-  }
-  function remember(direct) {
-    try { direct ? localStorage.setItem(directKey, "yes") : localStorage.removeItem(directKey); } catch { /* It asks for a tap next time. */ }
-  }
+  const startsDirectly = () => saved(directKey) === "yes";
 
   // leave ends the connection of the current view without telling the PC.
   function leave() {
     const current = session;
     generation++;
     session = undefined;
+    if (lost) tip.hidden = true;
+    lost = false;
     current?.controller.abort();
     current?.poll?.abort();
     stopTyping();
@@ -800,7 +929,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
     else render();
   });
   node("tool-keyboard").addEventListener("click", () => typing ? stopTyping() : startTyping());
-  node("keys-done").addEventListener("click", stopTyping);
+  for (const name of ["keys-done", "more-done"]) node(name).addEventListener("click", stopTyping);
   node("tool-right").addEventListener("click", () => {
     rightNext = !rightNext;
     renderTools();
@@ -822,6 +951,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   });
   for (const name of ["touch", "pad"]) node("mode-" + name).addEventListener("click", () => {
     mode = name;
+    save(modeKey, name === "pad" ? name : "");
     renderTools();
     showTip(name === "touch" ? word("Chạm đâu bấm đó", "Tap where you want to click") : word("Kéo để di chuyển chuột", "Drag to move the pointer"));
   });
@@ -836,8 +966,19 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   });
   window.addEventListener("popstate", () => { if (session && state === "live" && !history.state?.[historyKey]) stop(); });
 
+  // Phones cut the connection of a hidden page without telling it. Waiting for
+  // that request would only cost time.
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (session && state === "live" && Date.now() - hiddenAt > 2000) session.poll?.abort();
+  });
+
+  window.addEventListener("offline", () => { if (state === "live") session?.poll?.abort(); });
+
   function resize() {
     if (state === "closed") return;
+    node("full").hidden = !canFill();
     const viewport = window.visualViewport;
     // The keyboard covers the page on iPhones instead of shrinking it.
     view.style.setProperty("--screen-top", (typing && viewport ? viewport.offsetTop : 0) + "px");

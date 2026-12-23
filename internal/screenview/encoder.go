@@ -40,6 +40,9 @@ type Patch struct {
 
 // Encoder remembers what one viewer has already received.
 type Encoder struct {
+	// Motion is the JPEG quality while much of the screen moves. Zero is the default.
+	Motion int
+
 	width, height int
 	sent          []byte
 	// soft marks tiles that were sent with less detail while much of the
@@ -88,6 +91,9 @@ func (e *Encoder) Next(shot Shot) []Patch {
 		}
 	case moving:
 		quality = motionQuality
+		if e.Motion > 0 {
+			quality = e.Motion
+		}
 	}
 	for index, now := range changed {
 		if now {
