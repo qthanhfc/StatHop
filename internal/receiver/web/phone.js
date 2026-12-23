@@ -688,7 +688,10 @@ function renderTextPreview(usable, word) {
   source.setAttribute("aria-label", word("Ngôn ngữ nguồn", "Source language"));
   target.setAttribute("aria-label", word("Ngôn ngữ đích", "Target language"));
   renderLanguageChoices(source, [{code:"auto",name:word("Tự động","Auto")}, ...sources], sourceLanguage);
-  renderLanguageChoices(target, targets, targetLanguage);
+  // Without a translator on the PC there is no target to list. Say what happens
+  // to the text instead of showing an empty box.
+  if (targets.some(option => option.code === targetLanguage)) renderLanguageChoices(target, targets, targetLanguage);
+  else renderLanguageChoices(target, [{code: "", name: active ? word("Chưa có", "None") : word("Giữ nguyên", "Original")}], "");
   const swap = composerNode("swap");
   swap.disabled = source.disabled || !translationTargets(targetLanguage).some(option => option.code === sourceLanguage);
   swap.setAttribute("aria-label", word("Đổi chiều dịch", "Swap languages"));

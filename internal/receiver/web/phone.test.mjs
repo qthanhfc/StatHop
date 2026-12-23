@@ -2051,6 +2051,34 @@ test("text destination is preserved on retry and inbox works with file permissio
   assert.match(reopened.message.textContent, /\.txt/);
 });
 
+test("the target language is never an empty box", async () => {
+  const en = { code: "en", name: "English" }, vi = { code: "vi", name: "Vietnamese", nameVi: "Tiếng Việt" };
+  const shown = phone => phone["sv-output-choice"].children.map(option => option.textContent).join();
+  const load = async translation => {
+    const phone = loadPhone(async path => response(path === "/api/session" ? { name: "PC", next: 1, output: "original", translation } : {}), pairedStorage());
+    await phone.ready;
+    return phone;
+  };
+  const toggle = (phone, checked) => phone["sv-toggle"].dispatch("change", { target: { checked } });
+  // No translator, and one whose saved language is gone.
+  for (const catalog of [{ online: false }, { online: false, targets: [{ ...en, unavailable: true }] }]) {
+    const phone = await load(catalog);
+    assert.equal(shown(phone), "Giữ nguyên");
+    assert.equal(phone["sv-output-choice"].disabled, true);
+    toggle(phone, true);
+    assert.equal(shown(phone), "Chưa có");
+    toggle(phone, false);
+    phone.language.dispatch("click");
+    assert.equal(shown(phone), "Original");
+    toggle(phone, true);
+    assert.equal(shown(phone), "None");
+    assert.equal(phone["sv-preview-button"].disabled, true);
+  }
+  const phone = await load({ online: true, targets: [en, vi], sources: [{ ...vi, targets: ["en"] }, { ...en, targets: ["vi"] }] });
+  assert.equal(shown(phone), "English,Tiếng Việt");
+  assert.equal(phone["sv-output-choice"].value, "en");
+});
+
 test("translation preview has no send side effect and retry keeps the approved text", async () => {
   const storage = pairedStorage(), previews = [], sends = [];
   const original = "Xin chào\n\tCảm ơn", translated = "Hello\n\tThank you";
@@ -3082,9 +3110,9 @@ test("calendar, board and control are three pages with matching dots", async () 
   const page = () => phone["phone-calendar"].hidden ? phone["phone-dashboard"].hidden ? phone.documentElement.dataset.mode : "board" : "calendar";
   assert.equal(phone["page-dots"].hidden, false);
   assert.deepEqual([page(), here()], ["calendar", "calendar"]);
-  assert.equal(pageSwipe(phone, 110), false); // Nothing is further left.
-  assert.equal(page(), "calendar");
-  for (const [dx, want] of [[-110, "board"], [-110, "control"], [-110, "control"], [110, "board"], [110, "calendar"]]) {
+  // The pages form a ring, so a swipe goes on in either direction.
+  for (const [dx, want] of [[-110, "board"], [-110, "control"], [-110, "calendar"], [-110, "board"],
+    [110, "calendar"], [110, "control"], [110, "board"], [110, "calendar"]]) {
     pageSwipe(phone, dx);
     await settle();
     assert.deepEqual([page(), here()], [want, want]);
@@ -3108,9 +3136,11 @@ test("without control rights only the calendar and the board remain", async () =
   const phone = loadPhone(async path => response(path === "/api/session" ? { name: "PC", next: 1, dashboard: true, input: false } : {}), pairedStorage());
   await phone.ready;
   assert.equal(phone["dot-control"].hidden, true);
-  pageSwipe(phone, -110);
+  assert.equal(pageSwipe(phone, -110), false);
   assert.equal(phone["phone-dashboard"].hidden, false);
   pageSwipe(phone, 110);
+  assert.equal(phone["phone-calendar"].hidden, false);
+  assert.equal(pageSwipe(phone, 110), false); // The ring needs all three pages.
   assert.equal(phone["phone-calendar"].hidden, false);
 });
 
@@ -3436,6 +3466,18 @@ test("horizontal swipes switch between Dashboard and Control and release the tra
   assert.equal(phone["trackpad-area"].dataset.active, "false");
   assert.equal(actions.at(-1), "/api/trackpad/stop");
   assert.equal(phone.draft.value, "Giữ bản nháp");
+  // Going on from Control to the calendar also releases the trackpad.
+  pageSwipe(phone,-110);
+  await settle();
+  assert.equal(phone["trackpad-area"].dataset.active, "true");
+  for (const surface of ["#trackpad-area", "#media-volume"]) {
+    assert.equal(pageSwipe(phone,-110,0,{ target: reserved(surface) }), false);
+  }
+  assert.equal(pageSwipe(phone,-110,0,{ target: reserved("#mode-rail") }), true);
+  await settle();
+  assert.equal(phone["phone-calendar"].hidden, false);
+  assert.equal(phone["trackpad-area"].dataset.active, "false");
+  assert.equal(actions.at(-1), "/api/trackpad/stop");
 });
 
 test("swipes honor media-only access, open dialogs and a connection lost mid-gesture", async () => {
