@@ -130,6 +130,8 @@ Choose the background, accent color, number font, corner radius and density unde
 | GitHub CI | The repository name, such as `owner/repo`. Runs appear on the PC. |
 | Weather and clock | Your location. The default is Hanoi, so choose yours under **Weather → Choose location**. |
 
+The board shows the tokens of the current 5-hour session, of today and of the week since Monday, and the requests of the week. StatHop adds them up from the session files of Claude Code, Claude Desktop and Codex on this PC, and only takes the counts. Use on other devices, on the web or inside WSL is not included, except where Codex reports account totals. Antigravity only reports its limits.
+
 ### Set up alerts
 
 Create rules under **Alerts & automation** and choose how long a condition must last before Windows notifies you. Quiet hours keep the history without showing notifications. Alerts work while StatHop is running, including in the tray.

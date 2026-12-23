@@ -25,6 +25,8 @@ type phoneDashboardState struct {
 	localAI         overview.LocalPhoneAI
 	claudeRead      localAIRead
 	antigravityRead localAIRead
+	tokensRead      localAIRead
+	tokenReaders    map[string]*overview.TokenReader // used by one reading at a time
 }
 
 type localAIRead struct {
@@ -87,17 +89,55 @@ func (d *desktop) refreshClaudePhoneAI(now time.Time, manual bool) {
 		return
 	}
 	go func(ctx context.Context) {
-		quota, sessions := overview.ReadLocalClaudePhoneAI(ctx, now)
+		quota := overview.ReadLocalClaudePhoneAI(ctx, now)
 		d.onUI(func() {
-			o.localAI.ClaudeQuota, o.localAI.ClaudeSessions = quota, sessions
+			o.localAI.ClaudeQuota = quota
 			o.claudeRead.busy = false
 			finished := time.Now()
 			claude := quota.HasMetrics() && sourceFresh(quota.Updated, finished, 25*time.Minute) ||
-				sessions.HasMetrics() && sourceFresh(sessions.Updated, finished, 24*time.Hour)
+				sourceFresh(o.localAI.ClaudeTokens.Updated, finished, 15*time.Minute)
 			d.recordSourceRead("claude", claude, finished)
 			d.publishPhoneDashboard(finished, o.supplementalAI)
 			d.studio.refresh()
 		})
+	}(o.ctx)
+}
+
+// refreshTokenLogs adds up the tokens of the sessions on this PC. The first
+// reading may take a while; later ones only read what was added.
+func (d *desktop) refreshTokenLogs(now time.Time, manual bool) {
+	o := &d.dashboard.overview
+	if !o.tokensRead.start(o.ctx, now, manual) {
+		return
+	}
+	if o.tokenReaders == nil {
+		o.tokenReaders = map[string]*overview.TokenReader{"claude": overview.NewClaudeTokenReader(), "codex": overview.NewCodexTokenReader()}
+	}
+	readers := o.tokenReaders
+	go func(ctx context.Context) {
+		read := func(source string, roots []string, log *overview.TokenLog) {
+			ctx, done := context.WithTimeout(ctx, 40*time.Second)
+			defer done()
+			started := time.Now()
+			result, ok := readers[source].Read(ctx, roots, started)
+			slow := ctx.Err() != nil
+			d.onUI(func() {
+				if ok {
+					// Tell what was found once, for a source that shows no numbers.
+					if log.Updated.IsZero() || log.Skipped != result.Skipped {
+						d.logger().Info("session files read", "source", source, "files", result.Files, "skipped", result.Skipped, "ms", time.Since(started).Milliseconds())
+					}
+					*log = result
+				} else if log.Updated.IsZero() {
+					d.logger().Info("no session totals", "source", source, "unfinished", slow)
+				}
+				d.publishPhoneDashboard(time.Now(), o.supplementalAI)
+				d.studio.refresh()
+			})
+		}
+		read("claude", overview.ClaudeSessionRoots(), &o.localAI.ClaudeTokens)
+		read("codex", overview.CodexSessionRoots(), &o.localAI.CodexTokens)
+		d.onUI(func() { o.tokensRead.busy = false })
 	}(o.ctx)
 }
 
@@ -121,7 +161,7 @@ func (d *desktop) refreshAntigravityPhoneAI(now time.Time, manual bool) {
 
 func (d *desktop) publishPhoneDashboard(now time.Time, supplemental overview.PhoneAI) {
 	o := &d.dashboard.overview
-	usage := supplemental.WithCollectors(o.codexData, o.collector, now).WithLocalUsage(o.localAI, now)
+	usage := supplemental.WithCodex(o.codexData, now).WithLocalUsage(o.localAI, now).WithCollector(o.collector, now)
 	o.supplementalAI = supplemental
 	var lastUsage overview.PhoneAI
 	if last := o.phoneSnapshot.Load(); last != nil {

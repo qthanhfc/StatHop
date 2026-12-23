@@ -50,7 +50,7 @@ func (d *desktop) alertLimit(now time.Time, r overview.AlertRule) (overview.Phon
 	maxAge := 3 * time.Minute
 	switch r.Target {
 	case "codex":
-		u = (overview.PhoneAI{}).WithCollectors(o.codexData, nil, now).Codex
+		u = (overview.PhoneAI{}).WithCodex(o.codexData, now).Codex
 	case "antigravity":
 		u = o.localAI.Antigravity
 	case "claude":

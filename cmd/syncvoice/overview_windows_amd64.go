@@ -286,6 +286,7 @@ func (d *desktop) setupOverview(ctx context.Context) {
 				if phoneActive {
 					d.refreshOverviewVPS()
 					d.refreshClaudePhoneAI(now, false)
+					d.refreshTokenLogs(now, false)
 					d.refreshAntigravityPhoneAI(now, false)
 					if now.Sub(o.codexChecked) >= time.Minute {
 						d.refreshOverviewCodex()

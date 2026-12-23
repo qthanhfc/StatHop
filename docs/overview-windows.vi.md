@@ -14,7 +14,7 @@ Tổng quan yêu cầu trình duyệt giữ màn hình sáng khi đang hiển th
 
 - **Thời tiết:** SyncVoice lấy dữ liệu Hà Nội từ [Open-Meteo](https://open-meteo.com/en/docs) trên máy tính khi điện thoại đang xem Tổng quan. UV là giá trị dự báo theo giờ. Dữ liệu được cung cấp theo CC BY 4.0. Điểm cuối miễn phí dành cho sử dụng phi thương mại.
 - **GPU, nhiệt độ và quạt.** SyncVoice đọc tải GPU và VRAM từ driver AMD nếu có, đồng thời hỗ trợ các bản LibreHardwareMonitor có WMI. Nhiệt độ ưu tiên CPU Package cao nhất trong các CPU đọc được. Khi chỉ có cảm biến nhiệt độ GPU, thẻ ghi rõ nguồn. Tốc độ quạt là RPM cao nhất trong các cảm biến được đọc.
-- **AI:** SyncVoice tự lấy thông tin Codex từ App Server. Với Claude, SyncVoice đọc gói và mốc đặt lại từ Claude Code CLI đã đăng nhập vào cùng tổ chức với Claude Desktop. **Token PC** là tổng từ các phiên Claude Code hoặc Desktop có nhật ký cục bộ, hay từ telemetry đã bật. Hai thanh hạn mức hiển thị phần trăm còn lại trong cửa sổ 5 giờ và tuần. Thanh chuyển vàng dưới 30% và đỏ dưới 15%.
+- **AI:** SyncVoice tự lấy thông tin Codex từ App Server. Với Claude, SyncVoice đọc gói và mốc đặt lại từ Claude Code CLI đã đăng nhập vào cùng tổ chức với Claude Desktop. Token và số yêu cầu được cộng từ nhật ký phiên trên máy này: Claude Code, Claude Desktop (`local-agent-mode-sessions`) và Codex (`~/.codex/sessions`). StatHop chỉ lấy số token và thời điểm, không lưu hay gửi nội dung. **Phiên** là phiên 5 giờ hiện tại, **Tuần** và **Yêu cầu** tính từ thứ Hai theo giờ Việt Nam. Mỗi lượt trả lời của model là một yêu cầu, và token gồm cả phần đọc từ bộ nhớ đệm. Tổng token của Codex lấy số lớn hơn giữa tài khoản và nhật ký máy này. Hai thanh hạn mức hiển thị phần trăm còn lại trong cửa sổ 5 giờ và tuần. Thanh chuyển vàng dưới 30% và đỏ dưới 15%.
 
 Các trường AI bổ sung có thể được ghi vào `%APPDATA%\SyncVoice\phone-ai-usage.json` bằng trình xuất số liệu trên PC. Tệp nhận ba khóa `claude`, `codex` và `antigravity`. Mỗi khóa nhận những trường sau:
 
@@ -23,7 +23,7 @@ Các trường AI bổ sung có thể được ghi vào `%APPDATA%\SyncVoice\pho
 | `updated` | Thời điểm lấy mẫu theo RFC 3339. Mẫu hết hạn sau 15 phút. |
 | `plan` | Tên gói thực tế, ví dụ `Max 5×`, `Plus` hoặc `Pro`. |
 | `fiveHours`, `week` | Đối tượng có `used` là phần trăm **đã dùng**, và `reset` là thời điểm đặt lại theo Unix giây. |
-| `today`, `weekTokens`, `requests` | Tổng token hôm nay, tổng token từ thứ Hai và số yêu cầu. |
+| `session`, `today`, `weekTokens`, `requests` | Token của phiên 5 giờ hiện tại, token hôm nay, token và số yêu cầu từ thứ Hai. |
 
 Có thể bỏ qua trường chưa đo được. SyncVoice ưu tiên gói, quota và token có sẵn từ Codex App Server. Với Claude Code, trình xuất có thể lấy phần trăm đã dùng và thời điểm reset từ `rate_limits.five_hour` và `rate_limits.seven_day`. [Tài liệu Status Line của Claude Code](https://code.claude.com/docs/en/statusline#rate-limit-usage).
 

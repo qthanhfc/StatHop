@@ -706,7 +706,7 @@ test("dashboard displays fresh Windows metrics when the iPhone clock is ahead of
 test("dashboard shows remaining quota and depletion colors for all three providers", async () => {
   const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({
     ai: {
-      claude: { fiveHours: { used: 87 }, week: { used: 69 }, today: 12000, weekTokens: 46000 },
+      claude: { fiveHours: { used: 87 }, week: { used: 69 }, today: 12000, session: 3400, weekTokens: 46000, requests: 128 },
       codex: { fiveHours: { used: 70 }, week: { used: 85 } },
       antigravity: { fiveHours: { used: 120 } },
     },
@@ -728,6 +728,8 @@ test("dashboard shows remaining quota and depletion colors for all three provide
   }
   assert.equal(phone["db-claude-today"].textContent, "12K");
   assert.equal(phone["db-claude-tokens"].textContent, "46K");
+  assert.equal(phone["db-claude-session"].textContent, "3.4K");
+  assert.equal(phone["db-claude-requests"].textContent, "128");
 });
 
 test("the LAN video fallback pauses away from the page and resumes on return", async () => {

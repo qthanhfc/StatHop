@@ -253,6 +253,8 @@ html[data-phone-dashboard="true"] body > main:not(.dashboard, .calendar) { displ
   }
 }
 .dash-total { color: var(--dash-detail); }
+.dash-usage { flex-wrap: wrap; gap: 0 8rem; }
+.dash-usage > span { white-space: nowrap; }
 
 .dash-heading svg { width: 16rem; height: 16rem; flex: none; color: var(--dash-detail); }
 .dash-machine { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

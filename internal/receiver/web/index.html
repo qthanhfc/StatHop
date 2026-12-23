@@ -532,7 +532,7 @@
         <article class="dash-provider dash-claude" aria-label="Claude">
           <div class="dash-row dash-provider-heading">
             <img class="dash-provider-icon" src="/dashboard-logos/claude.png" alt=""><h3>Claude</h3><span class="dash-chip" id="db-claude-plan">—</span>
-            <span class="dash-trailing dash-label" title="Token Claude ghi nhận trên máy tính hôm nay" data-en-label="Claude tokens recorded on the computer today"><span data-en="PC tokens">Token PC</span> <b class="dash-mono" id="db-claude-today">—</b></span>
+            <span class="dash-trailing dash-label"><span data-en="Today">Hôm nay</span> <b class="dash-mono" id="db-claude-today">—</b></span>
           </div>
           <div class="dash-limit" id="db-claude-short">
             <div class="dash-between"><span data-en="5h limit">Hạn mức 5h</span><span><span data-en="Left">Còn</span> <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span></div>
@@ -542,15 +542,16 @@
             <div class="dash-between"><span data-en="Weekly limit">Hạn mức tuần</span><span><span data-en="Left">Còn</span> <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span></div>
             <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức tuần còn lại của Claude" data-en-label="Claude weekly limit left"></progress></div>
           </div>
-          <div class="dash-between dash-label">
-            <span><span data-en="This week">Tuần này</span> <span class="dash-mono dash-total" id="db-claude-tokens">—</span></span>
-            <span><span data-en="Requests">Yêu cầu</span> <span class="dash-mono dash-total" id="db-claude-requests">—</span></span>
+          <div class="dash-between dash-label dash-usage">
+            <span title="Token của phiên 5 giờ hiện tại" data-en-label="Tokens of the current 5-hour session"><span data-en="Session">Phiên</span> <span class="dash-mono dash-total" id="db-claude-session">—</span></span>
+            <span title="Token từ thứ Hai" data-en-label="Tokens since Monday"><span data-en="Week">Tuần</span> <span class="dash-mono dash-total" id="db-claude-tokens">—</span></span>
+            <span title="Số lượt trả lời của model từ thứ Hai" data-en-label="Model answers since Monday"><span data-en="Requests">Yêu cầu</span> <span class="dash-mono dash-total" id="db-claude-requests">—</span></span>
           </div>
         </article>
         <article class="dash-provider dash-codex" aria-label="Codex">
           <div class="dash-row dash-provider-heading">
             <img class="dash-provider-icon" src="/dashboard-logos/codex.png" alt=""><h3>Codex</h3><span class="dash-chip" id="db-codex-plan">—</span>
-            <span class="dash-trailing dash-label"><span data-en="Tokens">Token</span> <b class="dash-mono" id="db-codex-today">—</b></span>
+            <span class="dash-trailing dash-label"><span data-en="Today">Hôm nay</span> <b class="dash-mono" id="db-codex-today">—</b></span>
           </div>
           <div class="dash-limit" id="db-codex-short">
             <div class="dash-between"><span data-en="5h limit">Hạn mức 5h</span><span><span data-en="Left">Còn</span> <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span></div>
@@ -560,15 +561,16 @@
             <div class="dash-between"><span data-en="Weekly limit">Hạn mức tuần</span><span><span data-en="Left">Còn</span> <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span></div>
             <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức tuần còn lại của Codex" data-en-label="Codex weekly limit left"></progress></div>
           </div>
-          <div class="dash-between dash-label">
-            <span><span data-en="This week">Tuần này</span> <span class="dash-mono dash-total" id="db-codex-tokens">—</span></span>
-            <span><span data-en="Requests">Yêu cầu</span> <span class="dash-mono dash-total" id="db-codex-requests">—</span></span>
+          <div class="dash-between dash-label dash-usage">
+            <span title="Token của phiên 5 giờ hiện tại" data-en-label="Tokens of the current 5-hour session"><span data-en="Session">Phiên</span> <span class="dash-mono dash-total" id="db-codex-session">—</span></span>
+            <span title="Token từ thứ Hai" data-en-label="Tokens since Monday"><span data-en="Week">Tuần</span> <span class="dash-mono dash-total" id="db-codex-tokens">—</span></span>
+            <span title="Số lượt trả lời của model từ thứ Hai" data-en-label="Model answers since Monday"><span data-en="Requests">Yêu cầu</span> <span class="dash-mono dash-total" id="db-codex-requests">—</span></span>
           </div>
         </article>
         <article class="dash-provider dash-antigravity" aria-label="Antigravity">
           <div class="dash-row dash-provider-heading">
             <img class="dash-provider-icon" src="/dashboard-logos/antigravity.png" alt=""><h3>Antigravity</h3><span class="dash-chip" id="db-antigravity-plan">—</span>
-            <span class="dash-trailing dash-label"><span data-en="Tokens">Token</span> <b class="dash-mono" id="db-antigravity-today">—</b></span>
+            <span class="dash-trailing dash-label"><span data-en="Today">Hôm nay</span> <b class="dash-mono" id="db-antigravity-today">—</b></span>
           </div>
           <div class="dash-limit" id="db-antigravity-short">
             <div class="dash-between"><span data-en="5h limit">Hạn mức 5h</span><span class="dash-quota-details"><span data-en="Left">Còn</span> <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span><span class="dash-quota-unavailable" data-en="Not applicable">Không áp dụng</span></div>
@@ -578,9 +580,10 @@
             <div class="dash-between"><span data-en="Weekly limit">Hạn mức tuần</span><span class="dash-quota-details"><span data-en="Left">Còn</span> <b class="dash-mono dash-percent">—</b> · reset <span class="dash-reset">—</span></span><span class="dash-quota-unavailable" data-en="Not applicable">Không áp dụng</span></div>
             <div class="dash-quota-track"><progress max="100" value="0" aria-label="Hạn mức tuần còn lại của Antigravity" data-en-label="Antigravity weekly limit left"></progress></div>
           </div>
-          <div class="dash-between dash-label">
-            <span><span data-en="This week">Tuần này</span> <span class="dash-mono dash-total" id="db-antigravity-tokens">—</span></span>
-            <span><span data-en="Requests">Yêu cầu</span> <span class="dash-mono dash-total" id="db-antigravity-requests">—</span></span>
+          <div class="dash-between dash-label dash-usage">
+            <span title="Token của phiên 5 giờ hiện tại" data-en-label="Tokens of the current 5-hour session"><span data-en="Session">Phiên</span> <span class="dash-mono dash-total" id="db-antigravity-session">—</span></span>
+            <span title="Token từ thứ Hai" data-en-label="Tokens since Monday"><span data-en="Week">Tuần</span> <span class="dash-mono dash-total" id="db-antigravity-tokens">—</span></span>
+            <span title="Số lượt trả lời của model từ thứ Hai" data-en-label="Model answers since Monday"><span data-en="Requests">Yêu cầu</span> <span class="dash-mono dash-total" id="db-antigravity-requests">—</span></span>
           </div>
         </article>
       </div>
