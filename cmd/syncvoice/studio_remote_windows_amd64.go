@@ -21,6 +21,7 @@ type remoteSettings struct {
 	MediaDevice string                        `json:"mediaDevice,omitempty"`
 	MediaCover  bool                          `json:"mediaCover,omitempty"`
 	System      map[receiver.MediaAction]bool `json:"system,omitempty"`
+	Screen      screenSettings                `json:"screen"`
 }
 
 var remoteSystemActions = []receiver.MediaAction{receiver.MediaSystemLock, receiver.MediaSystemDesktop, receiver.MediaSystemSleep,
@@ -38,11 +39,14 @@ func validRemoteIdle(minutes int) bool {
 }
 
 func readRemoteSettings(path string) remoteSettings {
-	defaults := remoteSettings{Border: true, IdleMinutes: 10, Trackpad: receiver.DefaultTrackpadPreferences()}
+	defaults := remoteSettings{Border: true, IdleMinutes: 10, Trackpad: receiver.DefaultTrackpadPreferences(), Screen: screenSettings{IdleMinutes: 5}}
 	settings := defaults
 	data, err := os.ReadFile(path)
 	if err != nil || json.Unmarshal(data, &settings) != nil || !validRemoteIdle(settings.IdleMinutes) {
 		return defaults
+	}
+	if !settings.Screen.valid() {
+		settings.Screen = defaults.Screen
 	}
 	return settings
 }
@@ -67,6 +71,13 @@ type studioRemoteControl struct {
 	MediaCover   bool
 	System       map[receiver.MediaAction]bool
 	Mic          studioPhoneMic
+	Screen       studioScreen
+}
+
+type studioScreen struct {
+	screenSettings
+	Trusted []string // phones that need no question
+	Viewer  string
 }
 
 func remoteDeviceKey(id uint64, rememberedKey string) string {
@@ -111,7 +122,7 @@ func (s *studioView) remoteState(active map[string]studioRemotePhone) studioRemo
 			})
 		}()
 	}
-	return studioRemoteControl{Phones: phones, Border: d.remote.Border, IdleMinutes: d.remote.IdleMinutes, Feedback: s.remoteFeedback, Trackpad: d.remote.Trackpad, MediaSource: d.remote.MediaSource, MediaDevice: d.remote.MediaDevice, MediaSources: s.mediaSources, MediaDevices: s.mediaDevices, MediaCover: d.remote.MediaCover, System: d.remote.System, Mic: d.phoneMic.view}
+	return studioRemoteControl{Phones: phones, Border: d.remote.Border, IdleMinutes: d.remote.IdleMinutes, Feedback: s.remoteFeedback, Trackpad: d.remote.Trackpad, MediaSource: d.remote.MediaSource, MediaDevice: d.remote.MediaDevice, MediaSources: s.mediaSources, MediaDevices: s.mediaDevices, MediaCover: d.remote.MediaCover, System: d.remote.System, Mic: d.phoneMic.view, Screen: d.screenState()}
 }
 
 func (s *studioView) remoteAction(r studioAction) {
@@ -237,6 +248,53 @@ func (s *studioView) remoteAction(r studioAction) {
 		}
 		d.remote = next
 		d.remoteMedia.configure(next.MediaSource, next.MediaDevice, next.MediaCover)
+	case "screen-setting":
+		next := d.remote
+		switch r.Key {
+		case "enabled", "viewOnly", "alwaysAsk":
+			if r.Value != "true" && r.Value != "false" {
+				return
+			}
+			value := r.Value == "true"
+			switch r.Key {
+			case "enabled":
+				next.Screen.Enabled = value
+			case "viewOnly":
+				next.Screen.ViewOnly = value
+			case "alwaysAsk":
+				next.Screen.AlwaysAsk = value
+			}
+		case "idle":
+			minutes, err := strconv.Atoi(r.Value)
+			if err != nil {
+				return
+			}
+			next.Screen.IdleMinutes = minutes
+		case "detail":
+			next.Screen.Detail = r.Value
+		default:
+			return
+		}
+		if !next.Screen.valid() {
+			return
+		}
+		if err := writeOverviewJSON(remoteSettingsPath(), next); err != nil {
+			s.remoteFeedback = d.text("Không lưu được thiết lập xem màn hình.", "Could not save the screen viewing settings.")
+			return
+		}
+		d.remote = next
+		d.screen.configure(next.Screen)
+		if d.server != nil {
+			d.server.ApplyScreenSettings()
+		}
+	case "screen-stop":
+		if d.server != nil {
+			d.server.StopScreen()
+		}
+	case "screen-forget":
+		if d.remembered == nil || d.remembered.ForgetScreenTrust() != nil {
+			s.remoteFeedback = d.text("Không lưu được thiết lập xem màn hình.", "Could not save the screen viewing settings.")
+		}
 	case "system-setting":
 		action := receiver.MediaAction(r.Key)
 		if !slices.Contains(remoteSystemActions, action) || (r.Value != "true" && r.Value != "false") {

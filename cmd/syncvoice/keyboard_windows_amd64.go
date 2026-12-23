@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"os"
-	"runtime"
 	"unicode/utf16"
 	"unsafe"
 
@@ -72,9 +71,7 @@ func typeText(text string) receiver.Delivery {
 }
 
 func sendKeyboardInputs(inputs []input) int {
-	inserted, _, _ := sendInput.Call(uintptr(len(inputs)), uintptr(unsafe.Pointer(&inputs[0])), unsafe.Sizeof(inputs[0]))
-	runtime.KeepAlive(inputs)
-	return int(inserted)
+	return injectInputs(inputs)
 }
 
 func captureWindowsFocus(_ context.Context) receiver.FocusGuard {

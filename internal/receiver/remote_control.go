@@ -7,6 +7,7 @@ import (
 )
 
 type RemoteControlStatus struct {
+	Screen      bool
 	Trackpad    bool
 	MediaAction bool
 	Paused      bool
@@ -16,7 +17,12 @@ type RemoteControlStatus struct {
 func (s *Server) remoteControlStatusLocked(phone *phoneSession, now time.Time) RemoteControlStatus {
 	s.trackpad.mu.Lock()
 	defer s.trackpad.mu.Unlock()
+	s.screen.mu.Lock()
+	view := s.screen.view
+	watching := view != nil && view.active && view.phone == phone
+	s.screen.mu.Unlock()
 	return RemoteControlStatus{
+		Screen:      watching,
 		Trackpad:    s.trackpad.owner == phone,
 		MediaAction: phone.mediaControlActive(now),
 		Paused:      phone.controlPaused,
@@ -42,7 +48,7 @@ func (s *Server) RemoteControlActive() bool {
 	s.trackpad.mu.Lock()
 	pointing := s.trackpad.owner != nil
 	s.trackpad.mu.Unlock()
-	if pointing {
+	if _, watching := s.ScreenViewing(); pointing || watching {
 		return true
 	}
 	now := time.Now()
@@ -69,6 +75,7 @@ func (s *Server) SetRemoteControlPaused(id uint64, paused bool) error {
 			phone.media.capture = nil
 			phone.media.captureSequence = 0
 			s.releaseTrackpad(phone)
+			s.endScreen(phone, screenStopped)
 		}
 		return nil
 	}

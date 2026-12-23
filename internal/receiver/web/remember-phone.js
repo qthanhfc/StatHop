@@ -37,6 +37,11 @@ const rememberedPhone = (() => {
         return "";
       }
     },
+    // sign proves to the PC that a request comes from this phone. Without a
+    // saved key the PC asks its owner every time.
+    sign(message) {
+      return keys ? encode(nacl.sign.detached(new TextEncoder().encode(message), keys.secretKey)) : "";
+    },
     clear() {
       keys = null;
       try { localStorage.removeItem(storageKey); } catch { /* The browser can still use a QR session. */ }

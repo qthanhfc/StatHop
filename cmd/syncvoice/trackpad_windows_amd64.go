@@ -1,7 +1,6 @@
 package main
 
 import (
-	"runtime"
 	"sync"
 	"time"
 	"unsafe"
@@ -55,9 +54,7 @@ func (p *windowsTrackpad) options() receiver.TrackpadOptions {
 }
 
 func sendMouseInputs(inputs []mouseInputPacket) int {
-	count, _, _ := sendInput.Call(uintptr(len(inputs)), uintptr(unsafe.Pointer(&inputs[0])), unsafe.Sizeof(inputs[0]))
-	runtime.KeepAlive(inputs)
-	return int(count)
+	return injectInputs(inputs)
 }
 
 func (p *windowsTrackpad) inject(inputs []mouseInputPacket) int {

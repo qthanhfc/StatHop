@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { webcrypto } from "node:crypto";
 
-const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./phone-navigation.js", "./dashboard.js", "./calendar.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
+const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./screen.js", "./phone-navigation.js", "./dashboard.js", "./calendar.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
   .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").replace(/<!-- planned -->[\s\S]*?<!-- \/planned -->/g, "");
 const token = "q".repeat(32);
@@ -3166,7 +3166,7 @@ test("a dashboard-only session cannot open a restricted mode", async () => {
     response({name:"PC", next:1, dashboard:true, input:false}), pairedStorage());
   await phone.ready;
   phone["db-host-title"].dispatch("click");
-  for (const key of ["text","control","ocr","files"]) {
+  for (const key of ["text","control","screen","ocr","files"]) {
     assert.equal(phone["mode-" + key].disabled, true);
     phone["mode-" + key].dispatch("click");
   }
@@ -3540,7 +3540,7 @@ test("offline rail locks actions and re-evaluates permissions when reconnecting"
   phone.window.dispatch("offline");
   assert.equal(phone["pc-reconnect"].hidden, false);
   assert.equal(phone.send.disabled, true);
-  for (const item of ["ocr","control","files","text","dash"]) {
+  for (const item of ["ocr","control","screen","files","text","dash"]) {
     assert.equal(phone["mode-" + item].disabled, true);
     phone["mode-" + item].dispatch("click");
   }
@@ -3552,6 +3552,30 @@ test("offline rail locks actions and re-evaluates permissions when reconnecting"
   assert.equal(phone["pc-reconnect"].hidden, true);
   assert.equal(phone.draft.value, "Bản nháp chưa gửi");
   assert.equal(phone.send.disabled, true);
+});
+
+test("the screen tab opens from the board and rests the trackpad", async () => {
+  const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
+    response({name:"PC", next:1, dashboard:true, input:true, trackpad:true, screen:"off"}), pairedStorage());
+  await phone.ready;
+  phone["db-host-title"].dispatch("click");
+  assert.equal(phone["screen-view"].hidden, true);
+  assert.equal(phone["mode-screen"].disabled, false);
+  phone["mode-screen"].dispatch("click");
+  await settle();
+  assert.equal(phone["screen-view"].hidden, false);
+  assert.equal(phone["panel-mouse"].hidden, true);
+  assert.equal(phone["trackpad-area"].dataset.active, "false");
+  assert.equal(phone["mode-screen"]["aria-current"], "page");
+  // The page tells where to switch it on instead of offering a view.
+  assert.equal(phone["screen-again"].hidden, true);
+  phone.window.dispatch("offline");
+  assert.equal(phone["screen-view"].hidden, false);
+  await phone.window.dispatch("online");
+  phone["mode-control"].dispatch("click");
+  await settle();
+  assert.equal(phone["screen-view"].hidden, true);
+  assert.equal(phone["panel-mouse"].hidden, false);
 });
 
 test("trackpad options release an active mouse and only restart it on closing", async () => {

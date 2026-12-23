@@ -13,6 +13,7 @@ require (
 	github.com/miekg/dns v1.1.74
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/wailsapp/go-webview2 v1.0.23
+	golang.org/x/crypto v0.60.0
 	golang.org/x/sys v0.50.0
 )
 

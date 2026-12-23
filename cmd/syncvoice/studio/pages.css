@@ -69,3 +69,9 @@ main :has(>table) { overflow-x:auto; }
   #setup section { padding:14px!important; }
 }
 .chip.warn { color:#fcd58a; background:#2a2011; }
+.screen-options { display:grid; font-size:13px; }
+.screen-options > .row { border-top:1px solid #1a1f26; min-height:54px; gap:12px; }
+.screen-options > .row > span { flex:1; min-width:0; display:grid; gap:2px; }
+.screen-options small { font-size:12px; color:#9aa2ad; overflow-wrap:anywhere; }
+.screen-options .in { width:190px; }
+.screen-options[data-off=true] { opacity:.5; }

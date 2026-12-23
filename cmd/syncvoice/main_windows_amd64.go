@@ -44,6 +44,7 @@ type desktop struct {
 	remoteMedia         remoteMedia
 	phoneMic            desktopPhoneMic
 	remoteBorder        windowsRemoteBorder
+	screen              desktopScreen
 	mediaApps           *windowsMediaSettings
 	dnsFilter           *adblock.WindowsFilter
 	remembered          *receiver.RememberedPhones
@@ -154,6 +155,7 @@ func run(background bool) error {
 	app.filePaste.editor = app.editor
 	app.remoteMedia.configure(app.remote.MediaSource, app.remote.MediaDevice, app.remote.MediaCover)
 	app.remoteMedia.setSystem(app.remote.System)
+	app.screen.configure(app.remote.Screen)
 	app.remoteMedia.shutdownChanged = func() { app.onUI(app.showShutdown) }
 	defer app.editor.Close()
 	defer app.trackpad.release()
