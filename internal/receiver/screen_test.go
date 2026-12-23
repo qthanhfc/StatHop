@@ -34,6 +34,8 @@ type testScreen struct {
 	released int
 	closed   int
 	viewing  *ScreenView
+	captures int
+	work     time.Duration // of one capture
 }
 
 func newTestScreen() *testScreen {
@@ -51,6 +53,8 @@ func (t *testScreen) with(change func()) {
 func (t *testScreen) Capture(screen, _ int) (ScreenShot, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.captures++
+	time.Sleep(t.work)
 	shot := t.shot
 	shot.Pix = bytes.Clone(shot.Pix)
 	shot.Screen = min(screen, shot.Screens-1)
@@ -693,5 +697,52 @@ func TestScreenDetailFollowsTheMeasuredSpeed(t *testing.T) {
 	}
 	if view.width != screenNarrow {
 		t.Fatal(view.width, view.speed)
+	}
+}
+
+func TestTheNextPictureIsMadeWhileThePhoneReceives(t *testing.T) {
+	s, windows, phone := screenTestServer(t)
+	openTestScreen(t, s, phone, ScreenAnswer{Allow: true})
+	view := s.screen.view
+	change := func() { windows.with(func() { windows.shot.Pix[0]++ }) }
+	made := func() bool {
+		view.frames.Lock()
+		defer view.frames.Unlock()
+		return view.next != nil
+	}
+	eventually(t, "nothing was prepared after the first picture", made)
+	// It had no change, so the phone gets the change that came later.
+	change()
+	if header, _, _ := phone.poll(); len(header.Patches) != 1 {
+		t.Fatal(header)
+	}
+	change()
+	eventually(t, "nothing was prepared", made)
+	windows.with(func() { windows.work = 200 * time.Millisecond })
+	started := time.Now()
+	if header, _, _ := phone.poll(); len(header.Patches) != 1 || time.Since(started) > 100*time.Millisecond {
+		t.Fatal(header, time.Since(started))
+	}
+	windows.with(func() { windows.work = 0 })
+	// A prepared change is useless after a lost update: the phone gets everything.
+	change()
+	eventually(t, "nothing was prepared", made)
+	phone.after--
+	if header, _, _ := phone.poll(); header.Patches[0][2] != 320 {
+		t.Fatal(header)
+	}
+	// Preparing never touches a closed capture, and stops with the view.
+	s.StopScreen()
+	eventually(t, "not closed", func() (closed bool) { windows.with(func() { closed = windows.closed == 1 }); return })
+	before := 0
+	windows.with(func() { before = windows.captures })
+	s.prepareScreen(view)
+	windows.with(func() {
+		if windows.captures != before {
+			t.Error("captured after the end")
+		}
+	})
+	if view.stats.moving == 0 || view.stats.movingTime <= 0 {
+		t.Error("the pace was not measured", view.stats)
 	}
 }

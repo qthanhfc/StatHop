@@ -48,7 +48,12 @@ type Encoder struct {
 	// soft marks tiles that were sent with less detail while much of the
 	// screen was moving. They get a sharp copy once the screen is quiet.
 	soft []bool
+	// quiet counts captures without a change. Videos and scrolling pause for a
+	// moment as well, and a sharp copy between two of their pictures is wasted.
+	quiet int
 }
+
+const quietCaptures = 3
 
 // Reset forgets the previous update, so the next one covers the whole screen.
 func (e *Encoder) Reset() { e.width, e.height = 0, 0 }
@@ -74,6 +79,11 @@ func (e *Encoder) Next(shot Shot) []Patch {
 				count++
 			}
 		}
+	}
+	if count > 0 {
+		e.quiet = 0
+	} else if e.quiet++; e.quiet < quietCaptures {
+		return nil
 	}
 	quality := sharpQuality
 	moving := !whole && count*4 > len(changed)

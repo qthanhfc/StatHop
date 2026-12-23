@@ -4,6 +4,7 @@ import (
 	"errors"
 	"runtime"
 	"slices"
+	"time"
 	"unsafe"
 
 	"github.com/lxn/win"
@@ -73,6 +74,7 @@ type windowsScreenSource struct {
 	pixels unsafe.Pointer
 	width  int32
 	height int32
+	scaler screenview.Scaler
 }
 
 func openWindowsScreen() (receiver.ScreenSource, error) {
@@ -113,12 +115,7 @@ func (s *windowsScreenSource) capture(index, maxWidth int) (receiver.ScreenShot,
 		return shot, nil
 	}
 	area := screens[index]
-	fullWidth, fullHeight := area.Right-area.Left, area.Bottom-area.Top
-	width, height := fullWidth, fullHeight
-	if maxWidth > 0 && width > int32(maxWidth) {
-		width = int32(maxWidth)
-		height = max(1, int32(int64(fullHeight)*int64(maxWidth)/int64(fullWidth)))
-	}
+	width, height := area.Right-area.Left, area.Bottom-area.Top
 	source := win.GetDC(0)
 	if source == 0 {
 		shot.Blocked = true
@@ -128,26 +125,22 @@ func (s *windowsScreenSource) capture(index, maxWidth int) (receiver.ScreenShot,
 	if !s.prepare(source, width, height) {
 		return shot, errors.New("no memory for the picture of the screen")
 	}
-	var ok bool
-	if width == fullWidth {
-		ok = win.BitBlt(s.dc, 0, 0, width, height, source, area.Left, area.Top, win.SRCCOPY|win.CAPTUREBLT)
-	} else {
-		win.SetStretchBltMode(s.dc, win.HALFTONE)
-		ok = win.StretchBlt(s.dc, 0, 0, width, height, source, area.Left, area.Top, fullWidth, fullHeight, win.SRCCOPY|win.CAPTUREBLT)
-	}
-	if !ok {
+	if !win.BitBlt(s.dc, 0, 0, width, height, source, area.Left, area.Top, win.SRCCOPY|win.CAPTUREBLT) {
 		shot.Blocked = true
 		return shot, nil
 	}
 	win.GdiFlush()
-	shot.Shot = screenview.Shot{Pix: unsafe.Slice((*byte)(s.pixels), int(width)*int(height)*4), Width: int(width), Height: int(height)}
+	shot.FullWidth, shot.FullHeight = int(width), int(height)
+	started := time.Now()
+	shot.Shot = s.scaler.Scale(screenview.Shot{Pix: unsafe.Slice((*byte)(s.pixels), int(width)*int(height)*4), Width: int(width), Height: int(height)}, maxWidth)
+	shot.Scaling = time.Since(started)
 	cursor := screenCursorInfo{size: uint32(unsafe.Sizeof(screenCursorInfo{}))}
 	const showing = 1
 	if found, _, _ := screenGetCursor.Call(uintptr(unsafe.Pointer(&cursor))); found != 0 && cursor.flags&showing != 0 {
 		p := cursor.position
 		if p.X >= area.Left && p.X < area.Right && p.Y >= area.Top && p.Y < area.Bottom {
-			shot.CursorX = int(int64(p.X-area.Left) * int64(width) / int64(fullWidth))
-			shot.CursorY = int(int64(p.Y-area.Top) * int64(height) / int64(fullHeight))
+			shot.CursorX = int(int64(p.X-area.Left) * int64(shot.Width) / int64(width))
+			shot.CursorY = int(int64(p.Y-area.Top) * int64(shot.Height) / int64(height))
 		}
 	}
 	return shot, nil

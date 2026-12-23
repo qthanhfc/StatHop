@@ -121,7 +121,14 @@ func TestMovingPicturesAreSharpenedWhenTheScreenIsQuiet(t *testing.T) {
 		}
 		return total
 	}
-	moving, quiet := size(encoder.Next(shot)), size(encoder.Next(shot))
+	moving := size(encoder.Next(shot))
+	// A short pause between two pictures of a video is not the end of it.
+	for range quietCaptures - 1 {
+		if patches := encoder.Next(shot); patches != nil {
+			t.Fatal("sharpened too early")
+		}
+	}
+	quiet := size(encoder.Next(shot))
 	if moving == 0 || quiet <= moving*5/4 {
 		t.Fatal(moving, quiet)
 	}

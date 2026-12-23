@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,7 +40,8 @@ const (
 	screenAbsence   = 6 * time.Second
 	screenHold      = 5 * time.Second
 	screenResume    = 2 * time.Minute
-	screenMinGap    = 66 * time.Millisecond
+	screenMinGap    = 50 * time.Millisecond
+	screenBreath    = 5 * time.Millisecond
 	screenQuietGap  = 100 * time.Millisecond
 	screenContext   = "StatHop screen view v1\n"
 	screenContinues = "StatHop screen resume v1\n"
@@ -101,6 +103,9 @@ type ScreenShot struct {
 	CursorX, CursorY int
 	// Blocked means that Windows shows its lock screen or an administrator prompt.
 	Blocked bool
+	// The size of the screen itself and the time to make the picture smaller.
+	FullWidth, FullHeight int
+	Scaling               time.Duration
 }
 
 // ScreenSource captures the screen for one view. Its picture stays valid until
@@ -222,15 +227,39 @@ type screenView struct {
 	screen   int
 	header   screenHeader // the previous one, to notice a moved pointer
 	captured time.Time
+	worked   time.Duration // on the latest capture and its encoding
+	next     *screenUpdate // made while the phone still received the previous one
 	width    int
 	speed    screenSpeed
 	sent     int // bytes in the latest update
 	stats    screenStats
 }
 
+// screenUpdate is ready to be numbered and encrypted.
+type screenUpdate struct {
+	header  screenHeader
+	patches []screenview.Patch
+}
+
 type screenStats struct {
-	pictures, bytes int
-	capture, encode time.Duration
+	pictures, bytes        int
+	capture, scale, encode time.Duration
+	full                   string
+	// moving counts pictures that directly follow another one. Their pace shows
+	// how smooth the view is, without the time in which nothing changed.
+	moving     int
+	movingTime time.Duration
+	latest     time.Time
+}
+
+func (s *screenStats) add(now time.Time, size int) {
+	s.pictures++
+	s.bytes += size
+	if gap := now.Sub(s.latest); gap < 400*time.Millisecond {
+		s.moving++
+		s.movingTime += gap
+	}
+	s.latest = now
 }
 
 type screenReply struct {
@@ -485,8 +514,8 @@ func (s *Server) endScreenLocked(view *screenView, reason string) {
 		seconds := time.Since(view.since).Seconds()
 		stats, pictures := view.stats, max(1, view.stats.pictures)
 		s.log().Info("screen view ended", "device", view.device.ID, "reason", reason, "seconds", int(seconds),
-			"pictures", stats.pictures, "perSecond", int(float64(stats.pictures)/max(1, seconds)+.5),
-			"captureMs", stats.capture.Milliseconds()/int64(pictures), "encodeMs", stats.encode.Milliseconds()/int64(pictures),
+			"pictures", stats.pictures, "movingPerSecond", int(float64(stats.moving)/max(.05, stats.movingTime.Seconds())+.5), "screen", stats.full,
+			"captureMs", (stats.capture-stats.scale).Milliseconds()/int64(pictures), "scaleMs", stats.scale.Milliseconds()/int64(pictures), "encodeMs", stats.encode.Milliseconds()/int64(pictures),
 			"averageKB", stats.bytes/pictures/1024, "width", view.width, "KBperSecond", int(view.speed.rate/1024))
 	}()
 }
@@ -667,6 +696,7 @@ func (s *Server) screenPictures(w http.ResponseWriter, r *http.Request) {
 		// The phone missed an update or wants the other screen.
 		view.encoder.Reset()
 		view.screen = input.Screen
+		view.next = nil
 	}
 	body, reason := s.nextPicture(ctx, view, input.After == 0)
 	if body == nil {
@@ -676,6 +706,69 @@ func (s *Server) screenPictures(w http.ResponseWriter, r *http.Request) {
 	view.sent = len(body)
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Write(body)
+	if len(view.header.Patches) > 0 {
+		go s.prepareScreen(view)
+	}
+}
+
+// prepareScreen makes the next update while the phone receives this one, so a
+// moving picture does not wait for one after the other.
+func (s *Server) prepareScreen(view *screenView) {
+	view.frames.Lock()
+	defer view.frames.Unlock()
+	if view.next != nil {
+		return
+	}
+	s.screen.mu.Lock()
+	ended, changed := view.ended != "", view.changed
+	s.screen.mu.Unlock()
+	if ended {
+		return // The capture may be closed already.
+	}
+	view.rest(context.Background(), changed)
+	// An error shows up again in the next request, which can report it.
+	view.next, _ = s.takeScreen(view)
+}
+
+// rest keeps the pictures apart. A slow PC gets time for its own work.
+func (v *screenView) rest(ctx context.Context, changed <-chan struct{}) {
+	gap := max(screenMinGap, v.worked+screenBreath)
+	if gap -= time.Since(v.captured); gap > 0 {
+		waitScreen(ctx, changed, gap)
+	}
+}
+
+// takeScreen captures the screen and finds what changed. The caller holds v.frames.
+func (s *Server) takeScreen(view *screenView) (*screenUpdate, error) {
+	view.captured = time.Now()
+	shot, err := view.source.Capture(view.screen, view.width)
+	if err != nil {
+		return nil, err
+	}
+	captured := time.Now()
+	next := &screenUpdate{header: screenHeader{Screen: shot.Screen, Screens: shot.Screens, Blocked: shot.Blocked}}
+	if shot.Blocked {
+		view.encoder.Reset()
+	} else {
+		next.header.Width, next.header.Height = shot.Width, shot.Height
+		if shot.CursorX >= 0 && shot.CursorY >= 0 {
+			next.header.Cursor = []int{shot.CursorX, shot.CursorY}
+		}
+		next.patches = view.encoder.Next(shot.Shot)
+	}
+	view.worked = time.Since(view.captured)
+	if len(next.patches) > 0 {
+		view.stats.capture += captured.Sub(view.captured)
+		view.stats.scale += shot.Scaling
+		view.stats.encode += time.Since(captured)
+		view.stats.full = strconv.Itoa(shot.FullWidth) + "x" + strconv.Itoa(shot.FullHeight)
+	}
+	return next, nil
+}
+
+// news reports whether the phone does not know this yet.
+func (u *screenUpdate) news(before screenHeader) bool {
+	return len(u.patches) > 0 || !slices.Equal(u.header.Cursor, before.Cursor) || u.header.Blocked != before.Blocked || u.header.Screens != before.Screens
 }
 
 const (
@@ -742,42 +835,26 @@ func (s *Server) nextPicture(ctx context.Context, view *screenView, first bool) 
 		if ended != "" {
 			return nil, ended
 		}
-		if gap := screenMinGap - time.Since(view.captured); gap > 0 && !waitScreen(ctx, changed, gap) {
-			gap = 0
-		}
-		view.captured = time.Now()
-		shot, err := view.source.Capture(view.screen, view.width)
-		if err != nil {
-			s.log().Error("screen not captured", "error", err)
-			s.screen.mu.Lock()
-			s.endScreenLocked(view, screenFailed)
-			s.screen.mu.Unlock()
-			return nil, screenFailed
-		}
-		captured := time.Now()
-		header := screenHeader{Screen: shot.Screen, Screens: shot.Screens, Blocked: shot.Blocked}
-		var patches []screenview.Patch
-		if shot.Blocked {
-			view.encoder.Reset()
-		} else {
-			header.Width, header.Height = shot.Width, shot.Height
-			if shot.CursorX >= 0 && shot.CursorY >= 0 {
-				header.Cursor = []int{shot.CursorX, shot.CursorY}
+		next := view.next
+		view.next = nil
+		if next == nil {
+			view.rest(ctx, changed)
+			var err error
+			if next, err = s.takeScreen(view); err != nil {
+				s.log().Error("screen not captured", "error", err)
+				s.screen.mu.Lock()
+				s.endScreenLocked(view, screenFailed)
+				s.screen.mu.Unlock()
+				return nil, screenFailed
 			}
-			patches = view.encoder.Next(shot.Shot)
 		}
-		moved := !slices.Equal(header.Cursor, view.header.Cursor) || header.Blocked != view.header.Blocked || header.Screens != view.header.Screens
-		if first || len(patches) > 0 || moved || ctx.Err() != nil {
-			if len(patches) > 0 {
-				view.stats.pictures++
-				view.stats.capture += captured.Sub(view.captured)
-				view.stats.encode += time.Since(captured)
-			}
-			view.screen, view.header = header.Screen, header
-			view.shown.Store(int64(header.Screen))
-			body := view.seal(header, patches)
-			if len(patches) > 0 {
-				view.stats.bytes += len(body)
+		if first || next.news(view.header) || ctx.Err() != nil {
+			view.screen = next.header.Screen
+			view.shown.Store(int64(next.header.Screen))
+			body := view.seal(&next.header, next.patches)
+			view.header = next.header
+			if len(next.patches) > 0 {
+				view.stats.add(time.Now(), len(body))
 			}
 			return body, ""
 		}
@@ -807,7 +884,7 @@ func screenNonce(direction byte, number uint64) *[24]byte {
 
 // seal joins the header and the pictures and encrypts them. The number of the
 // update is also its nonce, which the phone requires to grow.
-func (v *screenView) seal(header screenHeader, patches []screenview.Patch) []byte {
+func (v *screenView) seal(header *screenHeader, patches []screenview.Patch) []byte {
 	v.number++
 	header.Number = v.number
 	size := 0
