@@ -682,21 +682,112 @@ async function createScanPDF(pdfDocument, pages, recognize) {
   return { bytes: await pdf.save(), textPages: recognizedPages.length, recognizedText: recognizedPages.join("\n\n") };
 }
 
-async function startScanOCR() {
-  const base = new URL("/scanner-ocr/7.0.0/", self.location.origin);
+// Change this path together with scannerOCRPath: phones keep these files.
+const scanOCRBase = "/scanner-ocr/7.0.0-int/";
+
+// An empty name lets the library pick a build for this phone. WebKit can fault
+// inside the SIMD build, so a second attempt uses the plain one in a new worker.
+const scanOCRCores = ["", "tesseract-core-lstm.wasm.js"];
+
+// Safari on some iPhones has no Worker inside a worker. The page
+// starts the recognition worker on every phone and passes the messages on.
+const scanEngines = new Map();
+let nextScanEngine = 0;
+
+function startScanEngine(url, failed) {
+  const id = ++nextScanEngine;
+  const engine = {
+    onmessage: null,
+    failed,
+    postMessage: (message) => self.postMessage({ engine: id, message }),
+    terminate() {
+      if (scanEngines.delete(id)) self.postMessage({ engine: id, stop: true });
+    },
+  };
+  scanEngines.set(id, engine);
+  self.postMessage({ engine: id, url });
+  return engine;
+}
+
+function scanEngineMessage({ engine: id, message, error }) {
+  const engine = scanEngines.get(id);
+  if (error) engine?.failed(new Error(error));
+  else engine?.onmessage?.({ data: message });
+}
+
+function startScanOCR(core, { progress, failed, own }) {
+  const base = new URL(scanOCRBase, self.location.origin);
   if (!self.Tesseract) importScripts(new URL("tesseract.min.js", base).href);
   const { Tesseract } = self;
+  // The library keeps its worker to itself until it is ready. Hold on to it so
+  // that a failed start gives its memory back before the next attempt.
+  self.Worker = function (url) {
+    const engine = startScanEngine(url, failed);
+    own(engine);
+    return engine;
+  };
   return new Promise((resolve, reject) => {
     Tesseract.createWorker("vie", Tesseract.OEM.LSTM_ONLY, {
       workerPath: new URL("worker.min.js", base).href,
-      corePath: base.href,
+      corePath: new URL(core, base).href,
       langPath: base.href.replace(/\/$/, ""),
       workerBlobURL: false,
       gzip: false,
       cacheMethod: "none",
+      logger: progress,
       errorHandler: reject,
     }).then(resolve, reject);
   });
+}
+
+function scanErrorDetail(error) {
+  return String(error?.message || error || "unknown")
+    .replace(/https?:\/\/[^\s']*\//g, "").replace(/\s+/g, " ").trim().slice(0, 140);
+}
+
+// Reject when recognition crashes or makes no progress for a minute. The phone
+// would otherwise wait for an answer that never comes.
+function watchScanOCR(limit = 60000) {
+  let timer, reject, worker;
+  const broken = new Promise((_, fail) => { reject = fail; });
+  broken.catch(() => {});
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => reject(new Error("no response")), limit);
+  };
+  alive();
+  return {
+    alive,
+    failed: reject,
+    own(started) { worker = started; },
+    wait: (task) => Promise.race([task, broken]),
+    stop() {
+      clearTimeout(timer);
+      worker?.terminate();
+    },
+  };
+}
+
+// Recognize every page, starting again in a fresh worker after a failure.
+// Pages that were already read are kept.
+async function readScanPages(count, start, read, cores = scanOCRCores) {
+  const results = [];
+  for (const [attempt, core] of cores.entries()) {
+    let stage = "start";
+    const watch = watchScanOCR();
+    try {
+      const ocr = await watch.wait(start(core, watch));
+      while (results.length < count) {
+        stage = "page " + (results.length + 1);
+        results.push(await watch.wait(read(ocr, results.length, watch)));
+      }
+      return results;
+    } catch (error) {
+      if (attempt === cores.length - 1) throw new Error(stage + ": " + scanErrorDetail(error));
+    } finally {
+      watch.stop();
+    }
+  }
 }
 
 function scanOCRLines(result) {
@@ -790,26 +881,37 @@ function summarizeScanRecognition(results) {
 let recentRecognition;
 async function recognizeScanPages(job) {
   if (recentRecognition?.revision === job.revision) return recentRecognition;
-  let ocr;
+  if (typeof WebAssembly !== "object") throw new Error("scanOCRUnsupported");
+  let ocrPage = 0;
+  const report = (progress = 0) => self.postMessage({ id: job.id, ocrPage, progress });
   try {
-    self.postMessage({ id: job.id, ocrPage: 0 });
-    ocr = await startScanOCR();
-    await ocr.setParameters({ tessedit_pageseg_mode: self.Tesseract.PSM.AUTO, user_defined_dpi: "220" });
-    const results = [];
-    for (const [index, page] of job.pages.entries()) {
-      self.postMessage({ id: job.id, ocrPage: index + 1 });
-      const jpeg = new Uint8Array(await page.arrayBuffer());
+    const results = await readScanPages(job.pages.length, async (core, { alive, failed, own }) => {
+      ocrPage = 0;
+      report();
+      const ocr = await startScanOCR(core, {
+        failed,
+        own,
+        progress(event) {
+          alive();
+          report(event.status === "recognizing text" ? event.progress : 0);
+        },
+      });
+      await ocr.setParameters({ tessedit_pageseg_mode: self.Tesseract.PSM.AUTO, user_defined_dpi: "220" });
+      return ocr;
+    }, async (ocr, index, { alive }) => {
+      ocrPage = index + 1;
+      alive();
+      report();
+      const jpeg = new Uint8Array(await job.pages[index].arrayBuffer());
       // Recognition geometry uses the exact dimensions of the prepared JPEG.
       const size = job.sizes[index];
       const result = await recognizeScanPage(ocr, jpeg, size, (sample) => requestOCRSample(job.id, index, sample));
-      results.push({ text: result.text, pdf: result.pdf });
-    }
+      return { text: result.text, pdf: result.pdf };
+    });
     const summary = summarizeScanRecognition(results);
     return recentRecognition = { revision: job.revision, results, summary };
-  } catch {
-    throw new Error("scanOCRFailed");
-  } finally {
-    await ocr?.terminate();
+  } catch (error) {
+    throw Object.assign(new Error("scanOCRFailed"), { detail: scanErrorDetail(error) });
   }
 }
 
@@ -823,7 +925,13 @@ async function exportScanPDF(job) {
 
 if (typeof importScripts === "function") {
   self.addEventListener("message", async ({ data: job }) => {
+    if (job.engine) {
+      scanEngineMessage(job);
+      return;
+    }
     try {
+      // The page sends plain bytes; reading a Blob here can fail in WebKit.
+      job.pages = job.pages?.map((bytes) => ({ arrayBuffer: async () => bytes }));
       switch (job.type) {
         case "detect":
           self.postMessage({ id: job.id, result: detectScanCorners(job.image) });
@@ -858,12 +966,13 @@ if (typeof importScripts === "function") {
         }
       }
     } catch (error) {
-      const knownError = error.message === "scanInvalidCorners" || error.message === "scanOCRFailed";
-      self.postMessage({ id: job.id, error: knownError ? error.message : "scanProcessingFailed" });
+      const known = ["scanInvalidCorners", "scanOCRFailed", "scanOCRUnsupported"].includes(error.message);
+      self.postMessage({ id: job.id, error: known ? error.message : "scanProcessingFailed",
+        detail: known ? error.detail : scanErrorDetail(error) });
     }
   });
 }
 
 if (typeof module === "object") {
-  module.exports = { detectScanCorners, transformScanPage, maskScanRim, cleanScanPage, suppressScanShowThrough, createScanPDF, summarizeScanRecognition };
+  module.exports = { detectScanCorners, transformScanPage, maskScanRim, cleanScanPage, suppressScanShowThrough, createScanPDF, summarizeScanRecognition, readScanPages, startScanEngine, scanEngineMessage };
 }

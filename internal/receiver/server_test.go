@@ -1,12 +1,17 @@
 package receiver
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,6 +37,65 @@ func TestScanOCRAllowsWASMOnlyInRecognitionWorker(t *testing.T) {
 		if strings.Contains(policy, "'wasm-unsafe-eval'") != wantWASM || strings.Contains(policy, "'unsafe-eval'") {
 			t.Errorf("%s has unexpected CSP %q", url, policy)
 		}
+	}
+}
+
+func TestScanOCRAllowsEvalOnlyWhereSafariNeedsItForWASM(t *testing.T) {
+	const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS %s like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/%s Mobile/15E148 Safari/604.1"
+	for agent, want := range map[string]bool{
+		fmt.Sprintf(phone, "15_7", "15.6"): true,
+		fmt.Sprintf(phone, "16_1", "16.1"): false,
+		fmt.Sprintf(phone, "18_7", "26.2"): false,
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 15_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0 Mobile/15E148 Safari/604.1": true,
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15":                  true,
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15":                  false,
+		"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36":                        false,
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36":                  false,
+	} {
+		if oldSafari(agent) != want {
+			t.Errorf("%s: old Safari is %v, want %v", agent, !want, want)
+		}
+	}
+}
+
+func TestScanOCRFilesAreSmallAndKeptByThePhone(t *testing.T) {
+	server := newServer(testAddress, "PC", nil, nil)
+	defer server.Close()
+	if !strings.Contains(string(scannerWorker), `scanOCRBase = "`+scannerOCRPath+`"`) {
+		t.Errorf("scanner-worker.js does not use %s", scannerOCRPath)
+	}
+	total := 0
+	for name, content := range map[string][]byte{
+		"tesseract.min.js": scannerOCRClient, "worker.min.js": scannerOCRWorker,
+		"tesseract-core-simd-lstm.wasm.js": scannerOCRSIMDCore, "vie.traineddata": scannerOCRVietnamese,
+	} {
+		for _, encoding := range []string{"", "gzip, deflate"} {
+			req := httptest.NewRequest("GET", "http://"+testAddress+scannerOCRPath+name, nil)
+			req.Header.Set("Accept-Encoding", encoding)
+			result := httptest.NewRecorder()
+			server.ServeHTTP(result, req)
+			assertStatus(t, result, http.StatusOK)
+			if !strings.Contains(result.Header().Get("Cache-Control"), "immutable") ||
+				result.Header().Get("Content-Length") != strconv.Itoa(result.Body.Len()) {
+				t.Errorf("%s: unexpected headers %v", name, result.Header())
+			}
+			var body io.Reader = result.Body
+			if encoding != "" {
+				total += result.Body.Len()
+				unpacked, err := gzip.NewReader(result.Body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				body = unpacked
+			}
+			if got, err := io.ReadAll(body); err != nil || !bytes.Equal(got, content) {
+				t.Errorf("%s with encoding %q changed on the way: %v", name, encoding, err)
+			}
+		}
+	}
+	// A phone on weak Wi-Fi has to load all of it before the first page.
+	if total > 4<<20 {
+		t.Errorf("text recognition loads %d bytes", total)
 	}
 }
 

@@ -262,6 +262,7 @@ Download the archive for your computer from the [releases page](https://github.c
 | The bookmark no longer connects | Open **Settings → Remembered phones** and switch the QR address to IP. Scan a new code and replace the bookmark. |
 | Text does not appear | Click the destination field again, release any held keys and tap **Retry**. |
 | A file is missing from a chat draft | Right-click the tray icon and choose **Show most recent file in Explorer**, then attach it yourself. |
+| **Recognize text** fails on the phone | Try again closer to the Wi-Fi router: the first use loads about 3 MB from the PC. In Lockdown Mode, turn it off for this page. If it still fails, [report](https://github.com/qthanhfc/StatHop/issues) the words in brackets. |
 | An HEIC photo cannot be sent | Export it as JPG, or import it in **OCR** to make a PDF. |
 | A website stopped working | Pause the ad filter for 15 minutes. If that helps, add the site to the allowlist. |
 
