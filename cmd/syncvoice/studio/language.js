@@ -546,6 +546,8 @@ const studioEnglishLabels = {
   "Khoá máy": "Lock PC",
   "Chụp màn hình": "Screenshot",
   "Tắt tiếng": "Mute",
+  "Tắt mic": "Mute mic",
+  "mọi mic": "all of them",
   "Hiện Desktop": "Show desktop",
   "Ngủ": "Sleep",
   "cần xác nhận": "confirmation required",

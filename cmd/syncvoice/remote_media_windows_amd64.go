@@ -20,6 +20,7 @@ type remoteMedia struct {
 	coverEnabled bool
 	system       map[receiver.MediaAction]bool
 	shutdownAt   time.Time
+	microphones  microphoneSwitch
 	// shutdownChanged runs outside mu after a shutdown is requested or cancelled.
 	shutdownChanged func()
 }
@@ -39,7 +40,7 @@ func (m *remoteMedia) systemAllowed(action receiver.MediaAction) bool {
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	if action == receiver.MediaSystemMute {
+	if action == receiver.MediaSystemMute || action == receiver.MediaSystemMic {
 		value, exists := m.system[action]
 		return !exists || value
 	}

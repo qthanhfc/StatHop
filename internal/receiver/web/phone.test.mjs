@@ -1566,6 +1566,39 @@ test("media volume swipes move one step horizontally and mute follows Windows st
   assert.deepEqual(actions, ["volume_up", "volume_down", "mute", "unmute"]);
 });
 
+test("the microphone button follows the PC and hides without a microphone", async () => {
+  const queued = [], actions = [];
+  let micMuted = true;
+  const phone = loadPhone((path, options) => {
+    if (path === "/api/session") return response({ name: "PC", device: "Phone", next: 1, media: true });
+    if (path === "/api/media") return response({ playback: true, next: 1, micMuted });
+    const { sequence, action } = JSON.parse(options.body);
+    actions.push(action);
+    micMuted = action === "mic_mute";
+    return response({ result: "mic_changed", next: sequence + 1, micMuted });
+  }, pairedStorage(), new Map(), { setTimeout(callback, delay) { if (delay === 0 || delay === 3000) queued.push(callback); } });
+  await phone.ready;
+  const mic = phone["mic-mute"];
+  assert.equal(mic.hidden, true);
+  phone["tab-media"].dispatch("click");
+  await queued.shift()();
+  assert.equal(mic.hidden, false);
+  assert.equal(mic.textContent, "Bật mic");
+  assert.equal(mic.dataset.muted, "true");
+  await mic.dispatch("click");
+  assert.equal(mic.textContent, "Tắt mic");
+  assert.equal(phone["media-status"].textContent, "Đã bật mic của PC.");
+  await mic.dispatch("click");
+  assert.equal(mic.dataset.muted, "true");
+  assert.equal(phone["media-status"].textContent, "Đã tắt mic của PC.");
+  assert.deepEqual(actions, ["mic_unmute", "mic_mute"]);
+  // The last microphone was unplugged.
+  micMuted = undefined;
+  await queued.pop()();
+  assert.equal(mic.hidden, true);
+  assert.equal(mic.disabled, true);
+});
+
 test("tab keyboard navigation restores scroll and stays above the software keyboard", async () => {
   const phone = loadPhone(() => imageSession(), pairedStorage());
   await phone.ready;

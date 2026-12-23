@@ -25,7 +25,7 @@ type remoteSettings struct {
 }
 
 var remoteSystemActions = []receiver.MediaAction{receiver.MediaSystemLock, receiver.MediaSystemDesktop, receiver.MediaSystemSleep,
-	receiver.MediaSystemShutdown, receiver.MediaSystemCapture, receiver.MediaSystemMute}
+	receiver.MediaSystemShutdown, receiver.MediaSystemCapture, receiver.MediaSystemMute, receiver.MediaSystemMic}
 
 func remoteSettingsPath() string {
 	if dir, err := os.UserConfigDir(); err == nil {

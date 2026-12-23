@@ -183,6 +183,8 @@ Open **OCR** and take a photo of each page, or import pictures with **+**. Check
 
 Drag to move the pointer, tap to click, and use two fingers to scroll or right-click. The same tab has media controls, app shortcuts and buttons to lock, mute, capture, sleep or shut down the PC. Sleep and shutdown ask for confirmation.
 
+**Mute mic** silences every microphone of the PC at once, whichever one your meeting uses. The button is red while they are muted. **Unmute mic** turns on again only those that StatHop muted. The meeting app itself may still show its own microphone button as on.
+
 Choose what the phone may do under **Remote control** on the PC.
 
 ### View the screen (experimental)
