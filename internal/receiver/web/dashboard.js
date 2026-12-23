@@ -250,6 +250,7 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
       const provider = node(id + "-plan").closest?.(".dash-provider");
       if (provider) {
         provider.toggleAttribute("data-usage-stale", !!service?.stale);
+        provider.toggleAttribute("data-elsewhere", !!service?.elsewhere);
         provider.setAttribute("aria-label", provider.querySelector("h3").textContent + (service?.stale ? say(" · Dữ liệu cũ", " · Old data") : ""));
       }
       put(id + "-plan", service?.plan || group || dash);
@@ -545,6 +546,8 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
     for (const [i, id] of ["claude", "codex", "antigravity"].entries()) {
       const provider = page.querySelectorAll(".dash-ai .dash-provider")[i];
       provider.hidden = Boolean(draft?.hideAI?.includes(id));
+      const note = provider.querySelector(".dash-elsewhere");
+      if (note) note.hidden = ["session", "tokens", "requests"].every(key => draft?.hideStats?.includes(key));
       for (const key of ["short", "week", "today", "session", "tokens", "requests"]) {
         const metric = node(id + "-" + key);
         const container = key === "short" || key === "week" ? metric : metric.parentElement;

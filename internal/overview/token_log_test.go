@@ -226,3 +226,47 @@ func TestCodexPlanNames(t *testing.T) {
 		}
 	}
 }
+
+func TestZeroIsOnlyShownWhenTheProviderAgrees(t *testing.T) {
+	now := time.Date(2026, 12, 23, 14, 0, 0, 0, time.UTC)
+	quota := func(five, week float64) PhoneUsage {
+		return PhoneUsage{Updated: now, FiveHours: &PhoneLimit{Used: &five, Reset: now.Add(2 * time.Hour).Unix()}, Week: &PhoneLimit{Used: &week}}
+	}
+	empty := TokenLog{Updated: now}
+	read := func(local LocalPhoneAI) PhoneUsage { return (PhoneAI{}).WithLocalUsage(local, now).Claude }
+	none := func(usage PhoneUsage) bool {
+		return usage.Session == nil && usage.Today == nil && usage.WeekTokens == nil && usage.Requests == nil
+	}
+
+	// Everything ran in the cloud.
+	cloud := read(LocalPhoneAI{ClaudeQuota: quota(46, 59), ClaudeTokens: empty})
+	if !none(cloud) || !cloud.Elsewhere || cloud.FiveHours == nil {
+		t.Fatal(cloud)
+	}
+	expectUsage(t, read(LocalPhoneAI{ClaudeQuota: quota(0, 0), ClaudeTokens: empty}), 0, 0, 0, 0)
+	// The limits arrive after the session files, and must not leave a zero behind.
+	early := read(LocalPhoneAI{ClaudeTokens: empty})
+	if !none(early) || early.Elsewhere {
+		t.Fatal(early)
+	}
+	zero := int64(0)
+	before := PhoneAI{Claude: PhoneUsage{Updated: now, Session: &zero, Today: &zero, WeekTokens: &zero, Requests: &zero}}
+	if kept := (PhoneAI{Claude: cloud}).WithLastUsage(before, now).Claude; !none(kept) || !kept.Elsewhere {
+		t.Fatal(kept)
+	}
+	// This PC was used on Monday, and the cloud today.
+	mixed := TokenLog{Updated: now, days: map[string]tokenTotals{"2026-12-21": {70, 3}}}
+	usage := read(LocalPhoneAI{ClaudeQuota: quota(46, 59), ClaudeTokens: mixed})
+	if usage.Session != nil || usage.Today != nil || *usage.WeekTokens != 70 || *usage.Requests != 3 || usage.Elsewhere {
+		t.Fatal(usage)
+	}
+	if kept := (PhoneAI{Claude: usage}).WithLastUsage(before, now).Claude; kept.Session != nil || kept.Today != nil {
+		t.Fatal(kept)
+	}
+	// Codex reports totals of the account, so there is something to show.
+	tokens, used := int64(900), 40.0
+	codex := Codex{Updated: now, Secondary: &Limit{Used: &used, Minutes: 10080}, Daily: []Daily{{"2026-12-22", &tokens}}}
+	if got := (PhoneAI{}).WithCodex(codex, now).WithLocalUsage(LocalPhoneAI{CodexTokens: empty}, now).Codex; got.Elsewhere || *got.WeekTokens != 900 || got.Requests != nil {
+		t.Fatal(got)
+	}
+}

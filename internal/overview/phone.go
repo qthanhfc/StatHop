@@ -89,6 +89,11 @@ type PhoneUsage struct {
 	Today        *int64             `json:"today,omitempty"`
 	WeekTokens   *int64             `json:"weekTokens,omitempty"`
 	Requests     *int64             `json:"requests,omitempty"`
+	// Elsewhere means that this week's use left no token counts on this PC. It
+	// happened in the cloud, on the web or on another device.
+	Elsewhere bool `json:"elsewhere,omitempty"`
+	// unknown marks totals that must not come back from an earlier reading.
+	unknownSession, unknownWeek bool
 }
 
 func (usage PhoneUsage) HasMetrics() bool {
@@ -263,13 +268,31 @@ func (out *PhoneUsage) addTokenLog(log TokenLog, now time.Time) {
 		reset = out.FiveHours.Reset
 	}
 	usage := log.usage(now, reset)
+	out.doubtZeros(&usage)
 	for _, pair := range [][2]**int64{{&out.Today, &usage.Today}, {&out.WeekTokens, &usage.WeekTokens}} {
-		if have, more := *pair[0], *pair[1]; have != nil && *have < *more {
+		if have, more := *pair[0], *pair[1]; have != nil && more != nil && *have < *more {
 			*pair[0] = more
 		}
 	}
 	out.fillMissing(usage)
+	out.Elsewhere = out.unknownWeek && out.WeekTokens == nil && out.Week != nil && usedAny(out.Week)
 }
+
+// doubtZeros removes totals of zero unless the provider agrees that nothing was
+// used. The limits of an account also count its use outside this PC.
+func (out *PhoneUsage) doubtZeros(usage *PhoneUsage) {
+	if *usage.Session == 0 && (out.FiveHours == nil || usedAny(out.FiveHours)) {
+		usage.Session, out.unknownSession = nil, true
+		if *usage.Today == 0 {
+			usage.Today = nil
+		}
+	}
+	if *usage.Requests == 0 && (out.Week == nil || usedAny(out.Week)) {
+		usage.Today, usage.WeekTokens, usage.Requests, out.unknownWeek = nil, nil, nil, true
+	}
+}
+
+func usedAny(limit *PhoneLimit) bool { return limit.Used != nil && *limit.Used > 0 }
 
 // WithLastUsage keeps confirmed values across incomplete reads. Calendar
 // totals only carry over within their own period.
@@ -286,6 +309,15 @@ func retainPhoneUsage(current, last PhoneUsage, now time.Time) PhoneUsage {
 		return last
 	}
 	current.clearOldTotals(now)
+	if current.unknownSession {
+		last.Session = nil
+		if current.Today == nil {
+			last.Today = nil
+		}
+	}
+	if current.unknownWeek {
+		last.Today, last.WeekTokens, last.Requests = nil, nil, nil
+	}
 	current.fillMissing(last)
 	return current
 }

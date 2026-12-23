@@ -481,6 +481,7 @@ const studioEnglishLabels = {
   "Chỉ số hiển thị": "Metrics shown",
   "Hạn mức 5 giờ": "5-hour quota",
   "Token tuần này": "Tokens this week",
+  "Không chạy trên máy này · không có số token": "Not run on this PC · no token counts",
   "Token phiên này": "Tokens this session",
   "Yêu cầu tuần này": "Requests this week",
   "Chi phí ước tính": "Estimated cost",

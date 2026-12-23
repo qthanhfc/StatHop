@@ -217,7 +217,7 @@ function updateTool(data) {
       [studioText("Nguồn"), {claude:studioText("Claude Desktop và Claude Code"),codex:studioText("Codex trên máy tính"),antigravity:studioText("Antigravity trên máy tính")}[tool]],
       [studioText("Gói"),usage.plan],[studioText("Hạn mức 5 giờ"),quota(usage.fiveHours,"fiveHours")],[studioText("Hạn mức tuần"),quota(usage.week,"week")],
       [studioText("Lần cuối"),localTime(usage.updated)],[studioText("Nhóm hạn mức"), usage.quotaGroup],
-      [studioText("Token phiên này"),usage.session?.toLocaleString(studioLocale())],[studioText("Token hôm nay"),usage.today?.toLocaleString(studioLocale())],[studioText("Token tuần này"),usage.weekTokens?.toLocaleString(studioLocale())],
+      [studioText("Token phiên này"),usage.session?.toLocaleString(studioLocale())],[studioText("Token hôm nay"),usage.today?.toLocaleString(studioLocale())],[studioText("Token tuần này"),usage.elsewhere ? studioText("Không chạy trên máy này · không có số token") : usage.weekTokens?.toLocaleString(studioLocale())],
       [studioText("Yêu cầu tuần này"),usage.requests?.toLocaleString(studioLocale())]
     ]);
     byID("claude-tools").hidden = tool !== "claude";
