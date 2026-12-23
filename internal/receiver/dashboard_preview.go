@@ -10,7 +10,7 @@ import (
 
 // Letters outside Vietnamese and Latin-1 fall back to a system font in the
 // preview. The font for them would add 150 KB to the Windows page.
-var previewSkippedFont = regexp.MustCompile(`@font-face \{[^}]*inter-latin-ext[^}]*\}\n`)
+var previewSkippedFont = regexp.MustCompile(`@font-face \{[^}]*inter-latin-ext[^}]*\}\r?\n`)
 
 var glyphTemplates = regexp.MustCompile(`<template id="media-icon-[^>]*>.*?</template>`)
 

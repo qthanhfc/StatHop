@@ -35,3 +35,21 @@ func TestPreviewHasTheStylesOfTheBoard(t *testing.T) {
 		t.Fatal(len(seen), "classes")
 	}
 }
+
+// Git on Windows can check the sheet out with CRLF line endings. The font would
+// then stay and add more than 100 KB to the page of the desktop window.
+func TestPreviewLeavesOutTheSkippedFont(t *testing.T) {
+	content, err := dashboardAssets.ReadFile("web/dashboard.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheet := strings.ReplaceAll(string(content), "\r\n", "\n")
+	if !strings.Contains(sheet, "inter-latin-ext") {
+		t.Fatal("the sheet no longer has the font")
+	}
+	for name, text := range map[string]string{"LF": sheet, "CRLF": strings.ReplaceAll(sheet, "\n", "\r\n")} {
+		if strings.Contains(previewSkippedFont.ReplaceAllString(text, ""), "inter-latin-ext") {
+			t.Errorf("the font stays with %s line endings", name)
+		}
+	}
+}
