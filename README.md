@@ -27,7 +27,7 @@
 - **Type from your phone.** Write, paste or dictate on the phone. The text lands at the cursor on your computer.
 - **Send files both ways.** Photos and documents go from phone to PC or from PC to phone.
 - **Scan paper into PDF.** StatHop finds the edges, straightens the page and recognizes the text.
-- **Control Windows.** Use the phone as a trackpad, media remote and app launcher.
+- **Control Windows.** Use the phone as a trackpad, media remote and app launcher. View the PC screen and tap on it (experimental).
 - **Get alerts.** Windows notifications for a full disk, a hot CPU, a low AI quota or a stopped service.
 
 The interface is in English by default. Vietnamese is also available in Settings, on the PC and on the phone.
@@ -185,7 +185,28 @@ Drag to move the pointer, tap to click, and use two fingers to scroll or right-c
 
 Choose what the phone may do under **Remote control** on the PC.
 
-![Remote control page with phone permissions, app shortcuts, system actions, trackpad and safety settings](docs/images/screens/pc-remote-control.png)
+### View the screen (experimental)
+
+See the Windows screen on the phone, tap where you want to click, and type with the phone's keyboard.
+
+1. On the PC, open **Remote control** and switch on **View screen**. It is off by default.
+2. On the phone, open the **Screen** tab and tap **Start viewing**.
+3. Choose **Allow** or **View only** on the PC. Tick **Don't ask again** for a phone you trust. The view then starts as soon as you open the tab.
+
+![The PC screen on the phone with touch and trackpad modes, keyboard, zoom and monitor buttons](docs/images/screens/phone-screen-landscape.png)
+
+| On the picture | What happens on the PC |
+| --- | --- |
+| Tap, double-tap | Click, double-click |
+| Hold | Right-click |
+| Drag | Scroll, or move the picture while zoomed in |
+| Tap, then drag | Drag an item or select text |
+| Drag with two fingers | Scroll |
+| Pinch | Zoom on the phone only |
+
+A blue border and a bar with **Stop** stay on the PC screen while a phone is viewing. The view ends by itself after 5 minutes without a touch, which you can change. The phone cannot see or use the Windows lock screen, administrator prompts or programs that run as administrator. There is no sound, and games or videos will not look smooth.
+
+![Remote control page with phone permissions, screen viewing, app shortcuts, system actions, trackpad and safety settings](docs/images/screens/pc-remote-control.png)
 
 **Phone microphone (experimental).** The companion app can stream the phone's microphone to Windows. It needs [VB-CABLE](https://vb-audio.com/Cable/) on the PC and a companion app that you build from [`mobile`](https://github.com/qthanhfc/StatHop/tree/main/mobile).
 
@@ -206,6 +227,7 @@ DNS filtering cannot remove ads served from the same domain as the content, incl
 
 - Phones connect directly to your computer over the local network. Text and files do not pass through a StatHop server.
 - **The default QR code uses HTTP.** Use it only on a private network you trust. If you have a certificate and hostname that your phone trusts, you can set up HTTPS under **Settings → Session duration and HTTPS**.
+- **The PC screen is encrypted on its way to the phone**, also over HTTP, together with your taps and typing. A remembered phone signs its request, so someone who only listens on the network cannot open the view. HTTP does not protect the StatHop page itself from someone who can change traffic on your network. Use HTTPS if that is a concern.
 - Never share a pairing link. It gives access to your computer until it is used or expires.
 - You can change a phone's permissions, disconnect it, or use **Revoke all devices** to remove every phone at once.
 - **Hide personal details on the phone** keeps the PC name, AI plans, email addresses and the titles of events and reminders off the phone.

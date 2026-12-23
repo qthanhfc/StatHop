@@ -25,7 +25,7 @@ func TestEveryPhoneColorIsDefinedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	colors := rules(string(studio))
-	for _, name := range []string{"phone.css", "dashboard.css", "studio.css", "composer.css", "workspace.css"} {
+	for _, name := range []string{"phone.css", "dashboard.css", "studio.css", "composer.css", "workspace.css", "screen.css"} {
 		sheet, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)

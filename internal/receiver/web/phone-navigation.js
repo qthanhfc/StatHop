@@ -23,7 +23,7 @@ const phoneNavigationWords = {
   mouseOffline: ["Kết nối lại với PC để tiếp tục dùng chuột.", "Reconnect to the PC to use the trackpad again."],
 };
 
-function phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen, setDashboard }) {
+function phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen, screen, setDashboard }) {
   const names = ["text", "images", "mouse", "media"];
   const buttons = names.map((name) => document.querySelector("#tab-" + name));
   const panels = names.map((name) => document.querySelector("#panel-" + name));
@@ -89,7 +89,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     root.dataset.home = state.dashboard ? state.page : "";
     const active = state.dashboard ? "dash" : selectedMode();
     for (const [key, vi, en] of [["dash", "Bảng", "Board"], ["text", "Văn bản", "Text"],
-      ["control", "Điều khiển", "Control"], ["ocr", "OCR", "OCR"], ["files", "Tệp", "Files"]]) {
+      ["control", "Điều khiển", "Control"], ["screen", "Màn hình", "Screen"], ["ocr", "OCR", "OCR"], ["files", "Tệp", "Files"]]) {
       const item = mode(key);
       item.querySelector("span").textContent = language.english ? en : vi;
       if (key === active) item.setAttribute("aria-current", "page");
@@ -99,15 +99,16 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     mode("text").disabled = !state.canType;
     mode("control").disabled = !(state.trackpad || state.media);
     mode("files").disabled = state.offline || !(state.images || state.inbox);
+    mode("screen").disabled = !state.screen;
     mode("ocr").disabled = !state.documents;
     mode("pc").setAttribute("aria-label", language.text("phoneSettings"));
     const denied = language.english ? "Unavailable or not permitted by this computer" : "Chưa hỗ trợ hoặc PC chưa cấp quyền";
-    for (const key of ["dash", "control", "text", "ocr", "files"]) {
+    for (const key of ["dash", "control", "screen", "text", "ocr", "files"]) {
       const button = mode(key);
       button.title = button.disabled ? denied : "";
       button.setAttribute("aria-disabled", String(button.disabled));
     }
-    document.querySelector("#mode-permissions").textContent = ["dash","control","text","ocr","files"]
+    document.querySelector("#mode-permissions").textContent = ["dash","control","screen","text","ocr","files"]
       .filter(key => mode(key).disabled).map(key => mode(key).querySelector("span").textContent).join(", ");
     document.querySelector("#mode-limits").hidden = !document.querySelector("#mode-permissions").textContent;
     document.querySelector("#mode-reason").textContent = state.offline
@@ -203,7 +204,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     }
     return select(target, false);
   }
-  for (const key of ["text", "control", "ocr", "files"]) {
+  for (const key of ["text", "control", "screen", "ocr", "files"]) {
     mode(key).addEventListener("click", () => openMode(key));
   }
   phonePageSwipe({
@@ -279,6 +280,8 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     tabs.setAttribute("aria-label", language.text("phoneTabs"));
     tabs.hidden = true;
     scanPage.hidden = current !== "ocr" || !available() || !state.documents;
+    // A short gap in the connection must not end a running view.
+    screen.show(current === "screen" && Boolean(state.connected) && !state.dashboard && !state.pairingView);
     const combined = controlling() && available();
     root.dataset.control = String(Boolean(combined));
     document.querySelector("#file-outbound").inert = Boolean(state.offline);
@@ -321,7 +324,8 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
   }
 
   function select(name, focusText = true) {
-    if (!names.includes(name) && name !== "ocr") return;
+    if (!names.includes(name) && name !== "ocr" && name !== "screen") return;
+    if (name === "screen" && (!available() || !state.screen)) return;
     if (name === "ocr" && (!available() || !state.documents)) return;
     if (name === "ocr") scanner.open();
     if (name === current) {
@@ -373,6 +377,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     hint.hidden = state.dashboard;
     const tips = {
       control: ["Chạm Trackpad để chỉnh độ nhạy và mở toàn màn hình.", "Tap Trackpad for sensitivity and fullscreen."],
+      screen: ["Bật hoặc tắt Xem màn hình trong Điều khiển từ xa trên máy tính.", "Switch View screen on or off under Remote control on the PC."],
       text: ["Chọn đích gửi bên dưới bản nháp. Nếu cần dịch, bật Dịch trước khi gửi và xem bản dịch.", "Choose a destination below the draft. To translate, turn on Translate before sending and review the result."],
       ocr: ["Chạm ảnh nhỏ để sửa trang. Muốn dịch, chuyển chữ sang Văn bản.", "Tap the thumbnail to edit pages. To translate, move the text to Text."],
       files: ["Chạm đích gửi để đổi cách gửi. Trình duyệt chỉ đọc tệp bạn chọn và giữ nguyên ảnh gốc.", "Tap the destination to change it. The browser only reads selected files and keeps the originals."],
@@ -416,11 +421,11 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
       const permissionChanged = info.connected && !info.offline && !info.pairingView && !info.dashboard &&
         (justConnected || state.offline || state.dashboard || state.pairingView || state.canType !== info.canType ||
          Boolean(state.images) !== Boolean(info.images) || state.inbox !== info.inbox ||
-         state.media !== info.media || state.documents !== info.documents || state.trackpad !== info.trackpad);
+         state.media !== info.media || state.screen !== info.screen || state.documents !== info.documents || state.trackpad !== info.trackpad);
       state = info;
       if (permissionChanged) {
         const allowed = {text: info.canType, images: info.images || info.inbox, mouse: info.trackpad || info.media,
-          media: info.media || info.trackpad, ocr: info.documents};
+          media: info.media || info.trackpad, ocr: info.documents, screen: info.screen};
         if (!allowed[current]) {
           current = info.canType ? "text" : info.inbox ? "images" : info.trackpad ? "mouse" : info.media ? "media" : info.images ? "images" : "text";
           focusPending = false;

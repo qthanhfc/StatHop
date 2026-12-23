@@ -376,7 +376,7 @@ func (s *studioView) action(r studioAction) {
 		d.revokeAllPhones()
 	case "remote":
 		d.chooseMediaApps()
-	case "remote-pause", "remote-resume", "remote-border", "remote-idle", "trackpad-setting", "media-setting", "system-setting",
+	case "remote-pause", "remote-resume", "remote-border", "remote-idle", "trackpad-setting", "media-setting", "system-setting", "screen-setting", "screen-stop", "screen-forget",
 		"mic-start", "mic-stop", "mic-copy":
 		s.remoteAction(r)
 	case "shortcut-save", "shortcut-move":

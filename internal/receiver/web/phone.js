@@ -328,11 +328,15 @@ const media = phoneMedia({
   language, request, token: () => token,
   unauthorized() { forgetSession(); showConnection("disconnected", "error"); },
 });
+const screenView = phoneScreen({
+  language, token: () => token, sign: rememberedPhone.sign, input: () => sessionDetails?.input !== false,
+  unauthorized() { forgetSession(); showConnection("disconnected", "error"); },
+});
 let preferDashboard = new URLSearchParams(location.search || "").get("view") !== "features";
 const orientation = phoneOrientation();
 // The dashboard has two pages: the board, and the calendar to its left.
 let homePage = "board";
-const navigation = phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen: () => calendar.busy, setDashboard(visible, page = "board") {
+const navigation = phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen: () => calendar.busy, screen: screenView, setDashboard(visible, page = "board") {
   preferDashboard = visible;
   homePage = page;
   renderForm();
@@ -1090,12 +1094,14 @@ function renderForm() {
   if (shareSetup.hidden && (!shareSettings.hidden || sharePrepare.disabled)) clearShareDetails();
   trackpad.update(Boolean(usable && sessionDetails?.trackpad));
   media.update(usable, Boolean(sessionDetails?.media));
+  screenView.update({ usable, screen: sessionDetails?.screen, name: sessionDetails?.name });
   navigation.update({
     connected, images: sessionDetails?.images || sessionDetails?.documents,
     inbox: connected && sessionDetails?.inbox, trackpad: usable && sessionDetails?.trackpad, offline: connected && !usable,
     dashboard: showingDashboard, page: homePage, canDashboard: usable && sessionDetails?.dashboard,
     canType: usable && canCompose, media: usable && sessionDetails?.media,
     documents: usable && Boolean(sessionDetails?.documents),
+    screen: usable && sessionDetails?.screen,
     pairingView: firstPairWelcome || (!sessionDetails && !draft.value && !pending && !usable),
   });
   if (speechSession && (!canDictate() || speechSession.token !== token)) {
@@ -1192,6 +1198,7 @@ function forgetSession() {
   images.disconnect();
   scanner.update(0);
   trackpad.disconnect();
+  screenView.show(false);
   saveToken("");
   quickEdit?.disconnect();
   clearShareDetails();

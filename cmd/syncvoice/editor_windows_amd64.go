@@ -10,11 +10,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"syscall"
 	"time"
-	"unsafe"
 
 	"syncvoice/internal/receiver"
 )
@@ -206,11 +204,10 @@ func (t *windowsEditTracker) edit(ctx context.Context, id, replacement string, u
 		// Delete a verified selected range with one key; never count Backspaces or send Ctrl+Z.
 		inputs := []input{{kind: inputKeyboard, keyboard: keyboardInput{virtualKey: 0x08}},
 			{kind: inputKeyboard, keyboard: keyboardInput{virtualKey: 0x08, flags: keyEventUp}}}
-		inserted, _, _ := sendInput.Call(uintptr(len(inputs)), uintptr(unsafe.Pointer(&inputs[0])), unsafe.Sizeof(inputs[0]))
-		runtime.KeepAlive(inputs)
+		inserted := sendKeyboardInputs(inputs)
 		if inserted == 0 {
 			result = receiver.Blocked
-		} else if inserted != uintptr(len(inputs)) {
+		} else if inserted != len(inputs) {
 			result = receiver.Uncertain
 		}
 	} else {

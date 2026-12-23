@@ -27,6 +27,9 @@ type RememberedPhone struct {
 	Access       Access                           `json:"access"`
 	Lifetime     time.Duration                    `json:"lifetime"`
 	RememberedAt time.Time                        `json:"rememberedAt,omitzero"`
+	// Screen is set for a phone that may view the PC screen without a question:
+	// "view" or "control".
+	Screen string `json:"screen,omitempty"`
 }
 
 func (p RememberedPhone) Name(english bool) string {
@@ -82,7 +85,7 @@ func openRememberedPhones(path string) (*RememberedPhones, error) {
 	keys := make(map[string]bool)
 	for i, phone := range store.state.Phones {
 		if _, ok := rememberedPublicKey(phone.Key); !ok || keys[phone.Key] || phone.Label == "" ||
-			phone.Access&^FullAccess != 0 || phone.Lifetime <= 0 || phone.Lifetime > 24*time.Hour {
+			!slices.Contains([]string{"", "view", "control"}, phone.Screen) || phone.Access&^FullAccess != 0 || phone.Lifetime <= 0 || phone.Lifetime > 24*time.Hour {
 			return nil, errors.New("invalid remembered phone settings")
 		}
 		keys[phone.Key] = true
@@ -170,6 +173,9 @@ func (s *RememberedPhones) remember(key, userAgent, network string, access Acces
 				return phone, nil
 			}
 			phone.Access, phone.Lifetime = access, lifetime
+			if !access.Has(UsePointer) {
+				phone.Screen = ""
+			}
 			next.Phones[i] = phone
 			return phone, s.save(next)
 		}
@@ -212,6 +218,53 @@ func (s *RememberedPhones) saveControlAccess(key string, rights Access) error {
 		return s.save(next)
 	}
 	return ErrDeviceNotFound
+}
+
+// screenTrust says whether the phone may view the PC screen without a question.
+func (s *RememberedPhones) screenTrust(key string) (trusted, control bool) {
+	phone, _ := s.phone(key)
+	return phone.Screen != "", phone.Screen == "control"
+}
+
+func (s *RememberedPhones) trustScreen(key string, trusted, control bool) error {
+	value := ""
+	if trusted {
+		value = "view"
+		if control {
+			value = "control"
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.state
+	next.Phones = slices.Clone(next.Phones)
+	for i := range next.Phones {
+		if next.Phones[i].Key == key {
+			if next.Phones[i].Screen == value {
+				return nil
+			}
+			next.Phones[i].Screen = value
+			return s.save(next)
+		}
+	}
+	return ErrDeviceNotFound
+}
+
+// ForgetScreenTrust makes every phone ask again before it sees the screen.
+func (s *RememberedPhones) ForgetScreenTrust() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.state
+	next.Phones = slices.Clone(next.Phones)
+	changed := false
+	for i := range next.Phones {
+		changed = changed || next.Phones[i].Screen != ""
+		next.Phones[i].Screen = ""
+	}
+	if !changed {
+		return nil
+	}
+	return s.save(next)
 }
 
 // Forget updates the on-disk store. While the receiver is running, use

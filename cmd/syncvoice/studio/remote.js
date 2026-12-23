@@ -5,6 +5,7 @@ let remoteControl, remoteGeneration, remoteOptions;
 
 function renderRemoteControl(state, generation) {
   renderPhoneMic(state?.Mic);
+  renderScreenView(state?.Screen);
   remoteControl = state || { Phones: [], Border: true, IdleMinutes: 10 };
   const phones = remoteControl.Phones;
   const options = phones.map(phone => [phone.Key, phone.Name + (phone.Online ? "" : " · " + studioText("Ngoại tuyến"))]);
@@ -17,7 +18,7 @@ function renderRemoteControl(state, generation) {
     remotePhone.replaceChildren(...(options.length ? options.map(([key, label]) => new Option(label, key)) :
       [new Option(studioText("Chưa ghép thiết bị"), "")]));
     const available = phones.find(phone => keepSelection && phone.Key === selected) ||
-      phones.find(phone => phone.Trackpad || phone.MediaAction) || phones.find(phone => phone.Online) || phones[0];
+      phones.find(phone => phone.Trackpad || phone.MediaAction || phone.Screen) || phones.find(phone => phone.Online) || phones[0];
     remotePhone.value = available?.Key || "";
   }
   remotePhone.disabled = !phones.length;
@@ -78,13 +79,37 @@ function renderPhoneMic(mic) {
   byID("remote-mic-copy").textContent = studioText(mic?.Copied ? "Đã sao chép liên kết Mic" : "Sao chép liên kết Mic");
 }
 
+const screenChoices = [["remote-screen-rights", "viewOnly"], ["remote-screen-ask", "alwaysAsk"], ["remote-screen-idle", "idle"], ["remote-screen-detail", "detail"]];
+let screenView = {};
+
+function renderScreenView(state) {
+  screenView = state || { idleMinutes: 5 };
+  const on = Boolean(screenView.enabled), trusted = screenView.Trusted || [];
+  byID("remote-screen-enabled").checked = on;
+  byID("remote-screen-options").dataset.off = String(!on);
+  byID("remote-screen-note").textContent = studioText(on ?
+    "Hình được mã hóa và chỉ đi trong mạng của bạn. Viền xanh và nút Dừng hiện trên màn hình khi có điện thoại đang xem." :
+    "Đang tắt. Không điện thoại nào xem được màn hình máy tính này.");
+  const values = { viewOnly: String(Boolean(screenView.viewOnly)), alwaysAsk: String(Boolean(screenView.alwaysAsk)),
+    idle: String(screenView.idleMinutes), detail: screenView.detail || "" };
+  for (const [id, key] of screenChoices) {
+    byID(id).value = values[key];
+    byID(id).disabled = !on;
+  }
+  byID("remote-screen-trusted").textContent = trusted.length ? trusted.join(", ") : studioText("Chưa có điện thoại nào");
+  byID("remote-screen-forget").disabled = !trusted.length;
+  const viewer = byID("remote-screen-viewer");
+  viewer.textContent = screenView.Viewer ? screenView.Viewer + studioText(" đang xem") : "";
+  viewer.hidden = byID("remote-screen-stop").hidden = !screenView.Viewer;
+}
+
 function selectedRemotePhone() {
   return remoteControl?.Phones.find(phone => phone.Key === remotePhone.value);
 }
 
 function renderRemoteSelection() {
   const phone = selectedRemotePhone();
-  const active = phone?.Trackpad || phone?.MediaAction;
+  const active = phone?.Trackpad || phone?.MediaAction || phone?.Screen;
   const granted = Number(!!phone?.Pointer) + Number(!!phone?.Media) + Number(!!phone?.Apps);
   const status = !phone ? "Chưa chọn điện thoại" : phone.Paused ? "Đã dừng trên PC" :
     active ? "Đang điều khiển" : !phone.Online ? "Ngoại tuyến" : !granted ? "Chưa cấp quyền điều khiển" :
@@ -107,7 +132,7 @@ function renderRemoteSelection() {
     if (chip.textContent !== value) chip.textContent = value;
     chip.dataset.available = String(Boolean(allowed));
   }
-  const others = remoteControl.Phones.filter(item => item.Key !== phone?.Key && (item.Trackpad || item.MediaAction));
+  const others = remoteControl.Phones.filter(item => item.Key !== phone?.Key && (item.Trackpad || item.MediaAction || item.Screen));
   const otherStatus = byID("remote-active");
   const otherText = others.length ? studioText("Đang điều khiển · ") + others.map(item => item.Name).join(", ") : "";
   if (otherStatus.textContent !== otherText) otherStatus.textContent = otherText;
@@ -124,6 +149,16 @@ for (const [id, command] of [["device-access", "access"], ["remote-stop", "remot
     const phone = selectedRemotePhone();
     if (phone?.ID) action(command, phone.ID);
   });
+}
+byID("remote-screen-stop").addEventListener("click", () => action("screen-stop"));
+byID("remote-screen-forget").addEventListener("click", () => action("screen-forget"));
+byID("remote-screen-enabled").addEventListener("change", event => {
+  const value = event.target.checked;
+  event.target.checked = Boolean(screenView.enabled);
+  action("screen-setting", 0, "", { Key: "enabled", Value: String(value) });
+});
+for (const [id, key] of screenChoices) {
+  byID(id).addEventListener("change", event => action("screen-setting", 0, "", { Key: key, Value: event.target.value }));
 }
 byID("remote-border").addEventListener("change", event => {
   const el = event.target;

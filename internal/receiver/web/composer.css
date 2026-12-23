@@ -73,7 +73,8 @@ html:is([data-workspace=true],[data-phone-dashboard=true])[data-mode-rail=bottom
   padding: 4px; flex-direction: row; gap: 2px; overflow: hidden;
 }
 html:is([data-workspace=true],[data-phone-dashboard=true])[data-mode-rail=bottom] #mode-rail button {
-  flex: 1 1 0; width: auto; min-width: 0; height: 44px; gap: 2px; line-height: 1;
+  /* Longer names get more room, so that seven tabs fit without wrapping. */
+  flex: 1 1 auto; width: auto; min-width: min(40px, 11vw); height: 44px; gap: 2px; line-height: 1; white-space: nowrap;
 }
 html:is([data-workspace=true],[data-phone-dashboard=true])[data-mode-rail=bottom] #mode-rail button span { max-width: 100%; text-align: center; }
 html:is([data-workspace=true],[data-phone-dashboard=true])[data-mode-rail=bottom] #mode-rail #mode-pc { margin: 0; height: 44px; min-height: 44px; }
@@ -254,7 +255,11 @@ html[data-composer="true"] #panel-text {
 @media(max-height:375px) {
   #panel-text .sv-delivery > label { min-height: 24px; }
   #panel-text .sv-delivery { gap: 5px; padding: 9px; }
-  #mode-rail button { height: 48px; }
+}
+/* Seven tabs have to fit beside a page that is only as high as a phone is wide. */
+@media(max-height:430px) {
+  html[data-mode-rail=side] #mode-rail { padding-block: 5px; gap: 2px; }
+  html[data-mode-rail=side] #mode-rail button { height: 44px; min-height: 0; flex: 0 1 44px; }
 }
 @media(max-width:664px) {
   html[data-composer="true"] #panel-text { grid-template-columns: minmax(0,1fr); grid-template-rows: 44vh minmax(324px,1fr); height:auto; min-height:100vh; }

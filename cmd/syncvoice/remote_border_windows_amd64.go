@@ -120,7 +120,11 @@ func createRemoteBorder(monitor win.RECT, instance win.HINSTANCE) win.HWND {
 }
 
 func (d *desktop) refreshRemoteBorder() {
-	if d.remote.Border && d.server != nil && d.server.RemoteControlActive() {
+	watching := false
+	if d.server != nil {
+		_, watching = d.server.ScreenViewing()
+	}
+	if watching || d.remote.Border && d.server != nil && d.server.RemoteControlActive() {
 		d.remoteBorder.show()
 	} else {
 		d.remoteBorder.hide()

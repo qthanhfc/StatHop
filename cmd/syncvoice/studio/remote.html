@@ -2,7 +2,7 @@
 <header style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px;">
 <div style="flex: 1 1 320px; min-width: 0px;">
 <h1 style="margin: 0px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em;">Điều khiển từ xa</h1>
-<p style="margin: 4px 0px 0px; font-size: 13px; color: rgb(154, 162, 173);">Cho điện thoại làm trackpad, điều khiển nhạc và mở nhanh ứng dụng trên máy tính này.</p>
+<p style="margin: 4px 0px 0px; font-size: 13px; color: rgb(154, 162, 173);">Cho điện thoại làm trackpad, xem màn hình, điều khiển nhạc và mở nhanh ứng dụng trên máy tính này.</p>
 </div>
 </header>
 <section class="card remote-session" aria-label="Phiên điều khiển">
@@ -20,6 +20,22 @@
 <span id="remote-active" class="lbl" role="status" hidden></span>
 </div>
 <p id="remote-feedback" role="alert" class="lbl" hidden></p>
+</section>
+<section class="card" id="remote-screen" aria-labelledby="remote-screen-title" style="padding:18px 18px 8px;display:grid;gap:10px">
+<div class="row" style="flex-wrap:wrap;gap:8px">
+<h2 id="remote-screen-title" style="margin:0;font-size:16px">Xem màn hình</h2><span class="chip warn" style="margin-right:auto">Thử nghiệm</span>
+<span id="remote-screen-viewer" class="lbl" role="status" hidden></span>
+<button type="button" class="btn remote-stop" id="remote-screen-stop" hidden>Dừng xem</button>
+<input id="remote-screen-enabled" class="tg" type="checkbox" aria-labelledby="remote-screen-title"/>
+</div>
+<p class="lbl" id="remote-screen-note" style="margin:0"></p>
+<div id="remote-screen-options" class="screen-options">
+<label class="row"><span>Quyền của điện thoại<small>Chỉ xem, hoặc được bấm chuột và gõ phím</small></span><select id="remote-screen-rights" class="in"><option value="false">Xem và điều khiển</option><option value="true">Chỉ xem</option></select></label>
+<label class="row"><span>Hỏi trước khi cho xem<small>Hiện câu hỏi trên máy tính này khi điện thoại yêu cầu</small></span><select id="remote-screen-ask" class="in"><option value="false">Trừ điện thoại đã tin</option><option value="true">Luôn hỏi</option></select></label>
+<div class="row"><span>Điện thoại đã tin<small id="remote-screen-trusted"></small></span><button type="button" class="btn" id="remote-screen-forget">Hỏi lại từ đầu</button></div>
+<label class="row"><span>Tự dừng khi không thao tác<small>Tính từ lần chạm cuối trên điện thoại</small></span><select id="remote-screen-idle" class="in"><option value="5">5 phút</option><option value="15">15 phút</option><option value="60">1 giờ</option><option value="0">Không tự dừng</option></select></label>
+<label class="row"><span>Chất lượng hình<small>Tự động sẽ giảm độ nét khi Wi-Fi yếu</small></span><select id="remote-screen-detail" class="in"><option value="">Tự động</option><option value="sharp">Nét nhất</option><option value="light">Nhẹ nhất</option></select></label>
+</div>
 </section>
 <section class="card" aria-labelledby="remote-mic-title" style="padding:18px;display:grid;gap:10px">
 <div class="row" style="flex-wrap:wrap;gap:8px">

@@ -73,6 +73,7 @@ func (s *Server) revokeLocked(token string, phone *phoneSession) {
 	phone.disconnected = true
 	phone.expiryTimer.Stop()
 	s.releaseTrackpad(phone)
+	s.endScreen(phone, screenStopped)
 	phone.stopFileUploads()
 	s.clearPhoneParts(phone)
 	if s.recent != nil && s.recent.state == &phone.sendState {
@@ -139,6 +140,9 @@ func (s *Server) setDeviceAccess(id uint64, rights Access, saveControl bool) err
 		}
 		if !rights.Has(UsePointer) || (previous.Has(UseInput) && !rights.Has(UseInput)) {
 			s.releaseTrackpad(phone)
+		}
+		if !rights.Has(UsePointer) {
+			s.endScreen(phone, screenStopped)
 		}
 		if previous&^rights&(UseInput|SendFiles) != 0 {
 			phone.stopFileUploads()

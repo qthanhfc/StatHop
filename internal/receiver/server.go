@@ -87,6 +87,7 @@ type SendOptions struct {
 	CaptureScanText     func(context.Context) PasteScanText
 	FilePicker          FilePickerOptions
 	Trackpad            TrackpadOptions
+	Screen              ScreenOptions
 	Media               MediaOptions
 	RemoteLAN           netip.Prefix
 	OutboundFiles       bool
@@ -185,6 +186,7 @@ type Server struct {
 	textPreviews int
 	imageDecode  sync.Mutex
 	trackpad     trackpadState
+	screen       screenState
 	outbound     outboundState
 }
 
@@ -235,6 +237,12 @@ var inboxScript []byte
 
 //go:embed web/trackpad.js
 var trackpadScript []byte
+
+//go:embed web/screen.js
+var screenScript []byte
+
+//go:embed web/screen.css
+var screenStyle []byte
 
 //go:embed web/media.js
 var mediaScript []byte
@@ -334,6 +342,8 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	registerScannerOCR(server.mux)
 	server.mux.HandleFunc("GET /inbox.js", asset("text/javascript; charset=utf-8", inboxScript))
 	server.mux.HandleFunc("GET /trackpad.js", asset("text/javascript; charset=utf-8", trackpadScript))
+	server.mux.HandleFunc("GET /screen.js", asset("text/javascript; charset=utf-8", screenScript))
+	server.mux.HandleFunc("GET /screen.css", asset("text/css; charset=utf-8", screenStyle))
 	server.mux.HandleFunc("GET /media.js", asset("text/javascript; charset=utf-8", mediaScript))
 	server.mux.HandleFunc("GET /phone-navigation.js", asset("text/javascript; charset=utf-8", phoneNavigationScript))
 	server.mux.HandleFunc("GET /screen-awake.js", asset("text/javascript; charset=utf-8", screenAwakeScript))
@@ -353,6 +363,10 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	server.mux.HandleFunc("POST /api/trackpad/start", server.startTrackpad)
 	server.mux.HandleFunc("POST /api/trackpad/events", server.trackpadEvents)
 	server.mux.HandleFunc("POST /api/trackpad/stop", server.stopTrackpad)
+	server.mux.HandleFunc("POST /api/screen/start", server.startScreen)
+	server.mux.HandleFunc("POST /api/screen/pictures", server.screenPictures)
+	server.mux.HandleFunc("POST /api/screen/input", server.screenInput)
+	server.mux.HandleFunc("POST /api/screen/stop", server.stopScreen)
 	server.mux.HandleFunc("GET /api/media/cover", server.mediaCover)
 	server.mux.HandleFunc("GET /api/media/capture/{sequence}", server.mediaCapture)
 	server.mux.HandleFunc("GET /api/media", server.mediaInfo)
@@ -503,6 +517,7 @@ func (s *Server) Close() {
 	s.code = ""
 	s.endConfirmLocked()
 	s.releaseTrackpad(nil)
+	s.endScreen(nil, screenStopped)
 	for token, session := range s.sessions {
 		s.revokeLocked(token, session)
 	}
@@ -708,6 +723,7 @@ func (s *Server) sessionResponse(w http.ResponseWriter, token string, includeTok
 		Media         bool                 `json:"media,omitempty"`
 		Inbox         bool                 `json:"inbox,omitempty"`
 		Dashboard     bool                 `json:"dashboard,omitempty"`
+		Screen        string               `json:"screen,omitempty"`
 		Style         string               `json:"style"`
 	}{
 		sessionInfo:   info,
@@ -725,6 +741,7 @@ func (s *Server) sessionResponse(w http.ResponseWriter, token string, includeTok
 		Media:         s.options.Media.available() && session.access&(UseMedia|OpenApps) != 0,
 		Inbox:         s.options.OutboundFiles && session.access.Has(ReceiveFiles),
 		Dashboard:     s.options.Dashboard != nil && session.access.Has(ViewDashboard),
+		Screen:        s.screenAccess(session),
 		Style:         s.appearance().Version(),
 	})
 }

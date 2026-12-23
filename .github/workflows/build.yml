@@ -38,6 +38,7 @@ jobs:
       - run: node internal/receiver/web/phone.test.mjs
       - run: node internal/receiver/web/images.test.mjs
       - run: node internal/receiver/web/scanner.test.mjs
+      - run: node internal/receiver/web/screen.test.mjs
       - run: node internal/receiver/web/trackpad.test.mjs
       - run: node internal/receiver/web/vocabulary.test.mjs
       - run: node internal/receiver/web/cleanup.test.mjs
