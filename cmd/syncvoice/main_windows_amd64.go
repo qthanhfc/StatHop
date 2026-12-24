@@ -24,14 +24,23 @@ import (
 	"syncvoice/internal/localnet"
 	"syncvoice/internal/receiver"
 	"syncvoice/internal/translation"
+	"syncvoice/internal/updates"
 )
 
 //go:generate go tool rsrc -arch amd64 -manifest SyncVoice.manifest -ico SyncVoice.ico -o resources_windows_amd64.syso
 
 func main() {
-	background := len(os.Args) == 2 && os.Args[1] == backgroundArgument
-	if err := run(background); err != nil {
+	launch := readLaunchOptions(os.Args[1:])
+	next, err := run(launch)
+	if err != nil {
+		if launch.updated != "" {
+			os.Exit(1) // The old version waits for this and comes back.
+		}
 		walk.MsgBox(nil, "StatHop", err.Error(), walk.MsgBoxOK|walk.MsgBoxIconError)
+		return
+	}
+	if next != nil {
+		finishUpdate(next, updateTimeout)
 	}
 }
 
@@ -106,9 +115,12 @@ type desktop struct {
 
 	ui      sync.Mutex
 	closing bool
+	next    *updates.Replacement // replaces StatHop after it closes
 }
 
-func run(background bool) error {
+// run returns a new version when StatHop closed to make room for it.
+func run(launch launchOptions) (*updates.Replacement, error) {
+	background := launch.background
 	mutex, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(`Local\SyncVoice`))
 	if mutex != 0 {
 		defer windows.CloseHandle(mutex)
@@ -117,10 +129,10 @@ func run(background bool) error {
 		if !background && !reopenRunningInstance() {
 			walk.MsgBox(nil, "StatHop", "StatHop is already running. Open it from the system tray.\nStatHop đang chạy. Hãy mở từ khay hệ thống.", walk.MsgBoxOK|walk.MsgBoxIconInformation)
 		}
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	icon, err := walk.NewIconFromResourceId(2)
@@ -160,7 +172,7 @@ func run(background bool) error {
 	defer app.editor.Close()
 	defer app.trackpad.release()
 	if err := app.createWindow(icon); err != nil {
-		return err
+		return nil, err
 	}
 	defer app.window.Dispose()
 	defer app.remoteBorder.close()
@@ -172,19 +184,19 @@ func run(background bool) error {
 	}()
 	app.tray, err = walk.NewNotifyIcon(app.window)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() {
 		app.tray.Dispose()
 		app.tray.ContextMenu().Dispose()
 	}()
 	if err := app.setupTray(icon); err != nil {
-		return err
+		return nil, err
 	}
 	app.applyLanguage()
 	app.restoreReceivedHistory(defaultFolder)
 	if err := app.tray.SetVisible(true); err != nil {
-		return err
+		return nil, err
 	}
 	app.window.Closing().Attach(func(cancel *bool, _ walk.CloseReason) {
 		*cancel = true
@@ -226,8 +238,9 @@ func run(background bool) error {
 	go app.watchRemoteBorder(ctx)
 	go app.watchRememberedNetworks(ctx)
 	go app.dnsFilter.WatchAutomatic(ctx, uintptr(app.window.Handle()))
+	app.afterLaunch(ctx, launch)
 	app.window.Run()
-	return nil
+	return app.next, nil
 }
 
 func (d *desktop) createWindow(icon *walk.Icon) error {
@@ -313,8 +326,13 @@ func (d *desktop) setupTray(icon *walk.Icon) error {
 }
 
 // quit undoes the network changes of the ad filter, then ends StatHop.
-func (d *desktop) quit() {
+func (d *desktop) quit() { d.quitThen(nil) }
+
+func (d *desktop) quitThen(next *updates.Replacement) {
 	if !d.exitAction.Enabled() {
+		if next != nil {
+			next.Discard()
+		}
 		return
 	}
 	d.exitAction.SetEnabled(false)
@@ -324,9 +342,14 @@ func (d *desktop) quit() {
 		d.onUI(func() {
 			if err != nil {
 				d.exitAction.SetEnabled(true)
+				if next != nil {
+					next.Discard()
+					d.updateProblem(err)
+				}
 				walk.MsgBox(d.window, "StatHop", d.text("Chưa dọn xong cấu hình mạng của StatHop.\n", "StatHop could not finish cleaning up its network settings.\n")+err.Error(), walk.MsgBoxIconWarning)
 				return
 			}
+			d.next = next
 			walk.App().Exit(0)
 		})
 	}()
@@ -460,7 +483,16 @@ func (d *desktop) reloadNetworks() {
 		d.networkChoice.SetEnabled(false)
 		d.networkChoice.SetModel(nil)
 		d.renderPairingArea(nil)
-		d.setStatus("Hãy kết nối PC với mạng nội bộ rồi tạo mã mới.", "Connect this PC to your local network and create a new code.")
+		d.dashboard.noNetwork = true
+		onlyInternet := localnet.OnlyInternet()
+		d.logger().Warn("no local network", "onlyInternet", onlyInternet, "error", err)
+		if onlyInternet {
+			d.setStatus("Không tạo được mã QR vì máy này chỉ có địa chỉ Internet, như VPS hoặc máy chủ thuê. Máy tính và điện thoại phải cùng mạng Wi-Fi hoặc LAN.",
+				"No QR code, because this PC only has an internet address, like a VPS or a rented server. The PC and the phone must be on the same Wi-Fi or local network.")
+			return
+		}
+		d.setStatus("Máy tính chưa vào mạng nội bộ. Hãy kết nối Wi-Fi hoặc mạng dây rồi tạo mã mới.",
+			"This PC is not on a local network. Connect to Wi-Fi or a cable, then create a new code.")
 		return
 	}
 
@@ -481,6 +513,7 @@ func (d *desktop) setNetworks(networks []localnet.Candidate, selected netip.Addr
 		}
 	}
 	d.networks = networks
+	d.dashboard.noNetwork = false
 	d.refreshing = true
 	d.networkChoice.SetModel(labels)
 	d.networkChoice.SetEnabled(true)

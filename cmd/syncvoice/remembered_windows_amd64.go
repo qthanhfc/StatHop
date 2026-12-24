@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 	"time"
+
+	"golang.org/x/sys/windows"
 
 	"syncvoice/internal/localnet"
 	"syncvoice/internal/receiver"
@@ -83,6 +87,11 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 			stop()
 		}
 		d.logger().Error("receiver not started", "error", err)
+		if port != 0 && (errors.Is(err, windows.WSAEADDRINUSE) || errors.Is(err, windows.WSAEACCES)) {
+			d.setStatus(fmt.Sprintf("Không tạo được mã QR vì cổng %d đang bận. Có thể StatHop đang chạy trong phiên đăng nhập Windows khác. Hãy thoát nó rồi tạo mã mới.", port),
+				fmt.Sprintf("No QR code, because port %d is in use. StatHop may be running in another Windows session. Quit it there, then create a new code.", port))
+			return false
+		}
 		d.setStatus("Không mở được bộ nhận StatHop: "+err.Error(), "Could not start the StatHop receiver: "+err.Error())
 		return false
 	}

@@ -44,6 +44,9 @@ type studioDesktop struct {
 	Networks                                                   []studioOption
 	Network                                                    int
 	IP, CanChangeAddress, Checking, UpdateAvailable, Extension bool
+	UpdateInstall, Updating, UpdateProblem, UpdateBlocked      bool
+	UpdateVersion                                              string
+	UpdatePercent                                              int
 	UpdateText                                                 string
 	Folder                                                     string
 	Outputs                                                    []studioOption
@@ -155,7 +158,11 @@ func (s *studioView) desktopState(state *studioState) {
 		state.UpdateText = d.updateView.status.Text()
 	}
 	if state.UpdateAvailable {
-		state.UpdateText = d.text("Có phiên bản ", "Version available · ") + d.updateView.state.LatestVersion
+		state.UpdateText = d.updateMessage()
+		view := &d.updateView
+		state.UpdateInstall, state.Updating = view.state.Package != nil, view.installing
+		state.UpdateVersion, state.UpdatePercent = view.state.LatestVersion, view.percent
+		state.UpdateProblem, state.UpdateBlocked = view.problem != "", view.problem != "" && view.blocked
 	}
 	if d.images != nil {
 		state.Folder = d.images.Folder().Path
@@ -344,6 +351,8 @@ func (s *studioView) desktopAction(r studioAction) bool {
 		d.refreshOutputChoices()
 	case "updates":
 		d.checkUpdatesNow()
+	case "install-update":
+		d.installUpdate()
 	case "changes":
 		d.openUpdateURL(d.updateView.state.ReleaseURL)
 	case "download":

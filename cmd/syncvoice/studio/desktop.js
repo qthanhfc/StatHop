@@ -670,7 +670,12 @@ function renderDesktop(data) {
     byID("desktop-toast").dataset.page = activePage;
     showFeedback(activePage === "devices" || activePage === "setup" ? "" : message);
   }
-  byID("release").hidden = !data.UpdateAvailable;
+  renderUpdateCard(data);
+  byID("release").hidden = !data.UpdateAvailable || !!data.Updating;
+  byID("install-update").hidden = !data.UpdateInstall;
+  byID("install-update").disabled = !!data.Updating;
+  byID("install-update").textContent = data.Updating ? studioText("Đang cập nhật…") : studioText("Cập nhật ngay");
+  byID("check-updates").hidden = !!data.UpdateInstall;
   byID("check-updates").disabled = !!data.Checking;
   byID("check-updates").textContent = data.Checking ? studioText("Đang kiểm tra…") : studioText("Kiểm tra cập nhật");
   byID("youtube-row").hidden = !data.Extension;
@@ -704,4 +709,24 @@ function renderDesktop(data) {
     const showProgress = key === "all" ? checkingAll : checkingProvider || checkingUtility || checkingWeather;
     caption.textContent = showProgress ? studioText("Đang kiểm tra…") : key === "all" ? studioText("Kiểm tra tất cả") : studioText("Kiểm tra");
   }
+}
+
+// The card in the sidebar shows a new version on every page. It stays small, so
+// it does not cover the menu. Settings has the details.
+function renderUpdateCard(data) {
+  byID("update-card").hidden = !data.UpdateAvailable;
+  if (!data.UpdateAvailable) return;
+  const updating = !!data.Updating, percent = data.UpdatePercent || 0;
+  const install = data.UpdateInstall && !data.UpdateBlocked;
+  const title = updating ? studioText("Đang cập nhật") : data.UpdateProblem ? studioText("Chưa cập nhật được") : studioText("Có bản mới");
+  if (byID("update-title").textContent !== title) byID("update-title").textContent = title;
+  byID("update-version").textContent = data.UpdateVersion || "";
+  byID("update-version").hidden = !!data.UpdateProblem && !updating;
+  byID("update-bar").hidden = byID("update-text").hidden = !updating;
+  byID("update-bar").firstElementChild.style.width = percent + "%";
+  byID("update-text").textContent = percent < 100 ? percent + "%" : studioText("StatHop sẽ tự mở lại.");
+  byID("update-go").hidden = updating;
+  byID("update-go").dataset.act = install ? "install-update" : "download";
+  byID("update-go").textContent = !install ? studioText("Tải cập nhật") : data.UpdateProblem ? studioText("Thử lại") : studioText("Cập nhật ngay");
+  byID("update-go").title = data.UpdateText || "";
 }

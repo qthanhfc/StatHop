@@ -29,7 +29,7 @@ type windowsDashboard struct {
 	overview desktopOverview
 	pair, workspace, settings            *walk.Composite
 	backing                              *walk.Composite
-	qrExpired                            bool
+	qrExpired, noNetwork                 bool
 	pairTitle, pairHelp, qrPlaceholder   *walk.TextLabel
 	qrCode                               *walk.Composite
 	scanSteps                            [3]*walk.TextLabel

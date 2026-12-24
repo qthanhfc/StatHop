@@ -33,6 +33,12 @@
 <button data-page-link="inbox"><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M22 12h-6l-2 3h-4l-2-3H2"></path><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"></path></svg><span>Hộp nhận &amp; chia sẻ</span></button></div>
 <div class="group"><span class="sec">Hệ thống</span><button aria-current="page" data-page-link="devices"><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M2 8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM18 12h.01"></path></svg><span>Thiết bị</span></button>
 <button data-page-link="settings"><svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="18"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"></path></svg><span>Cài đặt</span></button></div>
+<section id="update-card" aria-label="Bản cập nhật" hidden>
+<div class="t"><span id="update-title" role="status">Có bản mới</span> <button class="mono" id="update-version" data-act="changes" title="Xem thay đổi"></button></div>
+<div id="update-bar" hidden><div></div></div>
+<div class="lbl" id="update-text" hidden></div>
+<button class="btn pri" id="update-go" data-act="install-update">Cập nhật ngay</button>
+</section>
 </nav>
 </div>
 __PAGES__
