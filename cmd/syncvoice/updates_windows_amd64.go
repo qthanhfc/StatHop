@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/lxn/walk"
 	"github.com/lxn/walk/declarative"
@@ -19,6 +20,13 @@ type windowsUpdateView struct {
 	message  *walk.TextLabel
 	changes  *walk.PushButton
 	download *walk.PushButton
+	install  *walk.PushButton
+	// While installing, percent is how much has been downloaded.
+	installing bool
+	percent    int
+	problem    string
+	blocked    bool   // StatHop may not write to its folder.
+	told       string // version that a balloon already announced
 }
 
 func (d *desktop) updateWidgets() declarative.Composite {
@@ -35,6 +43,7 @@ func (d *desktop) updateWidgets() declarative.Composite {
 					declarative.Composite{
 						Layout: declarative.HBox{MarginsZero: true, Spacing: 8},
 						Children: []declarative.Widget{
+							declarative.PushButton{AssignTo: &d.updateView.install, OnClicked: d.installUpdate},
 							declarative.PushButton{AssignTo: &d.updateView.changes, OnClicked: func() { d.openUpdateURL(d.updateView.state.ReleaseURL) }},
 							declarative.PushButton{AssignTo: &d.updateView.download, OnClicked: func() { d.openUpdateURL(d.updateView.state.DownloadURL) }},
 						},
@@ -45,33 +54,82 @@ func (d *desktop) updateWidgets() declarative.Composite {
 	}
 }
 
+const (
+	updateInterval = 24 * time.Hour
+	updateRetry    = 4 * time.Hour
+)
+
+// updateDue uses the clock on the wall, because timers stand still while the PC
+// sleeps.
+func updateDue(now, last time.Time, state updates.State) bool {
+	age := now.Round(0).Sub(last.Round(0))
+	if state == updates.Unavailable {
+		return age >= updateRetry || age < 0
+	}
+	return state != updates.Development && (age >= updateInterval || age < 0)
+}
+
+// checkForUpdates looks at launch and then once a day.
 func (d *desktop) checkForUpdates(ctx context.Context) {
 	d.tray.MessageClicked().Attach(func() {
 		d.openStudioPage("settings")
 	})
-	beta := d.options.Beta
+	beta := make(chan bool, 1)
+	beta <- d.options.Beta
 	go func() {
-		state := updates.Check(ctx, beta)
-		if ctx.Err() != nil {
-			return
-		}
-		d.onUI(func() {
-			d.updateView.state = state
-			d.logger().Info("update check", "state", state.State)
-			d.renderUpdate()
-			if state.State == updates.Available {
-				// The banner remains available if Windows suppresses the balloon.
-				d.tray.ShowInfo("StatHop", fmt.Sprintf(d.text(
-					"Đã có StatHop %s. Mở StatHop để xem thay đổi hoặc tải cập nhật.",
-					"StatHop %s is available. Open StatHop to view changes or download the update."), state.LatestVersion))
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		var last time.Time
+		var state updates.State
+		for {
+			if state == "" || updateDue(time.Now(), last, state) {
+				if state != "" {
+					d.onUI(func() { beta <- d.options.Beta })
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case channel := <-beta:
+					found := updates.Check(ctx, channel)
+					if ctx.Err() != nil {
+						return
+					}
+					state, last = found.State, time.Now()
+					d.onUI(func() { d.foundUpdate(found, channel) })
+				}
 			}
-		})
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
 	}()
+}
+
+func (d *desktop) foundUpdate(found updates.Status, beta bool) {
+	view := &d.updateView
+	d.logger().Info("update check", "state", found.State)
+	if view.installing || beta != d.options.Beta ||
+		// A known version stays on offer while GitHub does not answer.
+		found.State == updates.Unavailable && view.state.State == updates.Available {
+		return
+	}
+	view.state = found
+	d.renderUpdate()
+	if found.State != updates.Available || view.told == found.LatestVersion {
+		return
+	}
+	view.told = found.LatestVersion
+	// The sidebar still shows the version if Windows suppresses the balloon.
+	_ = d.tray.ShowInfo("StatHop", fmt.Sprintf(d.text(
+		"Đã có StatHop %s. Mở StatHop để cập nhật.",
+		"StatHop %s is available. Open StatHop to update."), found.LatestVersion))
 }
 
 func (d *desktop) checkUpdatesNow() {
 	s, o := &d.studio, &d.dashboard.overview
-	if s.checking || o.ctx == nil || d.updateView.state.State == updates.Checking {
+	if s.checking || d.updateView.installing || o.ctx == nil || d.updateView.state.State == updates.Checking {
 		return
 	}
 	s.checking = true
@@ -80,7 +138,10 @@ func (d *desktop) checkUpdatesNow() {
 		status := updates.Check(o.ctx, beta)
 		d.onUI(func() {
 			s.checking = false
-			d.updateView.state = status
+			if d.updateView.installing {
+				return
+			}
+			d.updateView.state, d.updateView.problem = status, ""
 			d.renderUpdate()
 			s.refresh()
 			if beta != d.options.Beta {
@@ -100,8 +161,8 @@ func (d *desktop) renderUpdate() {
 	case updates.Current:
 		status = version + d.text(" · Chưa có bản cập nhật mới.", " · No newer update available.")
 	case updates.Unavailable:
-		status = version + d.text(" · Chưa kiểm tra được bản mới. Sẽ thử lại khi mở ứng dụng.",
-			" · Could not check for updates. Will retry next launch.")
+		status = version + d.text(" · Chưa kiểm tra được bản mới. Sẽ thử lại sau.",
+			" · Could not check for updates. Will try again later.")
 	case updates.Development:
 		status = d.text("StatHop · Bản phát triển", "StatHop · Development build")
 	case updates.Available:
@@ -109,10 +170,33 @@ func (d *desktop) renderUpdate() {
 	}
 	view.status.SetText(status)
 	view.panel.SetVisible(view.state.State == updates.Available)
-	view.message.SetText(fmt.Sprintf(d.text("Đã có StatHop %s. Tải bản mới rồi thoát ứng dụng để thay bản cũ.",
-		"StatHop %s is available. Download it, then quit the app to replace the old version."), view.state.LatestVersion))
+	view.message.SetText(d.updateMessage())
+	view.install.SetText(d.text("Cập nhật ngay", "Update now"))
+	view.install.SetVisible(view.state.Package != nil)
+	view.install.SetEnabled(!view.installing)
+	view.download.SetEnabled(!view.installing)
 	view.changes.SetText(d.text("Xem thay đổi", "View changes"))
 	view.download.SetText(d.text("Tải cập nhật", "Download update"))
+	d.studio.refresh()
+}
+
+// updateMessage describes the version on offer and how far the update is.
+func (d *desktop) updateMessage() string {
+	view := &d.updateView
+	switch {
+	case view.installing && view.percent == 100:
+		return fmt.Sprintf(d.text("Đang cập nhật lên %s. StatHop sẽ tự mở lại sau vài giây.",
+			"Updating to %s. StatHop opens again in a few seconds."), view.state.LatestVersion)
+	case view.installing:
+		return fmt.Sprintf(d.text("Đang tải %s… %d%%", "Downloading %s… %d%%"), view.state.LatestVersion, view.percent)
+	case view.problem != "":
+		return view.problem
+	case view.state.Package != nil:
+		return fmt.Sprintf(d.text("Có phiên bản %s. StatHop sẽ tự mở lại sau khi cập nhật.",
+			"Version %s is available. StatHop opens again after the update."), view.state.LatestVersion)
+	}
+	return fmt.Sprintf(d.text("Có phiên bản %s. Tải bản mới rồi thoát StatHop để thay bản cũ.",
+		"Version %s is available. Download it, then quit StatHop to replace the old version."), view.state.LatestVersion)
 }
 
 func (d *desktop) openUpdateURL(address string) {

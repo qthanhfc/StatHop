@@ -87,7 +87,15 @@ If the app reports a different address, open the current QR code in Safari, add 
 1. Right-click the SyncVoice icon near the clock and choose **Quit**. The new version does not start while the old one is running.
 2. Extract the new ZIP to its own folder and open **StatHop.exe**.
 
-Settings, remembered phones and received files stay in place. From then on, StatHop tells you about new versions. Choose **Settings → Release channel → Beta** to hear about test versions too.
+Settings, remembered phones and received files stay in place.
+
+### Update StatHop
+
+StatHop looks for a new version when it opens and once a day after that. On Windows, a card then appears at the bottom of the sidebar. Choose **Update now** there or in **Settings**. StatHop downloads the new version, checks that it comes from the StatHop maintainer, closes and opens again. If the new version does not start, the old one comes back by itself. Nothing is installed until you choose the button.
+
+- If StatHop cannot write to its own folder, choose **Download update** and replace **StatHop.exe** yourself.
+- On macOS and Linux, download the new version yourself.
+- Choose **Settings → Release channel → Beta** to get test versions too.
 
 ## Dashboard
 
@@ -244,7 +252,7 @@ DNS filtering cannot remove ads served from the same domain as the content, incl
 - Reminders and countdowns that you add on the phone are saved on the PC. Notifications appear on the PC, and on the phone while StatHop is open there.
 - StatHop backs up its settings and reminders every day and keeps 14 copies on the PC. They contain no keys, passwords or paired phones.
 - The activity log stays on the PC. It does not contain text, file names, links or pairing codes.
-- Some features contact outside services: weather (Open-Meteo), update checks (GitHub), the websites you add as shortcuts (to get their icon), and any AI, calendar or CI source you connect. Your phone's keyboard may use the internet for dictation.
+- Some features contact outside services: weather (Open-Meteo), update checks and downloads (GitHub), the websites you add as shortcuts (to get their icon), and any AI, calendar or CI source you connect. Your phone's keyboard may use the internet for dictation.
 
 ![Settings page with general, phone appearance, security, backup, file, ad filtering and update options](docs/images/screens/pc-settings.png)
 

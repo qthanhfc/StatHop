@@ -105,3 +105,13 @@ node internal/receiver/web/phone.test.mjs
 ```
 
 The Windows build script also accepts `-Target macos-x64`, `-Target macos-arm64`, `-Target linux-x64`, or `-Target linux-arm64` to produce ZIPs and checksums. macOS packages contain a Finder-launchable app. GitHub Actions runs tests and builds the release targets when a version tag is pushed. A tag with a suffix, such as `v1.1.0-beta.1`, becomes a pre-release that only the Beta channel offers. Add release notes as `docs/releases/<tag>.md` before you push the tag.
+
+### Sign a release for Update now
+
+StatHop installs a new version by itself only when the Windows ZIP has a signature from a key in `internal/updates/release-keys.txt`. The private key stays on the maintainer's PC and never goes to GitHub, so access to the GitHub account alone is not enough to send an update to people. This is separate from a Windows digital signature.
+
+1. Once, run `go run ./cmd/stathop-release key` and choose a password. It adds the public key to `release-keys.txt`, which belongs in the repository. Copy the private key it creates to a safe place outside this PC. **Without that file and its password you cannot sign, and everyone has to download the next version by hand.**
+2. After GitHub Actions has published a tag, run `go run ./cmd/stathop-release sign v1.1.0`. It downloads the published ZIP, compares its SHA-256 and writes `StatHop-v1.1.0-windows-x64.zip.sig`.
+3. Add that file to the release on GitHub. Until then, StatHop offers a normal download.
+
+To change the key, add the new public key on another line and publish a version signed with the old key. Sign later versions with the new key. GitHub Actions refuses to publish a tag when `release-keys.txt` has no key.

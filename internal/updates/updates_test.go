@@ -44,7 +44,7 @@ func TestOnlyNewerStableReleasesTriggerAnUpdate(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body, _ := json.Marshal(release{Tag: tc.published, Draft: tc.draft, Prerelease: tc.prerelease})
-			got := check(context.Background(), tc.installed, "windows", "amd64", false, responseClient(http.StatusOK, string(body)))
+			got := check(context.Background(), tc.installed, "windows", "amd64", false, nil, responseClient(http.StatusOK, string(body)))
 			if got.State != tc.want || got.CurrentVersion != tc.installed {
 				t.Fatalf("status = %+v, want %s", got, tc.want)
 			}
@@ -79,14 +79,14 @@ func TestDownloadMatchesTheOperatingSystemAndArchitecture(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{"tag_name": tag, "assets": assets})
 	for _, target := range targets {
 		t.Run(target.target, func(t *testing.T) {
-			got := check(context.Background(), "v0.8.1", target.goos, target.goarch, false, responseClient(200, string(body)))
+			got := check(context.Background(), "v0.8.1", target.goos, target.goarch, false, nil, responseClient(200, string(body)))
 			want := repository + "/releases/download/" + tag + "/StatHop-" + tag + "-" + target.target + ".zip"
 			if got.State != Available || got.DownloadURL != want {
 				t.Fatalf("status = %+v, want %s", got, want)
 			}
 		})
 	}
-	got := check(context.Background(), "v0.8.1", "linux", "386", false, responseClient(200, string(body)))
+	got := check(context.Background(), "v0.8.1", "linux", "386", false, nil, responseClient(200, string(body)))
 	if got.DownloadURL != got.ReleaseURL+"#assets" {
 		t.Fatalf("unknown target should open the asset list: %+v", got)
 	}
@@ -94,7 +94,7 @@ func TestDownloadMatchesTheOperatingSystemAndArchitecture(t *testing.T) {
 
 func TestIncompleteOrUntrustedAssetsFallBackToTheRelease(t *testing.T) {
 	const name = "StatHop-v0.8.2-windows-x64.zip"
-	const official = repository + "/releases/download/v0.8.2/" + name
+	var official = repository + "/releases/download/v0.8.2/" + name
 	for _, tc := range []struct {
 		name, url, state string
 		size             int
@@ -110,7 +110,7 @@ func TestIncompleteOrUntrustedAssetsFallBackToTheRelease(t *testing.T) {
 			"tag_name": "v0.8.2", "html_url": "https://outside.example/release",
 			"assets": []map[string]any{{"name": tc.name, "browser_download_url": tc.url, "state": tc.state, "size": tc.size}},
 		})
-		got := check(context.Background(), "v0.8.1", "windows", "amd64", false, responseClient(200, string(body)))
+		got := check(context.Background(), "v0.8.1", "windows", "amd64", false, nil, responseClient(200, string(body)))
 		if got.State != Available || got.ReleaseURL != repository+"/releases/tag/v0.8.2" || got.DownloadURL != got.ReleaseURL+"#assets" {
 			t.Fatalf("unexpected action URLs: %+v", got)
 		}
@@ -132,7 +132,7 @@ func TestFailuresReturnAnUnavailableStatusWithoutActionURLs(t *testing.T) {
 		{"oversized", 200, strings.Repeat(" ", maxBody+1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := check(context.Background(), "v0.8.1", "linux", "amd64", false, responseClient(tc.code, tc.body))
+			got := check(context.Background(), "v0.8.1", "linux", "amd64", false, nil, responseClient(tc.code, tc.body))
 			if got.State != Unavailable || got.ReleaseURL != "" || got.DownloadURL != "" {
 				t.Fatalf("status = %+v", got)
 			}
@@ -152,11 +152,11 @@ func TestCheckUsesThePublicEndpointWithoutCredentials(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"tag_name":"v0.8.1"}`))}, nil
 	})}
-	if got := check(context.Background(), "v0.8.1", "linux", "amd64", false, client); got.State != Current || calls != 1 {
+	if got := check(context.Background(), "v0.8.1", "linux", "amd64", false, nil, client); got.State != Current || calls != 1 {
 		t.Fatalf("status = %+v, requests = %d", got, calls)
 	}
 	for _, current := range []string{"dev", "", "v0.8", "v0.08.1"} {
-		if got := check(context.Background(), current, "linux", "amd64", false, client); got.State != Development || calls != 1 {
+		if got := check(context.Background(), current, "linux", "amd64", false, nil, client); got.State != Development || calls != 1 {
 			t.Fatalf("unversioned build made a network request: %+v, calls = %d", got, calls)
 		}
 	}
@@ -170,7 +170,7 @@ func TestCheckHonorsApplicationCancellation(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
-	if got := check(ctx, "v0.8.1", "linux", "amd64", false, client); got.State != Unavailable {
+	if got := check(ctx, "v0.8.1", "linux", "amd64", false, nil, client); got.State != Unavailable {
 		t.Fatalf("cancelled check: %+v", got)
 	}
 }
@@ -235,12 +235,12 @@ func TestBetaChannelOffersTheNewestPublishedVersion(t *testing.T) {
 			}
 			return responseClient(200, list(tc.tags...)).Transport.RoundTrip(r)
 		})}
-		got := check(context.Background(), tc.installed, "windows", "amd64", true, client)
+		got := check(context.Background(), tc.installed, "windows", "amd64", true, nil, client)
 		if got.State != tc.state || got.LatestVersion != tc.want {
 			t.Errorf("%s with %v: %+v", tc.installed, tc.tags, got)
 		}
 	}
-	if got := check(context.Background(), "v0.8.3", "windows", "amd64", true, responseClient(200, `{"tag_name":"v0.9.0"}`)); got.State != Unavailable {
+	if got := check(context.Background(), "v0.8.3", "windows", "amd64", true, nil, responseClient(200, `{"tag_name":"v0.9.0"}`)); got.State != Unavailable {
 		t.Fatal(got)
 	}
 }

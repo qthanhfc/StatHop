@@ -1,9 +1,10 @@
-// Package updates checks for published StatHop releases. It never downloads
-// or replaces the running executable.
+// Package updates checks for published StatHop releases. On Windows it can also
+// install one that the maintainer signed, after the user asks for it.
 package updates
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -17,13 +18,15 @@ import (
 // without a version do not check for updates or pretend to be a released build.
 var Version = "dev"
 
-const (
+// These are variables so that a test build can use a server on the same PC.
+var (
 	repository = "https://github.com/qthanhfc/StatHop"
 	endpoint   = "https://api.github.com/repos/qthanhfc/StatHop/releases/latest"
 	// The newest releases of any kind, which is the only list with prereleases.
 	betaEndpoint = "https://api.github.com/repos/qthanhfc/StatHop/releases?per_page=20"
-	maxBody      = 1 << 20
 )
+
+const maxBody = 1 << 20
 
 type State string
 
@@ -41,6 +44,8 @@ type Status struct {
 	LatestVersion  string `json:"latestVersion,omitempty"`
 	ReleaseURL     string `json:"releaseUrl,omitempty"`
 	DownloadURL    string `json:"downloadUrl,omitempty"`
+	// Package is set when StatHop can install the version by itself.
+	Package *Package `json:"-"`
 }
 
 func Initial() Status {
@@ -59,7 +64,7 @@ func initial(current string) Status {
 // application's lifetime context, rather than on a UI thread or a polling route.
 // With beta, it also offers prereleases.
 func Check(ctx context.Context, beta bool) Status {
-	return check(ctx, Version, runtime.GOOS, runtime.GOARCH, beta, newClient())
+	return check(ctx, Version, runtime.GOOS, runtime.GOARCH, beta, ReleaseKeys(), newClient())
 }
 
 func newClient() *http.Client {
@@ -83,7 +88,7 @@ type release struct {
 	} `json:"assets"`
 }
 
-func check(ctx context.Context, current, goos, goarch string, beta bool, client *http.Client) Status {
+func check(ctx context.Context, current, goos, goarch string, beta bool, keys []ed25519.PublicKey, client *http.Client) Status {
 	result := initial(current)
 	installed, ok := parseVersion(current)
 	if !ok {
@@ -128,12 +133,22 @@ func check(ctx context.Context, current, goos, goarch string, beta bool, client 
 	result.DownloadURL = result.ReleaseURL + "#assets"
 	name := assetName(latest.Tag, goos, goarch)
 	if name != "" {
-		url := repository + "/releases/download/" + latest.Tag + "/" + name
+		url := AssetURL(latest.Tag, name)
+		var size int64
+		signed := false
 		for _, asset := range latest.Assets {
-			if asset.Name == name && asset.URL == url && asset.State == "uploaded" && asset.Size > 0 {
-				result.DownloadURL = url
-				break
+			if asset.State != "uploaded" || asset.Size <= 0 {
+				continue
 			}
+			switch {
+			case asset.Name == name && asset.URL == url:
+				result.DownloadURL, size = url, asset.Size
+			case asset.Name == name+SignatureSuffix && asset.URL == url+SignatureSuffix:
+				signed = true
+			}
+		}
+		if size > 0 && signed && len(keys) > 0 && goos == "windows" {
+			result.Package = &Package{Tag: latest.Tag, asset: name, url: url, signatureURL: url + SignatureSuffix, size: size, keys: keys}
 		}
 	}
 	return result
