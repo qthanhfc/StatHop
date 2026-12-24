@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://stathop.cc">Website</a> ·
   <a href="https://github.com/qthanhfc/StatHop/releases">Download</a> ·
   <a href="#get-started-on-windows">Get started</a> ·
   <a href="#every-screen">Screenshots</a> ·

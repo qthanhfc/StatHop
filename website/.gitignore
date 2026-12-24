@@ -1,0 +1,5 @@
+# build.mjs writes this folder, Cloudflare runs it on every deploy.
+/public/
+/_to_delete/
+/.wrangler/
+/node_modules/

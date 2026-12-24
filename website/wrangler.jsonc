@@ -1,0 +1,12 @@
+{
+  // stathop.cc runs on Cloudflare as the Worker "stathop". It only serves the files that build.mjs writes to public/.
+  // Every push to main that touches website/ builds and deploys it. The name must stay the same as in the dashboard.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "stathop",
+  "compatibility_date": "2026-12-23",
+  "build": { "command": "node build.mjs" },
+  "assets": { "directory": "./public", "not_found_handling": "404-page" },
+  // The domain stathop.cc is set in the dashboard, under Settings, Domains & Routes.
+  "workers_dev": false,
+  "preview_urls": false
+}
