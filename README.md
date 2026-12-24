@@ -44,7 +44,7 @@ The interface is in English by default. Vietnamese is also available in Settings
 | Trackpad, media and app launch | ✓ | – | – |
 | Ad blocking | ✓ | – | – |
 
-The phone needs Safari on iPhone or a current browser on Android. You do not need to install an app on it.
+The phone needs Safari with iOS 15.4 or later (iPhone 6s and newer), or a current browser on Android. You do not need to install an app on it.
 
 ## Get started on Windows
 
@@ -267,6 +267,7 @@ Download the archive for your computer from the [latest release](https://github.
 
 | Problem | What to try |
 | --- | --- |
+| The page opens but no button works | The browser is too old. iPhone 6, 6 Plus and older stop at iOS 12 and cannot run StatHop. Update iOS on a newer iPhone, or update Chrome on Android. |
 | StatHop shows no QR code | The PC needs an address in a local network. A VPS or rented server usually has only an internet address, so StatHop cannot pair there. If StatHop says that port 47745 is in use, quit StatHop in the other Windows session. |
 | The phone cannot open the page | Check that StatHop is running and both devices are on the same network. Guest Wi-Fi often blocks devices from reaching each other. |
 | The bookmark no longer connects | Open **Settings → Remembered phones** and switch the QR address to IP. Scan a new code and replace the bookmark. |

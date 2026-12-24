@@ -69,6 +69,26 @@ func TestPhoneStylesKeepWorkingOnIOS15(t *testing.T) {
 	}
 }
 
+// Safari 12 on an iPhone 6 cannot read the other scripts. This one has to work
+// there, before any of them.
+func TestOldBrowsersGetAnExplanation(t *testing.T) {
+	first := regexp.MustCompile(`<script src="([^"]+)"`).FindSubmatch(phonePage)
+	if first == nil || string(first[1]) != "/old-browser.js" {
+		t.Errorf("the first script is %q", first)
+	}
+	code := regexp.MustCompile(`(?m)^\s*//.*$`).ReplaceAllString(string(oldBrowserScript), "")
+	if found := regexp.MustCompile("=>|`|\\?\\.|\\?\\?|\\b(let|const|class|async|await)\\b|\\.\\.\\.|catch \\{").FindString(code); found != "" {
+		t.Errorf("old-browser.js uses %q, which old browsers cannot read", found)
+	}
+	server := newServer(testAddress, "PC", nil, nil)
+	defer server.Close()
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://"+testAddress+"/old-browser.js", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "iOS 15.4") {
+		t.Errorf("old-browser.js: %d", response.Code)
+	}
+}
+
 func TestScanOCRAllowsEvalOnlyWhereSafariNeedsItForWASM(t *testing.T) {
 	const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS %s like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/%s Mobile/15E148 Safari/604.1"
 	for agent, want := range map[string]bool{

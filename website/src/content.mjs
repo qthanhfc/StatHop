@@ -93,7 +93,7 @@ export const en = {
     facts: [
       ["Price", "Free, under the MIT License"],
       ["Computer", "Windows 10 or 11 for everything, macOS 13+ and Linux for text and files"],
-      ["Phone", "Safari on iPhone or a current browser on Android"],
+      ["Phone", "iPhone 6s or newer with iOS 15.4+, or a current browser on Android"],
       ["Connection", "The same Wi-Fi or router, no account"],
       ["Languages", "English and Vietnamese"],
       ["Earlier name", "SyncVoice, up to version 0.8.3"],
@@ -172,7 +172,7 @@ export const en = {
     h2: "Questions people ask",
     items: [
       ["Is StatHop free?", "Yes. StatHop is free and open source under the MIT License. You do not create an account."],
-      ["Do I need to install an app on my phone?", "No. The phone opens StatHop in its browser: Safari on iPhone or a current browser on Android. Only the experimental phone microphone needs a companion app, which you build yourself."],
+      ["Do I need to install an app on my phone?", "No. The phone opens StatHop in its browser: Safari on iPhone (iOS 15.4 or later) or a current browser on Android. Only the experimental phone microphone needs a companion app, which you build yourself."],
       ["Which AI limits can StatHop show?", "StatHop shows the remaining 5-hour and weekly limits of Claude, Codex and Antigravity when their app or command-line tool is signed in on your PC. You can add up to 12 more sources with an OpenRouter key, a JSON API or a local JSON file."],
       ["Does StatHop work on Mac and Linux?", "Partly. On macOS 13 or later and on Linux you can type text from the phone and receive photos and documents. The dashboard, calendar, alerts, trackpad and screen view need Windows 10 or 11."],
       ["Do the phone and the computer have to be on the same Wi-Fi?", "Yes. Both must be on the same Wi-Fi or router. Guest Wi-Fi often stops devices from reaching each other, so use your main network."],
@@ -287,7 +287,7 @@ export const vi = {
     facts: [
       ["Giá", "Miễn phí, theo giấy phép MIT"],
       ["Máy tính", "Windows 10 hoặc 11 dùng được mọi tính năng, macOS 13+ và Linux dùng để gõ chữ và nhận tệp"],
-      ["Điện thoại", "Safari trên iPhone hoặc trình duyệt mới trên Android"],
+      ["Điện thoại", "iPhone 6s trở lên với iOS 15.4+, hoặc trình duyệt mới trên Android"],
       ["Kết nối", "Cùng Wi-Fi hoặc cùng router, không cần tài khoản"],
       ["Ngôn ngữ", "Tiếng Việt và tiếng Anh"],
       ["Tên cũ", "SyncVoice, đến bản 0.8.3"],
@@ -366,7 +366,7 @@ export const vi = {
     h2: "Câu hỏi thường gặp",
     items: [
       ["StatHop có miễn phí không?", "Có. StatHop miễn phí và là phần mềm mã nguồn mở theo giấy phép MIT. Bạn không cần tạo tài khoản."],
-      ["Có phải cài ứng dụng trên điện thoại không?", "Không. Điện thoại mở StatHop bằng trình duyệt: Safari trên iPhone hoặc trình duyệt mới trên Android. Chỉ tính năng dùng điện thoại làm mic, đang thử nghiệm, mới cần ứng dụng riêng và bạn phải tự build."],
+      ["Có phải cài ứng dụng trên điện thoại không?", "Không. Điện thoại mở StatHop bằng trình duyệt: Safari trên iPhone (iOS 15.4 trở lên) hoặc trình duyệt mới trên Android. Chỉ tính năng dùng điện thoại làm mic, đang thử nghiệm, mới cần ứng dụng riêng và bạn phải tự build."],
       ["StatHop xem được hạn mức của AI nào?", "StatHop hiển thị hạn mức 5 giờ và hạn mức tuần còn lại của Claude, Codex và Antigravity khi ứng dụng hoặc công cụ dòng lệnh của chúng đã đăng nhập trên máy tính. Bạn thêm được tối đa 12 nguồn khác bằng khóa OpenRouter, API JSON hoặc tệp JSON trên máy."],
       ["StatHop có chạy trên Mac và Linux không?", "Có, nhưng chỉ một phần. Trên macOS 13 trở lên và Linux, bạn gõ chữ từ điện thoại và nhận ảnh, tài liệu. Bảng tổng quan, lịch, cảnh báo, trackpad và xem màn hình cần Windows 10 hoặc 11."],
       ["Điện thoại và máy tính có phải dùng chung Wi-Fi không?", "Có. Cả hai phải ở cùng Wi-Fi hoặc cùng router. Wi-Fi khách thường chặn các thiết bị kết nối với nhau, nên hãy dùng mạng chính."],

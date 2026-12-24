@@ -362,7 +362,7 @@ function phoneScreen({ language, token, unauthorized, sign, input }) {
   function send(...events) {
     if (state !== "live" || !session || lost) return;
     for (const event of events) {
-      const last = session.queue.at(-1);
+      const last = session.queue[session.queue.length - 1];
       if (last && last.kind === event.kind && (event.kind === "point" || event.kind === "scroll" && last.at === event.at)) {
         if (event.kind === "point") Object.assign(last, event);
         else {

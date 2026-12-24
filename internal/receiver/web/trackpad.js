@@ -235,7 +235,7 @@ function trackpadController({ language, token, unauthorized }) {
   function enqueue(event, immediate = false) {
     if (!active) return;
     if (document.hidden || Date.now() - lastAck >= leaseMs) { deactivate("trackpadExpired"); return; }
-    const previous = queue.at(-1);
+    const previous = queue[queue.length - 1];
     if ((event.kind === "move" || event.kind === "scroll") && previous?.kind === event.kind &&
         Math.abs(previous.dx + event.dx) <= 4096 && Math.abs(previous.dy + event.dy) <= 4096) {
       previous.dx += event.dx;

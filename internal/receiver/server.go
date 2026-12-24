@@ -205,6 +205,9 @@ var signingScript []byte
 //go:embed web/remember-phone.js
 var rememberPhoneScript []byte
 
+//go:embed web/old-browser.js
+var oldBrowserScript []byte
+
 //go:embed web/vocabulary.js
 var vocabularyScript []byte
 
@@ -330,6 +333,7 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	server.mux.HandleFunc("GET /phone.js", asset("text/javascript; charset=utf-8", phoneScript))
 	server.mux.HandleFunc("GET /phone-signing.js", asset("text/javascript; charset=utf-8", signingScript))
 	server.mux.HandleFunc("GET /remember-phone.js", asset("text/javascript; charset=utf-8", rememberPhoneScript))
+	server.mux.HandleFunc("GET /old-browser.js", asset("text/javascript; charset=utf-8", oldBrowserScript))
 	server.mux.HandleFunc("GET /vocabulary.js", asset("text/javascript; charset=utf-8", vocabularyScript))
 	server.mux.HandleFunc("GET /cleanup.js", asset("text/javascript; charset=utf-8", cleanupScript))
 	server.mux.HandleFunc("GET /quickedit.js", asset("text/javascript; charset=utf-8", quickEditScript))

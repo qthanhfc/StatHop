@@ -368,7 +368,7 @@ html[data-control=true] #panel-media { display:flex; flex-direction:column; gap:
   #panel-ocr .scan-source { height:max(335px,48dvh); }
   #panel-ocr .scan-result { height:406px; }
   html[data-mode=files] #panel-images:has(#file-outbound:not([hidden])) {
-    height:max(500px,calc(var(--sv-height) - var(--sv-top) - var(--sv-workspace-bottom)))!important;
+    height:max(560px,calc(var(--sv-height) - var(--sv-top) - var(--sv-workspace-bottom)))!important;
     grid-template-rows:minmax(0,1fr) minmax(0,min(38%,260px));
   }
   #panel-images #image-queue { max-height:28dvh; }

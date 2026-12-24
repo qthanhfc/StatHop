@@ -77,7 +77,7 @@ func TestStudioWebView(t *testing.T) {
 	if err := d.createWindow(walk.IconApplication()); err != nil {
 		t.Fatal(err)
 	}
-	defer d.window.Dispose()
+	defer disposeWindow(d.window)
 	d.renderDashboard()
 	d.startStudio()
 	defer d.studio.close()

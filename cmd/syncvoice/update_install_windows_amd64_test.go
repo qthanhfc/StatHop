@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/windows"
+
 	"syncvoice/internal/updates"
 )
 
@@ -21,11 +23,11 @@ func init() {
 	switch mode {
 	case "works":
 		if signalUpdated(launch.updated) == nil {
-			time.Sleep(3 * time.Second)
+			time.Sleep(time.Minute)
 		}
 		os.Exit(1) // Too late to count.
 	case "silent":
-		time.Sleep(3 * time.Second)
+		time.Sleep(time.Minute)
 	case "crashes":
 		panic("broken version")
 	}
@@ -48,12 +50,29 @@ func TestNewVersionMustWork(t *testing.T) {
 		{"crashes", time.Minute, false},
 	} {
 		t.Setenv(updateTestMode, tc.mode)
-		if err := startUpdated(program, tc.timeout); (err == nil) != tc.works {
+		command := startProgram(program)
+		if err := startUpdated(command, tc.timeout); (err == nil) != tc.works {
 			t.Errorf("%s: %v", tc.mode, err)
 		}
+		stopProgram(t, command.Process)
 	}
-	if err := startUpdated(program+".missing", time.Second); err == nil {
+	if err := startUpdated(startProgram(program+".missing"), time.Second); err == nil {
 		t.Error("a missing program works")
+	}
+}
+
+// stopProgram waits for the end too. Windows cannot delete a program that still
+// runs, so go test would fail while it cleans up.
+func stopProgram(t *testing.T, process *os.Process) {
+	t.Helper()
+	handle, err := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_TERMINATE, false, uint32(process.Pid))
+	if err != nil {
+		return // It has already ended.
+	}
+	defer windows.CloseHandle(handle)
+	_ = windows.TerminateProcess(handle, 1)
+	if result, err := windows.WaitForSingleObject(handle, 30_000); err != nil || result != windows.WAIT_OBJECT_0 {
+		t.Errorf("the started program still runs: %v, %v", result, err)
 	}
 }
 
