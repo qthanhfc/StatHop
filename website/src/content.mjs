@@ -7,7 +7,7 @@ export const site = {
   updated: "2026-12-24",
   // The page asks GitHub for the newest numbers. These are used until it answers, or if it does not.
   stars: 25,
-  release: { tag: "v0.9.0-beta.3", mb: 16 },
+  release: { tag: "v1.0.0", mb: 16 },
 };
 
 const repo = site.repo;
@@ -36,7 +36,7 @@ export const en = {
     stars: "stars",
     share: "Send this link to my computer",
     source: "View the source on GitHub",
-    needs: "Windows 10 or 11, 64-bit, beta",
+    needs: "Windows 10 or 11, 64-bit",
     note: "Free and open source. Nothing to install on the phone.",
   },
   demo: {
@@ -230,7 +230,7 @@ export const vi = {
     stars: "sao",
     share: "Gửi link này sang máy tính",
     source: "Xem mã nguồn trên GitHub",
-    needs: "Windows 10 hoặc 11, 64-bit, bản beta",
+    needs: "Windows 10 hoặc 11, 64-bit",
     note: "Miễn phí, mã nguồn mở. Điện thoại không cần cài gì.",
   },
   demo: {

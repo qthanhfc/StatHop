@@ -34,6 +34,7 @@ func TestOnlyNewerStableReleasesTriggerAnUpdate(t *testing.T) {
 		{name: "equal", installed: "v0.8.1", published: "v0.8.1", want: Current},
 		{name: "no downgrade", installed: "v0.10.0", published: "v0.9.9", want: Current},
 		{name: "stable replaces candidate", installed: "v0.8.2-rc.1", published: "v0.8.2", want: Available},
+		{name: "first stable StatHop", installed: "v0.9.0-beta.3", published: "v1.0.0", want: Available},
 		{name: "future candidate", installed: "v0.9.0-dev", published: "v0.8.2", want: Current},
 		{name: "draft", installed: "v0.8.1", published: "v0.8.2", draft: true, want: Unavailable},
 		{name: "prerelease flag", installed: "v0.8.1", published: "v0.8.2", prerelease: true, want: Unavailable},
@@ -221,6 +222,7 @@ func TestBetaChannelOffersTheNewestPublishedVersion(t *testing.T) {
 	}{
 		{"v0.8.3", "v0.9.0-beta.10", Available, []string{"v0.9.0-beta.9", "v0.9.0-beta.10", "v0.8.3", "v0.9.0-beta.2"}},
 		{"v0.9.0-beta.2", "v0.9.0", Available, []string{"v0.9.0-rc.1", "v0.9.0", "v0.9.0-beta.10"}},
+		{"v0.9.0-beta.3", "v1.0.0", Available, []string{"v1.0.0", "v0.9.0-beta.3", "v0.8.3"}},
 		{"v0.9.0-beta.2", "v0.9.0-rc.1", Available, []string{"v0.9.0-rc.1"}},
 		{"v0.9.0-beta", "v0.9.0-beta.1", Available, []string{"v0.9.0-beta.1"}},
 		{"v0.9.0", "v0.9.0", Current, []string{"v0.9.0", "v0.9.0-rc.1"}},

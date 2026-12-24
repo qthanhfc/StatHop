@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://stathop.cc">Website</a> ·
-  <a href="https://github.com/qthanhfc/StatHop/releases">Download</a> ·
+  <a href="https://github.com/qthanhfc/StatHop/releases/latest">Download</a> ·
   <a href="#get-started-on-windows">Get started</a> ·
   <a href="#every-screen">Screenshots</a> ·
   <a href="docs/advanced.md">Advanced setup</a>
@@ -49,9 +49,9 @@ The phone needs Safari on iPhone or a current browser on Android. You do not nee
 ## Get started on Windows
 
 > [!NOTE]
-> StatHop is the new name of SyncVoice. This guide is for **v0.9**, which starts as a beta marked **Pre-release**. Versions up to v0.8.3 have the old name and an earlier interface. They cannot find this version by themselves, so [upgrade once by hand](#upgrade-from-syncvoice).
+> StatHop is the new name of SyncVoice. Versions up to v0.8.3 have the old name and an earlier interface. They cannot find the new versions by themselves, so [upgrade once by hand](#upgrade-from-syncvoice).
 
-1. Open the [releases page](https://github.com/qthanhfc/StatHop/releases) and download the file that ends in `windows-x64.zip`. Right-click it, choose **Extract All** and open the extracted folder.
+1. Open the [latest release](https://github.com/qthanhfc/StatHop/releases/latest) and download the file that ends in `windows-x64.zip`. Right-click it, choose **Extract All** and open the extracted folder.
 2. Double-click **StatHop.exe**. StatHop has no digital signature, so Windows may show **Windows protected your PC**. If you downloaded it from the page above, choose **More info → Run anyway**.
 3. Connect the phone and the computer to the same Wi-Fi or router. If Windows asks about network access, allow **Private networks**.
 4. Open the phone's camera, point it at the QR code in StatHop and tap the link.
@@ -250,7 +250,7 @@ DNS filtering cannot remove ads served from the same domain as the content, incl
 
 ## macOS and Linux
 
-Download the archive for your computer from the [releases page](https://github.com/qthanhfc/StatHop/releases). The control panel opens in your desktop browser and shows the pairing QR code.
+Download the archive for your computer from the [latest release](https://github.com/qthanhfc/StatHop/releases/latest). The control panel opens in your desktop browser and shows the pairing QR code.
 
 - **macOS:** choose Apple Silicon or Intel and open the app. If macOS blocks it because it is not notarized, choose **System Settings → Privacy & Security → Open Anyway**. Grant Accessibility access when you choose **Allow typing**. [How to allow Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
 - **Linux:** install `xdotool` on X11 or `wtype` on Wayland. [Linux desktop setup](docs/advanced.md#linux-desktop-setup)
@@ -261,6 +261,8 @@ Download the archive for your computer from the [releases page](https://github.c
 | --- | --- |
 | The phone cannot open the page | Check that StatHop is running and both devices are on the same network. Guest Wi-Fi often blocks devices from reaching each other. |
 | The bookmark no longer connects | Open **Settings → Remembered phones** and switch the QR address to IP. Scan a new code and replace the bookmark. |
+| The window only says that StatHop couldn't open | Install the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), then quit StatHop from the tray and open it again. |
+| StatHop closes by itself | [Report it](https://github.com/qthanhfc/StatHop/issues) with your Windows version and the end of `%APPDATA%\SyncVoice\logs\stathop-crash.log`. |
 | Text does not appear | Click the destination field again, release any held keys and tap **Retry**. |
 | A file is missing from a chat draft | Right-click the tray icon and choose **Show most recent file in Explorer**, then attach it yourself. |
 | **Recognize text** fails on the phone | Try again closer to the Wi-Fi router: the first use loads about 3 MB from the PC. In Lockdown Mode, turn it off for this page. If it still fails, [report](https://github.com/qthanhfc/StatHop/issues) the words in brackets. |
@@ -274,10 +276,10 @@ You need Git, Go 1.26 or later and, on Windows, PowerShell 7.4 or later.
 ```powershell
 git clone https://github.com/qthanhfc/StatHop.git
 cd StatHop
-pwsh -File scripts/build.ps1 -Version v0.9.0-dev
+pwsh -File scripts/build.ps1 -Version v1.0.0-dev
 ```
 
-The script writes `dist/v0.9.0-dev/StatHop.exe` and a ZIP with its checksum.
+The script writes `dist/v1.0.0-dev/StatHop.exe` and a ZIP with its checksum.
 
 On macOS or Linux:
 
