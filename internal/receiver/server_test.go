@@ -10,6 +10,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,6 +39,32 @@ func TestScanOCRAllowsWASMOnlyInRecognitionWorker(t *testing.T) {
 		wantWASM := url == scannerOCRPath+"worker.min.js"
 		if strings.Contains(policy, "'wasm-unsafe-eval'") != wantWASM || strings.Contains(policy, "'unsafe-eval'") {
 			t.Errorf("%s has unexpected CSP %q", url, policy)
+		}
+	}
+}
+
+// Safari before 16.4 ignores a whole rule when it does not know one selector in
+// it, and has no color-mix and no container units. Some phones stay on iOS 15.
+func TestPhoneStylesKeepWorkingOnIOS15(t *testing.T) {
+	files, err := filepath.Glob("web/*.css")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no phone styles: %v", err)
+	}
+	fallback := regexp.MustCompile(`background: ?[^;{}]+; ?background: ?color-mix\(`)
+	for _, file := range files {
+		content, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		style := string(content)
+		if strings.Contains(style, ":fullscreen") {
+			t.Errorf("%s uses :fullscreen, use data-trackpad-expanded", file)
+		}
+		if strings.Count(style, "color-mix(") != len(fallback.FindAllString(style, -1)) {
+			t.Errorf("%s uses color-mix without a plain color before it", file)
+		}
+		if strings.Contains(style, "100cqh") && !strings.Contains(style, "@supports not (width:1cqh)") {
+			t.Errorf("%s uses container units without a fallback", file)
 		}
 	}
 }
