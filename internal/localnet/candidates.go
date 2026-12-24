@@ -12,6 +12,30 @@ type Candidate struct {
 	Subnet netip.Prefix
 }
 
+// OnlyInternet reports whether this computer is online but not in a local
+// network, which is usual for a rented server. Call it when Candidates finds
+// nothing.
+func OnlyInternet() bool {
+	addresses, err := net.InterfaceAddrs()
+	return err == nil && onlyInternet(addresses)
+}
+
+func onlyInternet(addresses []net.Addr) bool {
+	found := false
+	for _, address := range addresses {
+		prefix, err := netip.ParsePrefix(address.String())
+		if err != nil || !prefix.Addr().Is4() {
+			continue
+		}
+		if prefix.Addr().IsPrivate() {
+			return false
+		}
+		// Windows gives itself a link-local address while a cable is unplugged.
+		found = found || prefix.Addr().IsGlobalUnicast()
+	}
+	return found
+}
+
 func Candidates() ([]Candidate, error) {
 	interfaces, err := net.Interfaces()
 	if err != nil {

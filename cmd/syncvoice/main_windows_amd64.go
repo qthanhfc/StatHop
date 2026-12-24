@@ -483,7 +483,16 @@ func (d *desktop) reloadNetworks() {
 		d.networkChoice.SetEnabled(false)
 		d.networkChoice.SetModel(nil)
 		d.renderPairingArea(nil)
-		d.setStatus("Hãy kết nối PC với mạng nội bộ rồi tạo mã mới.", "Connect this PC to your local network and create a new code.")
+		d.dashboard.noNetwork = true
+		onlyInternet := localnet.OnlyInternet()
+		d.logger().Warn("no local network", "onlyInternet", onlyInternet, "error", err)
+		if onlyInternet {
+			d.setStatus("Không tạo được mã QR vì máy này chỉ có địa chỉ Internet, như VPS hoặc máy chủ thuê. Máy tính và điện thoại phải cùng mạng Wi-Fi hoặc LAN.",
+				"No QR code, because this PC only has an internet address, like a VPS or a rented server. The PC and the phone must be on the same Wi-Fi or local network.")
+			return
+		}
+		d.setStatus("Máy tính chưa vào mạng nội bộ. Hãy kết nối Wi-Fi hoặc mạng dây rồi tạo mã mới.",
+			"This PC is not on a local network. Connect to Wi-Fi or a cable, then create a new code.")
 		return
 	}
 
@@ -504,6 +513,7 @@ func (d *desktop) setNetworks(networks []localnet.Candidate, selected netip.Addr
 		}
 	}
 	d.networks = networks
+	d.dashboard.noNetwork = false
 	d.refreshing = true
 	d.networkChoice.SetModel(labels)
 	d.networkChoice.SetEnabled(true)

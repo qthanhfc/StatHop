@@ -267,6 +267,7 @@ Download the archive for your computer from the [latest release](https://github.
 
 | Problem | What to try |
 | --- | --- |
+| StatHop shows no QR code | The PC needs an address in a local network. A VPS or rented server usually has only an internet address, so StatHop cannot pair there. If StatHop says that port 47745 is in use, quit StatHop in the other Windows session. |
 | The phone cannot open the page | Check that StatHop is running and both devices are on the same network. Guest Wi-Fi often blocks devices from reaching each other. |
 | The bookmark no longer connects | Open **Settings → Remembered phones** and switch the QR address to IP. Scan a new code and replace the bookmark. |
 | The window only says that StatHop couldn't open | Install the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), then quit StatHop from the tray and open it again. |

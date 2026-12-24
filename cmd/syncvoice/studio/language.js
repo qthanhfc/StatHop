@@ -636,6 +636,7 @@ const studioEnglishLabels = {
   "StatHop sẽ tự mở lại.": "StatHop opens again.",
   "Chưa cập nhật được": "Could not update",
   "Thử lại": "Try again",
+  "Không có mạng nội bộ": "No local network",
   "Đang cập nhật…": "Updating…",
   "Kiểm tra cập nhật": "Check for updates",
   "Kênh phát hành": "Release channel",

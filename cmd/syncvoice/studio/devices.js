@@ -110,7 +110,7 @@ webview.addEventListener("message", ({data}) => {
   byID("qr").parentElement.hidden = byID("setup-qr").parentElement.hidden = !!data.PairDigits;
   byID("qr").hidden = !data.QR;
   byID("qr-hint").hidden = !!data.QR;
-  byID("qr-hint").textContent = data.Expired ? studioText("Mã QR đã hết hạn") : studioText("Tạo mã để ghép điện thoại");
+  byID("qr-hint").textContent = data.Expired ? studioText("Mã QR đã hết hạn") : data.NoNetwork ? studioText("Không có mạng nội bộ") : studioText("Tạo mã để ghép điện thoại");
   byID("setup-qr").hidden = !data.QR;
   byID("setup-hint").hidden = !!data.QR;
   byID("setup-hint").textContent = byID("qr-hint").textContent;

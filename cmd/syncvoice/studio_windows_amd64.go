@@ -422,6 +422,7 @@ type studioState struct {
 	Expires                  int64
 	ShutdownIn               int64
 	Expired                  bool
+	NoNetwork                bool
 	Page, Name, Version      string
 	English, Startup         bool
 	PairFilesOnly            bool
@@ -455,7 +456,8 @@ func (s *studioView) refresh() {
 			ShutdownIn: d.remoteMedia.shutdownIn().Milliseconds(), studioDesktop: studioDesktop{Feedback: s.feedback}})
 		return
 	}
-	state := studioState{Generation: s.generation, Phones: []studioDevice{}, Notice: d.statusText.In(d.english), Expired: d.dashboard.qrExpired}
+	state := studioState{Generation: s.generation, Phones: []studioDevice{}, Notice: d.statusText.In(d.english), Expired: d.dashboard.qrExpired,
+		NoNetwork: d.dashboard.noNetwork}
 	state.Page, state.Name, state.Version = s.page, d.name, d.updateView.state.CurrentVersion
 	state.PairFilesOnly = d.pairFilesOnly
 	state.Options, state.Unlocking = d.options, d.unlocking
