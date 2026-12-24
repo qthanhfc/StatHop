@@ -250,10 +250,12 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
       const provider = node(id + "-plan").closest?.(".dash-provider");
       if (provider) {
         provider.toggleAttribute("data-usage-stale", !!service?.stale);
+        provider.toggleAttribute("data-elsewhere", !!service?.elsewhere);
         provider.setAttribute("aria-label", provider.querySelector("h3").textContent + (service?.stale ? say(" · Dữ liệu cũ", " · Old data") : ""));
       }
       put(id + "-plan", service?.plan || group || dash);
       put(id + "-today", Number.isFinite(service?.today) ? count.format(service.today) : dash);
+      put(id + "-session", Number.isFinite(service?.session) ? count.format(service.session) : dash);
       put(id + "-tokens", Number.isFinite(service?.weekTokens) ? count.format(service.weekTokens) : dash);
       const requests = service?.requests;
       put(id + "-requests", Number.isFinite(requests) ? (requests >= 10000 ? count : say(fullCount.vi, fullCount.en)).format(requests) : dash);
@@ -544,7 +546,9 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
     for (const [i, id] of ["claude", "codex", "antigravity"].entries()) {
       const provider = page.querySelectorAll(".dash-ai .dash-provider")[i];
       provider.hidden = Boolean(draft?.hideAI?.includes(id));
-      for (const key of ["short", "week", "today", "tokens", "requests"]) {
+      const note = provider.querySelector(".dash-elsewhere");
+      if (note) note.hidden = ["session", "tokens", "requests"].every(key => draft?.hideStats?.includes(key));
+      for (const key of ["short", "week", "today", "session", "tokens", "requests"]) {
         const metric = node(id + "-" + key);
         const container = key === "short" || key === "week" ? metric : metric.parentElement;
         container.hidden = Boolean(draft?.hideStats?.includes(key));

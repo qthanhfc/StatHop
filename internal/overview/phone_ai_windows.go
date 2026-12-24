@@ -10,8 +10,40 @@ import (
 	"time"
 )
 
-func ReadLocalClaudePhoneAI(ctx context.Context, now time.Time) (quota, sessionUsage PhoneUsage) {
-	var sessions []string
+// ClaudeSessionRoots are the folders in which Claude Code and Claude Desktop
+// keep the sessions of this Windows user.
+func ClaudeSessionRoots() []string {
+	var roots []string
+	if config, err := os.UserConfigDir(); err == nil {
+		roots = append(roots, filepath.Join(config, "Claude", "local-agent-mode-sessions"))
+	}
+	if local := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(local) {
+		// Claude Desktop from the Microsoft Store has a private AppData folder.
+		store, _ := filepath.Glob(filepath.Join(local, "Packages", "Claude_*", "LocalCache", "Roaming", "Claude", "local-agent-mode-sessions"))
+		roots = append(roots, store...)
+	}
+	home, err := os.UserHomeDir()
+	if config := os.Getenv("CLAUDE_CONFIG_DIR"); filepath.IsAbs(config) {
+		roots = append(roots, filepath.Join(config, "projects"))
+	} else if err == nil {
+		roots = append(roots, filepath.Join(home, ".claude", "projects"))
+	}
+	return roots
+}
+
+func CodexSessionRoots() []string {
+	config := os.Getenv("CODEX_HOME")
+	if !filepath.IsAbs(config) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil
+		}
+		config = filepath.Join(home, ".codex")
+	}
+	return []string{filepath.Join(config, "sessions"), filepath.Join(config, "archived_sessions")}
+}
+
+func ReadLocalClaudePhoneAI(ctx context.Context, now time.Time) (quota PhoneUsage) {
 	var desktopOrg string
 	if config, err := os.UserConfigDir(); err == nil {
 		claude := filepath.Join(config, "Claude")
@@ -22,16 +54,7 @@ func ReadLocalClaudePhoneAI(ctx context.Context, now time.Time) (quota, sessionU
 			desktopOrg = desktop.Organization
 		}
 		quota = readClaudeDesktopQuota(filepath.Join(claude, "plan-usage-history.json"), desktopOrg, now)
-		sessions = append(sessions, filepath.Join(claude, "local-agent-mode-sessions"))
 	}
-	if config := os.Getenv("CLAUDE_CONFIG_DIR"); filepath.IsAbs(config) {
-		sessions = append(sessions, filepath.Join(config, "projects"))
-	} else if home, err := os.UserHomeDir(); err == nil {
-		sessions = append(sessions, filepath.Join(home, ".claude", "projects"))
-	}
-	logCtx, done := context.WithTimeout(ctx, 3*time.Second)
-	sessionUsage = readClaudeSessionUsage(logCtx, sessions, now)
-	done()
 	if cli := locateClaudeUsageCLI(); cli != "" {
 		cliCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 		usage := readClaudeCLIUsage(cliCtx, cli, desktopOrg)
@@ -39,7 +62,7 @@ func ReadLocalClaudePhoneAI(ctx context.Context, now time.Time) (quota, sessionU
 		usage.fillMissing(quota)
 		quota = usage
 	}
-	return quota, sessionUsage
+	return quota
 }
 
 // ReadDesktopClaudeAlertQuota uses the exact active Desktop organization and

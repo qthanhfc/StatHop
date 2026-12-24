@@ -221,6 +221,7 @@ func (s *studioView) startSourceCheck(scope string) {
 	}
 	if scope == "all" || scope == "claude" {
 		d.refreshClaudePhoneAI(now, true)
+		d.refreshTokenLogs(now, true)
 	}
 	if scope == "all" || scope == "antigravity" {
 		d.refreshAntigravityPhoneAI(now, true)

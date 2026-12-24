@@ -1,7 +1,6 @@
 package overview
 
 import (
-	"context"
 	"fmt"
 	"math"
 	"os"
@@ -111,47 +110,6 @@ func TestAntigravityWeeklyOnlyQuotaReplacesUnsupportedWindow(t *testing.T) {
 	assertUsed(t, afterFailure.Week, 15.14120101928711)
 	if afterFailure.QuotaWindows == nil || afterFailure.QuotaWindows.FiveHours || afterFailure.FiveHours != nil {
 		t.Fatalf("a failed read lost the announced set of windows: %+v", afterFailure)
-	}
-}
-
-func TestClaudeSessionUsageUsesHanoiDatesAndDeduplicatesMessages(t *testing.T) {
-	now := time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC)
-	dir := t.TempDir()
-	file := filepath.Join(dir, "session.jsonl")
-	if err := os.WriteFile(file, []byte(`{"type":"assistant","timestamp":"2026-12-17T18:00:00Z","message":{"id":"one","usage":{"input_tokens":100,"cache_creation_input_tokens":30}}}
-{"type":"assistant","timestamp":"2026-12-17T18:00:05Z","message":{"id":"one","usage":{"output_tokens":50,"cache_read_input_tokens":20}}}
-{"type":"assistant","_audit_timestamp":"2026-12-17T16:59:00Z","message":{"id":"two","usage":{"input_tokens":10}}}
-{"type":"assistant","timestamp":"2026-12-13T16:59:00Z","message":{"id":"old","usage":{"input_tokens":123}}}
-{"type":"assistant","timestamp":"2026-12-18T01:00:00Z","message":{"id":"invalid","usage":{"input_tokens":-10}}}
-{"type":"assistant","message":{"id":"undated","usage":{"input_tokens":123}}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chtimes(file, now, now); err != nil {
-		t.Fatal(err)
-	}
-	usage := readClaudeSessionUsage(context.Background(), []string{dir}, now)
-	if usage.Today == nil || *usage.Today != 200 || usage.WeekTokens == nil || *usage.WeekTokens != 210 || usage.Requests == nil || *usage.Requests != 1 {
-		t.Fatalf("unexpected Claude session totals: %+v", usage)
-	}
-	merged := (PhoneAI{}).WithLocalUsage(LocalPhoneAI{ClaudeSessions: usage}, now.Add(24*time.Hour))
-	if merged.Claude.Today != nil || merged.Claude.Requests != nil || merged.Claude.WeekTokens == nil {
-		t.Fatalf("yesterday's totals survived as today's totals: %+v", merged.Claude)
-	}
-}
-
-func TestClaudeReturnsZeroTokensWhenLocalLogsHaveNoCurrentActivity(t *testing.T) {
-	now := time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC)
-	dir := t.TempDir()
-	if got := readClaudeSessionUsage(context.Background(), []string{dir}, now); got.Today != nil {
-		t.Fatal("missing token source was reported as zero usage")
-	}
-	file := filepath.Join(dir, "session.jsonl")
-	if err := os.WriteFile(file, []byte(`{"type":"assistant","timestamp":"2026-12-01T00:00:00Z","message":{"id":"last-week","usage":{"input_tokens":100}}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got := readClaudeSessionUsage(context.Background(), []string{dir}, now)
-	if got.Today == nil || *got.Today != 0 || got.WeekTokens == nil || *got.WeekTokens != 0 || got.Requests == nil || *got.Requests != 0 {
-		t.Fatalf("expected zero recorded tokens for the current periods: %+v", got)
 	}
 }
 

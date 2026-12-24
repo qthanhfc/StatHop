@@ -706,7 +706,7 @@ test("dashboard displays fresh Windows metrics when the iPhone clock is ahead of
 test("dashboard shows remaining quota and depletion colors for all three providers", async () => {
   const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({
     ai: {
-      claude: { fiveHours: { used: 87 }, week: { used: 69 }, today: 12000, weekTokens: 46000 },
+      claude: { fiveHours: { used: 87 }, week: { used: 69 }, today: 12000, session: 3400, weekTokens: 46000, requests: 128 },
       codex: { fiveHours: { used: 70 }, week: { used: 85 } },
       antigravity: { fiveHours: { used: 120 } },
     },
@@ -728,6 +728,8 @@ test("dashboard shows remaining quota and depletion colors for all three provide
   }
   assert.equal(phone["db-claude-today"].textContent, "12K");
   assert.equal(phone["db-claude-tokens"].textContent, "46K");
+  assert.equal(phone["db-claude-session"].textContent, "3.4K");
+  assert.equal(phone["db-claude-requests"].textContent, "128");
 });
 
 test("the LAN video fallback pauses away from the page and resumes on return", async () => {
@@ -1564,6 +1566,39 @@ test("media volume swipes move one step horizontally and mute follows Windows st
   assert.equal(mute.dataset.muted, "false");
   assert.equal(phone["media-volume-level"].textContent, "52%");
   assert.deepEqual(actions, ["volume_up", "volume_down", "mute", "unmute"]);
+});
+
+test("the microphone button follows the PC and hides without a microphone", async () => {
+  const queued = [], actions = [];
+  let micMuted = true;
+  const phone = loadPhone((path, options) => {
+    if (path === "/api/session") return response({ name: "PC", device: "Phone", next: 1, media: true });
+    if (path === "/api/media") return response({ playback: true, next: 1, micMuted });
+    const { sequence, action } = JSON.parse(options.body);
+    actions.push(action);
+    micMuted = action === "mic_mute";
+    return response({ result: "mic_changed", next: sequence + 1, micMuted });
+  }, pairedStorage(), new Map(), { setTimeout(callback, delay) { if (delay === 0 || delay === 3000) queued.push(callback); } });
+  await phone.ready;
+  const mic = phone["mic-mute"];
+  assert.equal(mic.hidden, true);
+  phone["tab-media"].dispatch("click");
+  await queued.shift()();
+  assert.equal(mic.hidden, false);
+  assert.equal(mic.textContent, "Bật mic");
+  assert.equal(mic.dataset.muted, "true");
+  await mic.dispatch("click");
+  assert.equal(mic.textContent, "Tắt mic");
+  assert.equal(phone["media-status"].textContent, "Đã bật mic của PC.");
+  await mic.dispatch("click");
+  assert.equal(mic.dataset.muted, "true");
+  assert.equal(phone["media-status"].textContent, "Đã tắt mic của PC.");
+  assert.deepEqual(actions, ["mic_unmute", "mic_mute"]);
+  // The last microphone was unplugged.
+  micMuted = undefined;
+  await queued.pop()();
+  assert.equal(mic.hidden, true);
+  assert.equal(mic.disabled, true);
 });
 
 test("tab keyboard navigation restores scroll and stays above the software keyboard", async () => {

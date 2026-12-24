@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -102,17 +103,13 @@ func ReadCodex(ctx context.Context, executable string) (Codex, error) {
 			l = q.RateLimits
 		}
 		out.Primary, out.Secondary = l.Primary, l.Secondary
-		switch l.PlanType {
-		case "plus":
-			out.Plan = "Plus"
-		case "pro":
-			out.Plan = "Pro"
-		case "free":
-			out.Plan = "Free"
-		case "business":
-			out.Plan = "Business"
-		case "enterprise":
-			out.Plan = "Enterprise"
+		out.Plan = codexPlan(l.PlanType)
+	}
+	if out.Plan == "" {
+		// Some plans have no limits to report. Only the plan is read here.
+		var account struct{ Account struct{ PlanType string } }
+		if rpc(in, scan, 4, "account/read", map[string]bool{"refreshToken": false}, &account) == nil {
+			out.Plan = codexPlan(account.Account.PlanType)
 		}
 	}
 	var u struct {
@@ -122,9 +119,39 @@ func ReadCodex(ctx context.Context, executable string) (Codex, error) {
 	if rpc(in, scan, 3, "account/usage/read", nil, &u) == nil {
 		out.Lifetime, out.Daily = u.Summary.LifetimeTokens, u.DailyUsageBuckets
 	}
-	if out.Primary == nil && out.Secondary == nil && out.Lifetime == nil && len(out.Daily) == 0 {
+	if out.Primary == nil && out.Secondary == nil && out.Lifetime == nil && len(out.Daily) == 0 && out.Plan == "" {
 		return out, errors.New("Codex usage is unavailable")
 	}
 	out.Updated = time.Now()
 	return out, nil
+}
+
+// codexPlan turns the plan of a ChatGPT account into the name on its invoice. A
+// Business seat still has the plan's earlier name, Team.
+func codexPlan(id string) string {
+	id = strings.ToLower(strings.TrimSpace(id))
+	switch id {
+	case "", "unknown", "guest":
+		return ""
+	case "team", "business", "self_serve_business_prolite", "self_serve_business_usage_based":
+		return "Business"
+	case "enterprise", "enterprise_cbp_usage_based", "enterprise_cbp_automation", "ent26", "hc":
+		return "Enterprise"
+	case "prolite":
+		return "Pro"
+	case "promax":
+		return "Pro Max"
+	case "edu", "education":
+		return "Edu"
+	}
+	// Show a plan that is newer than StatHop by its own name.
+	words := strings.FieldsFunc(id, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
+	for i, word := range words {
+		words[i] = strings.ToUpper(word[:1]) + word[1:]
+	}
+	name := strings.Join(words, " ")
+	if len(name) > 40 {
+		return ""
+	}
+	return name
 }

@@ -42,7 +42,10 @@ function renderRemoteControl(state, generation) {
     }
   }
   byID("remote-media-cover").checked = Boolean(remoteControl.MediaCover);
-  for (const el of document.querySelectorAll("[data-system-setting]")) el.checked = el.dataset.systemSetting === "system_mute" ? remoteControl.System?.system_mute !== false : Boolean(remoteControl.System?.[el.dataset.systemSetting]);
+  for (const el of document.querySelectorAll("[data-system-setting]")) {
+    const name = el.dataset.systemSetting, value = remoteControl.System?.[name];
+    el.checked = ["system_mute", "system_mic"].includes(name) ? value !== false : Boolean(value);
+  }
   const feedback = byID("remote-feedback");
   if (feedback.textContent !== (remoteControl.Feedback || "")) feedback.textContent = remoteControl.Feedback || "";
   feedback.hidden = !remoteControl.Feedback;

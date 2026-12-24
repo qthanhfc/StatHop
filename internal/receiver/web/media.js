@@ -14,6 +14,10 @@ const mediaWords = {
   mediaUnmute: ["Bật tiếng", "Unmute"],
   mediaMuted: ["Đã tắt tiếng PC.", "PC audio muted."],
   mediaUnmuted: ["Đã bật tiếng PC.", "PC audio unmuted."],
+  micMute: ["Tắt mic", "Mute mic"],
+  micUnmute: ["Bật mic", "Unmute mic"],
+  micMuted: ["Đã tắt mic của PC.", "PC microphone muted."],
+  micUnmuted: ["Đã bật mic của PC.", "PC microphone on."],
   mediaPairFirst: ["Ghép đôi với máy Windows để điều khiển media.", "Pair with a Windows computer to control media."],
   mediaUnavailable: ["Máy tính này chưa hỗ trợ điều khiển media.", "This computer does not support media controls yet."],
   mediaLoading: ["Đang kết nối điều khiển media…", "Connecting media controls…"],
@@ -191,6 +195,11 @@ function phoneMedia({ language, request, token, unauthorized }) {
       shortcut.hidden = info?.muteShortcut === false;
       shortcut.textContent = mute.textContent;
     }
+    const mic = document.querySelector("#mic-mute");
+    mic.hidden = typeof info?.micMuted !== "boolean";
+    mic.disabled = !enabled || mic.hidden || locked;
+    mic.dataset.muted = String(info?.micMuted === true);
+    mic.textContent = language.text(info?.micMuted ? "micUnmute" : "micMute");
     renderApps(enabled, locked);
     for (const [id, action] of systemButtons) document.querySelector("#" + id).disabled = !enabled || locked || !info?.system?.[action];
     if (renderShutdown()) shutdown.disabled = !enabled || locked;
@@ -376,6 +385,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
       const outcomes = {
         requested: "mediaRequested", volume_changed: "mediaAdjusted", unavailable: "mediaFailed",
         mute_changed: data.muted ? "mediaMuted" : "mediaUnmuted",
+        mic_changed: data.micMuted ? "micMuted" : "micUnmuted",
         not_started: "mediaAgain", conflict: "mediaConflict", processing: "mediaPending",
         launch_requested: "mediaLaunchRequested", launch_failed: "mediaLaunchFailed", app_unavailable: "mediaAppUnavailable",
         captured: "mediaCaptured",
@@ -391,6 +401,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
       if (data.result === "requested" && action === "system_cancel_shutdown") shutdownEnds = 0;
       if (info && Number.isInteger(data.volume)) info.volume = data.volume;
       if (info && typeof data.muted === "boolean") info.muted = data.muted;
+      if (info && typeof data.micMuted === "boolean") info.micMuted = data.micMuted;
       message = action === "system_cancel_shutdown" && data.result === "requested" ? "mediaShutdownCancelled" : outcomes[data.result];
       messageState = ["unavailable", "conflict", "launch_failed", "app_unavailable"].includes(data.result) ? "error" : "ready";
     } catch {
@@ -411,6 +422,9 @@ function phoneMedia({ language, request, token, unauthorized }) {
     button.addEventListener("click", () => { if (!button.disabled) return send(action); });
   }
   mute.addEventListener("click", () => { if (!mute.disabled) return send(info.muted ? "unmute" : "mute"); });
+  document.querySelector("#mic-mute").addEventListener("click", () => {
+    if (!document.querySelector("#mic-mute").disabled) return send(info.micMuted ? "mic_unmute" : "mic_mute");
+  });
   for (const [id, action] of systemButtons) document.querySelector("#" + id).addEventListener("click", () => {
     if (document.querySelector("#" + id).disabled) return;
     if (action === "system_shutdown" && shutdown.dataset.cancel === "true") return send("system_cancel_shutdown");

@@ -18,6 +18,8 @@ const (
 	MediaVolumeDown     MediaAction = "volume_down"
 	MediaMute           MediaAction = "mute"
 	MediaUnmute         MediaAction = "unmute"
+	MediaMicMute        MediaAction = "mic_mute"
+	MediaMicUnmute      MediaAction = "mic_unmute"
 	MediaLaunchApp      MediaAction = "launch_app"
 	MediaSeek           MediaAction = "seek"
 	MediaSystemLock     MediaAction = "system_lock"
@@ -26,6 +28,7 @@ const (
 	MediaSystemShutdown MediaAction = "system_shutdown"
 	MediaSystemCapture  MediaAction = "system_capture"
 	MediaSystemMute     MediaAction = "system_mute"
+	MediaSystemMic      MediaAction = "system_mic"
 	// Offered only while a shutdown requested in StatHop is counting down.
 	MediaSystemCancelShutdown MediaAction = "system_cancel_shutdown"
 )
@@ -59,10 +62,13 @@ type MediaOptions struct {
 	ShutdownIn func() time.Duration
 	Capture    func() []byte
 	// Audio reads the default output for an empty action. Volume and mute actions return the resulting state.
-	Audio  func(MediaAction) (MediaAudioState, bool)
-	Apps   func() []MediaApp
-	Icon   func(id string) []byte
-	Launch func(id string) MediaLaunchResult
+	Audio func(MediaAction) (MediaAudioState, bool)
+	// Microphone reports whether the PC's microphones are muted, after muting or
+	// unmuting them for an action. It fails without a microphone.
+	Microphone func(MediaAction) (muted, ok bool)
+	Apps       func() []MediaApp
+	Icon       func(id string) []byte
+	Launch     func(id string) MediaLaunchResult
 }
 
 type MediaTrack struct {
@@ -85,6 +91,10 @@ func (o MediaOptions) available() bool {
 	return o.Playback != nil || o.NowPlayingTitle != nil || o.NowPlaying != nil || o.Audio != nil || o.canLaunch()
 }
 
+func (o MediaOptions) microphoneAllowed() bool {
+	return o.Microphone != nil && o.SystemAvailable != nil && o.SystemAvailable(MediaSystemMic)
+}
+
 func (o MediaOptions) canLaunch() bool { return o.Apps != nil && o.Launch != nil }
 
 type mediaCommand struct {
@@ -99,6 +109,7 @@ type mediaResponse struct {
 	Result string `json:"result"`
 	Next   uint64 `json:"next"`
 	*MediaAudioState
+	MicMuted *bool `json:"micMuted,omitempty"`
 }
 
 type mediaState struct {
@@ -158,6 +169,7 @@ func (s *Server) mediaInfo(w http.ResponseWriter, r *http.Request) {
 		System        map[MediaAction]bool `json:"system,omitempty"`
 		ShutdownIn    int                  `json:"shutdownIn,omitempty"`
 		MuteShortcut  *bool                `json:"muteShortcut,omitempty"`
+		MicMuted      *bool                `json:"micMuted,omitempty"`
 		Paused        bool                 `json:"paused,omitempty"`
 		*MediaAudioState
 		Next uint64      `json:"next"`
@@ -166,6 +178,11 @@ func (s *Server) mediaInfo(w http.ResponseWriter, r *http.Request) {
 	if allowMedia && options.SystemAvailable != nil {
 		value := options.SystemAvailable(MediaSystemMute)
 		info.MuteShortcut = &value
+	}
+	if allowMedia && options.microphoneAllowed() {
+		if muted, ok := options.Microphone(""); ok {
+			info.MicMuted = &muted
+		}
 	}
 	if allowInput && options.SystemAvailable != nil && options.System != nil {
 		info.System = make(map[MediaAction]bool)
@@ -313,7 +330,7 @@ func (s *Server) mediaAction(w http.ResponseWriter, r *http.Request) {
 		state.capture, state.captureSequence = captured, command.Sequence
 	}
 	switch response.Result {
-	case "requested", "captured", "volume_changed", "mute_changed", string(MediaLaunchRequested):
+	case "requested", "captured", "volume_changed", "mute_changed", "mic_changed", string(MediaLaunchRequested):
 		if !phone.controlPaused && !phone.disconnected && phone.access.Has(required) {
 			phone.controlUntil = time.Now().Add(1500 * time.Millisecond)
 		}
@@ -351,7 +368,7 @@ func validMediaID(id string) bool {
 
 func validMediaCommand(command mediaCommand) bool {
 	switch command.Action {
-	case MediaPrevious, MediaPlayPause, MediaNext, MediaVolumeUp, MediaVolumeDown, MediaMute, MediaUnmute:
+	case MediaPrevious, MediaPlayPause, MediaNext, MediaVolumeUp, MediaVolumeDown, MediaMute, MediaUnmute, MediaMicMute, MediaMicUnmute:
 		return command.AppID == "" && command.Position == 0
 	case MediaLaunchApp:
 		return validMediaID(command.AppID) && command.Position == 0
@@ -400,6 +417,12 @@ func (o MediaOptions) apply(command mediaCommand) mediaResponse {
 					result = "mute_changed"
 				}
 				return mediaResponse{Result: result, MediaAudioState: &audio}
+			}
+		}
+	case MediaMicMute, MediaMicUnmute:
+		if o.microphoneAllowed() {
+			if muted, ok := o.Microphone(command.Action); ok {
+				return mediaResponse{Result: "mic_changed", MicMuted: &muted}
 			}
 		}
 	case MediaLaunchApp:

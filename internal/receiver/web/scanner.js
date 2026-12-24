@@ -46,7 +46,9 @@ const scannerWords = {
   scanOCRLoading: ["Đang tải bộ nhận dạng chữ…", "Loading text recognition…"],
   scanOCRReading: ["Đang nhận dạng chữ trang {page}/{pages}…", "Recognizing text on page {page}/{pages}…"],
   scanOCRSummary: ["Có chữ tìm kiếm được ở {count}/{pages} trang", "Searchable text on {count}/{pages} pages"],
-  scanOCRFailed: ["OCR gặp lỗi. Hãy thử lại hoặc bỏ chọn Nhận dạng chữ tiếng Việt để tạo PDF từ ảnh.", "OCR failed. Retry or turn off recognition to create an image PDF."],
+  scanOCRFailed: ["Chưa nhận dạng được chữ. Ảnh vẫn được giữ, hãy thử lại.", "Could not recognize the text. Your photos are kept, try again."],
+  scanOCRUnsupported: ["Trình duyệt này đang chặn bộ nhận dạng chữ. Hãy tắt Chế độ phong tỏa (Lockdown Mode) cho trang này rồi thử lại.", "This browser blocks text recognition. Turn off Lockdown Mode for this page, then try again."],
+  scanPDFWithoutText: ["Đã tạo PDF từ ảnh. Chưa thêm được lớp chữ.", "Image PDF created. The text layer could not be added."],
   scanTextShow: ["Xem chữ OCR", "View recognized text"],
   scanTextCopy: ["Sao chép chữ", "Copy text"],
   scanTextCopied: ["Đã sao chép chữ.", "Text copied."],
@@ -147,16 +149,49 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
   let capturingReplacement = null;
   let message = "";
   let messageState = "";
+  let messageDetail = "";
+  let ocrProgress = 0;
   let worker;
+  let engine;
   let nextJob = 0;
   const jobs = new Map();
 
-  function stopWorker(key) {
+  const failure = (key, detail = "") => Object.assign(new Error(key), { detail });
+
+  function stopEngine() {
+    engine?.runner.terminate();
+    engine = undefined;
+  }
+
+  // Run the text recognition worker for scanner-worker.js, which cannot start
+  // a worker by itself in every browser.
+  function runEngine({ engine: id, url, message, stop }) {
+    if (url) {
+      stopEngine();
+      const owner = worker;
+      const reply = (details) => {
+        if (engine?.id === id) owner.postMessage({ engine: id, ...details });
+      };
+      try {
+        engine = { id, runner: new Worker(url) };
+        engine.runner.addEventListener("message", ({ data }) => reply({ message: data }));
+        engine.runner.addEventListener("error", (event) => reply({ error: event.message || "worker crashed" }));
+      } catch (error) {
+        owner.postMessage({ engine: id, error: error.message || "worker blocked" });
+      }
+    } else if (engine?.id === id) {
+      if (stop) stopEngine();
+      else engine.runner.postMessage(message);
+    }
+  }
+
+  function stopWorker(key, detail) {
     worker?.terminate();
     worker = undefined;
+    stopEngine();
     for (const job of jobs.values()) {
       clearTimeout(job.timeout);
-      job.reject(new Error(key));
+      job.reject(failure(key, detail));
     }
     jobs.clear();
   }
@@ -164,7 +199,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
   function resetOCRTimeout(job) {
     if (!job.progress) return;
     clearTimeout(job.timeout);
-    job.timeout = setTimeout(() => stopWorker("scanOCRFailed"), 75000);
+    job.timeout = setTimeout(() => stopWorker("scanOCRFailed", "no response"), 75000);
   }
 
   async function provideOCRSample(currentWorker, id, file, { maxSide, highContrast, bands }) {
@@ -205,36 +240,40 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     }
   }
 
-  function runWorker(type, details, transfer = [], progress) {
+  function runWorker(type, details, transfer = [], progress, photos) {
     if (!worker) {
       worker = new Worker("/scanner-worker.js");
       worker.addEventListener("message", ({ data }) => {
+        if (data.engine) {
+          runEngine(data);
+          return;
+        }
         const job = jobs.get(data.id);
         if (!job) return;
         if (data.ocrSample) {
           resetOCRTimeout(job);
-          void provideOCRSample(worker, data.id, job.pages[data.ocrSample.index], data.ocrSample);
+          void provideOCRSample(worker, data.id, job.photos[data.ocrSample.index], data.ocrSample);
           return;
         }
         if (Number.isInteger(data.ocrPage)) {
           resetOCRTimeout(job);
-          job.progress?.(data.ocrPage);
+          job.progress?.(data.ocrPage, data.progress);
           return;
         }
         if (data.error === "scanOCRFailed") {
-          stopWorker(data.error);
+          stopWorker(data.error, data.detail);
           return;
         }
         clearTimeout(job.timeout);
         jobs.delete(data.id);
-        if (data.error) job.reject(new Error(data.error));
+        if (data.error) job.reject(failure(data.error, data.detail));
         else job.resolve(data.result);
       });
-      worker.addEventListener("error", () => stopWorker("scanProcessingFailed"));
+      worker.addEventListener("error", (event) => stopWorker("scanProcessingFailed", event.message));
     }
     return new Promise((resolve, reject) => {
       const id = ++nextJob;
-      const job = { resolve, reject, progress, pages: details.pages };
+      const job = { resolve, reject, progress, photos };
       jobs.set(id, job);
       resetOCRTimeout(job);
       try {
@@ -332,21 +371,23 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     }
   }
 
-  function setMessage(key, state = "") {
+  function setMessage(key, state = "", detail = "") {
     message = key;
     messageState = state;
+    messageDetail = detail;
   }
 
   function renderStatus() {
     const page = pages[selected];
     const pageStatus = page?.review ? "scanCheckEdges" : page?.clipped ? "scanClipped" : page ? "scanPageReady" : "";
     const statusKey = message || (editing ? "scanEditing" : pageStatus);
-    const statusText = text(statusKey, { limit: maxBytes / 2 ** 20, page: ocrPage, pages: pages.length });
+    const statusText = text(statusKey, { limit: maxBytes / 2 ** 20, page: ocrPage, pages: pages.length }) +
+      (messageDetail ? ` (${messageDetail})` : "");
     if (status.textContent !== statusText) status.textContent = statusText;
     status.dataset.state = messageState;
     progressBar.hidden = !recognizing;
     progressBar.max = Math.max(pages.length, 1);
-    if (ocrPage) progressBar.value = ocrPage - 1;
+    if (ocrPage) progressBar.value = ocrPage - 1 + ocrProgress;
     else progressBar.removeAttribute("value");
   }
 
@@ -545,10 +586,11 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     setMessage(key, "ready");
     render();
     try {
-      await task();
-      setMessage("");
+      const note = await task();
+      setMessage(note?.key ?? "", note ? "ready" : "", note?.detail);
     } catch (error) {
-      setMessage(language.text(error.message) ? error.message : "scanProcessingFailed", "error");
+      const known = Boolean(language.text(error.message));
+      setMessage(known ? error.message : "scanProcessingFailed", "error", known ? error.detail : error.message);
     } finally {
       busy = false;
       render();
@@ -728,16 +770,20 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     render();
   });
 
-  function scanJob(type, searchable = true) {
-    return runWorker(type, {
-      pages: pages.map((page) => page.photo),
-      sizes: pages.map(({ width, height }) => ({ width, height })),
-      searchable, revision,
-    }, [], searchable ? (page) => {
+  async function scanJob(type, searchable = true) {
+    const photos = pages.map((page) => page.photo);
+    const sizes = pages.map(({ width, height }) => ({ width, height }));
+    const files = await Promise.all(photos.map((photo) => photo.arrayBuffer()));
+    return runWorker(type, { pages: files, sizes, searchable, revision }, files, searchable ? (page, progress = 0) => {
+      ocrProgress = progress;
+      if (page === ocrPage && message !== "scanBuilding") {
+        renderStatus();
+        return;
+      }
       ocrPage = page;
       setMessage(page ? "scanOCRReading" : "scanOCRLoading", "ready");
       renderStatus();
-    } : undefined);
+    } : undefined, photos);
   }
 
   recognize.addEventListener("click", () => perform("scanOCRLoading", async () => {
@@ -762,13 +808,16 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     ocrPage = 0;
     recognizing = searchable ? "pdf" : "";
     render();
-    let result;
+    let result, note;
     try {
       result = await scanJob("pdf", searchable);
     } catch (error) {
-      if (!useImagesOnly || !paired || revision !== current) throw error;
+      const unread = searchable && (error.message === "scanOCRFailed" || error.message === "scanOCRUnsupported");
+      if (!unread || !paired || revision !== current) throw error;
+      // A PDF of the photos is still useful when the text cannot be read.
+      if (useImagesOnly) ocr.checked = false;
+      else note = { key: "scanPDFWithoutText", detail: error.detail };
       searchable = false;
-      ocr.checked = false;
       recognizing = "";
       setMessage("scanBuilding", "ready");
       render();
@@ -784,6 +833,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
     const date = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15).replace("T", "-");
     pdf = new File([bytes], "Ban-quet-" + date + ".pdf", { type: "application/pdf" });
     pdfTextPages = searchable ? textPages : null;
+    return note;
   }));
   skipOCR.addEventListener("click", () => {
     if (recognizing === "pdf" && !useImagesOnly) {

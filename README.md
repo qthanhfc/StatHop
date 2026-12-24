@@ -130,6 +130,8 @@ Choose the background, accent color, number font, corner radius and density unde
 | GitHub CI | The repository name, such as `owner/repo`. Runs appear on the PC. |
 | Weather and clock | Your location. The default is Hanoi, so choose yours under **Weather → Choose location**. |
 
+The board shows the tokens of the current 5-hour session, of today and of the week since Monday, and the requests of the week. StatHop adds them up from the session files of Claude Code, Claude Desktop and Codex on this PC, and only takes the counts. Claude Desktop often runs its sessions in the cloud. Use in the cloud, on the web, on other devices or inside WSL leaves no counts here. The board then says **Not run on this PC**, while the limits still include that use. Codex may also report totals of the account. Antigravity only reports its limits.
+
 ### Set up alerts
 
 Create rules under **Alerts & automation** and choose how long a condition must last before Windows notifies you. Quiet hours keep the history without showing notifications. Alerts work while StatHop is running, including in the tray.
@@ -182,6 +184,8 @@ Open **OCR** and take a photo of each page, or import pictures with **+**. Check
 ### Control
 
 Drag to move the pointer, tap to click, and use two fingers to scroll or right-click. The same tab has media controls, app shortcuts and buttons to lock, mute, capture, sleep or shut down the PC. Sleep and shutdown ask for confirmation.
+
+**Mute mic** silences every microphone of the PC at once, whichever one your meeting uses. The button is red while they are muted. **Unmute mic** turns on again only those that StatHop muted. The meeting app itself may still show its own microphone button as on.
 
 Choose what the phone may do under **Remote control** on the PC.
 
@@ -258,6 +262,7 @@ Download the archive for your computer from the [releases page](https://github.c
 | The bookmark no longer connects | Open **Settings → Remembered phones** and switch the QR address to IP. Scan a new code and replace the bookmark. |
 | Text does not appear | Click the destination field again, release any held keys and tap **Retry**. |
 | A file is missing from a chat draft | Right-click the tray icon and choose **Show most recent file in Explorer**, then attach it yourself. |
+| **Recognize text** fails on the phone | Try again closer to the Wi-Fi router: the first use loads about 3 MB from the PC. In Lockdown Mode, turn it off for this page. If it still fails, [report](https://github.com/qthanhfc/StatHop/issues) the words in brackets. |
 | An HEIC photo cannot be sent | Export it as JPG, or import it in **OCR** to make a PDF. |
 | A website stopped working | Pause the ad filter for 15 minutes. If that helps, add the site to the allowlist. |
 

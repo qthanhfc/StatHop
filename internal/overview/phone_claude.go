@@ -1,12 +1,7 @@
 package overview
 
 import (
-	"bufio"
-	"context"
 	"encoding/json"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -154,104 +149,4 @@ type claudeTokenCounts struct {
 
 func (c claudeTokenCounts) total() int64 {
 	return c.Input + c.Output + c.Write + c.Read
-}
-
-type claudeTokenEvent struct {
-	At     time.Time
-	Counts claudeTokenCounts
-}
-
-// Read only usage fields from local Claude Code and Desktop agent sessions.
-// Multiple assistant records can describe the same streamed model message.
-func readClaudeSessionUsage(ctx context.Context, roots []string, now time.Time) PhoneUsage {
-	today, monday := HanoiUsageDates(now)
-	start, _ := time.ParseInLocation(time.DateOnly, monday, hanoiTime)
-	events := make(map[string]claudeTokenEvent)
-	var hasLogs, incomplete bool
-	for _, root := range roots {
-		_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if err != nil {
-				if !os.IsNotExist(err) {
-					incomplete = true
-				}
-				return nil
-			}
-			if filepath.Ext(path) != ".jsonl" || !entry.Type().IsRegular() {
-				return nil
-			}
-			info, err := entry.Info()
-			if err != nil {
-				incomplete = true
-				return nil
-			}
-			hasLogs = true
-			if !info.ModTime().Before(start) && !readClaudeTokenEvents(ctx, path, start, now, events) {
-				incomplete = true
-			}
-			return nil
-		})
-	}
-	if ctx.Err() != nil || !hasLogs || incomplete {
-		return PhoneUsage{}
-	}
-	var dayTotal, weekTotal, requests int64
-	for _, event := range events {
-		weekTotal += event.Counts.total()
-		if event.At.In(hanoiTime).Format(time.DateOnly) == today {
-			dayTotal += event.Counts.total()
-			requests++
-		}
-	}
-	return PhoneUsage{Updated: now, Today: &dayTotal, WeekTokens: &weekTotal, Requests: &requests}
-}
-
-func readClaudeTokenEvents(ctx context.Context, path string, start, now time.Time, events map[string]claudeTokenEvent) bool {
-	f, err := os.Open(path)
-	if err != nil {
-		return os.IsNotExist(err)
-	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 64<<10), 4<<20)
-	for scanner.Scan() && ctx.Err() == nil {
-		var entry struct {
-			Type      string    `json:"type"`
-			Timestamp time.Time `json:"timestamp"`
-			AuditedAt time.Time `json:"_audit_timestamp"`
-			Message   struct {
-				ID    string             `json:"id"`
-				Usage *claudeTokenCounts `json:"usage"`
-			} `json:"message"`
-		}
-		if json.Unmarshal(scanner.Bytes(), &entry) != nil || entry.Type != "assistant" || entry.Message.ID == "" || entry.Message.Usage == nil {
-			continue
-		}
-		at := entry.Timestamp
-		if at.IsZero() {
-			at = entry.AuditedAt
-		}
-		if at.Before(start) || at.After(now.Add(time.Minute)) {
-			continue
-		}
-		counts := *entry.Message.Usage
-		if counts.Input < 0 || counts.Input > 1e9 || counts.Output < 0 || counts.Output > 1e9 ||
-			counts.Write < 0 || counts.Write > 1e9 || counts.Read < 0 || counts.Read > 1e9 || counts.total() == 0 {
-			continue
-		}
-		id := entry.Message.ID
-		if old, exists := events[id]; exists {
-			counts.Input = max(counts.Input, old.Counts.Input)
-			counts.Output = max(counts.Output, old.Counts.Output)
-			counts.Write = max(counts.Write, old.Counts.Write)
-			counts.Read = max(counts.Read, old.Counts.Read)
-			if old.At.Before(at) {
-				at = old.At
-			}
-		}
-		events[id] = claudeTokenEvent{At: at, Counts: counts}
-	}
-	return scanner.Err() == nil
 }

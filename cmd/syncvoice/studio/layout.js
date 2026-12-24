@@ -16,7 +16,7 @@ const layoutEditor = (() => {
     ["vps", 7, 2, 5, 2, "CPU, RAM, Disk, kết nối và trạng thái dịch vụ của VPS."],
   ];
   const providers = [["claude", "Claude"], ["codex", "Codex"], ["antigravity", "Antigravity"]];
-  const stats = [["short", "Hạn mức 5 giờ"], ["week", "Hạn mức tuần"], ["today", "Token hôm nay"], ["tokens", "Token tuần này"], ["requests", "Số yêu cầu"]];
+  const stats = [["short", "Hạn mức 5 giờ"], ["week", "Hạn mức tuần"], ["today", "Token hôm nay"], ["session", "Token phiên này"], ["tokens", "Token tuần này"], ["requests", "Yêu cầu tuần này"]];
   const extraCards = [["ai", "AI bổ sung"]];
   const defaults = () => ({ widgets: initial.map(([kind, x, y, w, h]) => ({kind, x, y, w, h})) });
   const drafts = { work: defaults(), evening: defaults(), weekend: defaults() };

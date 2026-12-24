@@ -214,3 +214,55 @@ test("OCR reports original blank-page positions without adding fake text", () =>
   assert.deepEqual(scanner.summarizeScanRecognition([{ text: "" }]),
     { recognizedText: "", missingPages: [1] });
 });
+
+test("OCR starts again in a new worker with the plain build and keeps pages already read", async () => {
+  const started = [], stopped = [], read = [];
+  const start = async (core, watch) => {
+    started.push(core);
+    watch.own({ terminate() { stopped.push(core); } });
+    return core;
+  };
+  const results = await scanner.readScanPages(3, start, async (core, index) => {
+    read.push(index);
+    if (core === "fast" && index === 1) throw "RuntimeError: Out of bounds memory access";
+    return "page " + index;
+  }, ["fast", "plain"]);
+  assert.deepEqual(results, ["page 0", "page 1", "page 2"]);
+  assert.deepEqual(read, [0, 1, 1, 2]);
+  assert.deepEqual(started, ["fast", "plain"]);
+  assert.deepEqual(stopped, ["fast", "plain"]);
+});
+
+test("OCR gives up after the last build, stops its workers and says where it failed", async () => {
+  const stopped = [];
+  const start = (core, watch) => {
+    watch.own({ terminate() { stopped.push(core); } });
+    if (core === "fast") return new Promise(() => watch.failed(new Error("worker crashed")));
+    return Promise.reject("Error: Network error while fetching vie.traineddata");
+  };
+  await assert.rejects(scanner.readScanPages(1, start, async () => "unused", ["fast", "plain"]),
+    { message: "start: Error: Network error while fetching vie.traineddata" });
+  assert.deepEqual(stopped, ["fast", "plain"]);
+});
+
+test("the page runs the recognition worker for the scanner", () => {
+  const sent = [], failures = [];
+  globalThis.self = { postMessage: (message) => sent.push(message) };
+  try {
+    const engine = scanner.startScanEngine("/worker.js", (error) => failures.push(error.message));
+    const received = [];
+    engine.onmessage = ({ data }) => received.push(data);
+    engine.postMessage("load");
+    const id = sent[0].engine;
+    scanner.scanEngineMessage({ engine: id, message: "ready" });
+    scanner.scanEngineMessage({ engine: id, error: "out of memory" });
+    engine.terminate();
+    engine.terminate();
+    scanner.scanEngineMessage({ engine: id, message: "late" });
+    assert.deepEqual(sent, [{ engine: id, url: "/worker.js" }, { engine: id, message: "load" }, { engine: id, stop: true }]);
+    assert.deepEqual(received, ["ready"]);
+    assert.deepEqual(failures, ["out of memory"]);
+  } finally {
+    delete globalThis.self;
+  }
+});

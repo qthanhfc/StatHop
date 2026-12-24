@@ -2,7 +2,9 @@ package receiver
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -277,5 +279,58 @@ func TestMediaNowPlayingTitleRequiresMediaPermission(t *testing.T) {
 	title = " "
 	if got := info()["title"]; got != nil || calls != 2 {
 		t.Fatal(got, calls)
+	}
+}
+
+func TestMicrophoneMuteFollowsPermissionSettingAndDevice(t *testing.T) {
+	s := newServer(testAddress, "PC", nil, nil)
+	muted, present, allowed := false, true, true
+	var actions []MediaAction
+	s.options.Media = MediaOptions{
+		Playback:        func(MediaAction) bool { return true },
+		SystemAvailable: func(action MediaAction) bool { return action != MediaSystemMic || allowed },
+		Microphone: func(action MediaAction) (bool, bool) {
+			if action != "" {
+				actions = append(actions, action)
+				muted = action == MediaMicMute
+			}
+			return muted, present
+		},
+	}
+	assertStatus(t, pairRequest(s, qrCode(t, s), phoneToken), http.StatusOK)
+	info := func(want string) {
+		t.Helper()
+		if body := request(s, "GET", "/api/media", phoneToken, "").Body.String(); want == "" && strings.Contains(body, "micMuted") || !strings.Contains(body, want) {
+			t.Fatal(body)
+		}
+	}
+	act := func(sequence int, action, want string) {
+		t.Helper()
+		if body := request(s, "POST", "/api/media/actions", phoneToken, fmt.Sprintf(`{"sequence":%d,"action":%q}`, sequence, action)).Body.String(); !strings.Contains(body, want) {
+			t.Fatal(body)
+		}
+	}
+	info(`"micMuted":false`)
+	act(1, "mic_mute", `"result":"mic_changed","next":2,"micMuted":true`)
+	act(1, "mic_mute", `"micMuted":true`) // A repeated request is not a second action.
+	info(`"micMuted":true`)
+	act(2, "mic_unmute", `"micMuted":false`)
+	present = false
+	info("")
+	act(3, "mic_mute", `"result":"unavailable"`)
+	present, allowed = true, false
+	info("")
+	act(4, "mic_unmute", `"result":"unavailable"`)
+	if !slices.Equal(actions, []MediaAction{MediaMicMute, MediaMicUnmute, MediaMicMute}) {
+		t.Fatal(actions)
+	}
+	allowed = true
+	if err := s.SetDeviceAccess(s.Devices()[0].ID, FullAccess&^UseMedia); err != nil {
+		t.Fatal(err)
+	}
+	info("")
+	assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, `{"sequence":5,"action":"mic_unmute"}`), http.StatusForbidden)
+	if len(actions) != 3 {
+		t.Fatal(actions)
 	}
 }

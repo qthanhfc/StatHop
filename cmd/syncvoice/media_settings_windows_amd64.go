@@ -107,6 +107,7 @@ func (s *windowsMediaSettings) mediaOptions(editor *windowsEditTracker, settings
 			_, device := settings.selected()
 			return windowsAudioDevice(device, action)
 		},
+		Microphone: settings.microphones.windows,
 		NowPlaying: func() receiver.MediaTrack {
 			source, _ := settings.selected()
 			track := readWindowsMedia(source)

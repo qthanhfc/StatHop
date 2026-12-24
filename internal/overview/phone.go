@@ -85,14 +85,20 @@ type PhoneUsage struct {
 	QuotaWindows *PhoneQuotaWindows `json:"quotaWindows,omitempty"`
 	FiveHours    *PhoneLimit        `json:"fiveHours,omitempty"`
 	Week         *PhoneLimit        `json:"week,omitempty"`
+	Session      *int64             `json:"session,omitempty"` // tokens of the current 5-hour session
 	Today        *int64             `json:"today,omitempty"`
 	WeekTokens   *int64             `json:"weekTokens,omitempty"`
 	Requests     *int64             `json:"requests,omitempty"`
+	// Elsewhere means that this week's use left no token counts on this PC. It
+	// happened in the cloud, on the web or on another device.
+	Elsewhere bool `json:"elsewhere,omitempty"`
+	// unknown marks totals that must not come back from an earlier reading.
+	unknownSession, unknownWeek bool
 }
 
 func (usage PhoneUsage) HasMetrics() bool {
 	return usage.FiveHours != nil || usage.Week != nil || usage.QuotaWindows != nil ||
-		usage.Today != nil || usage.WeekTokens != nil || usage.Requests != nil
+		usage.Session != nil || usage.Today != nil || usage.WeekTokens != nil || usage.Requests != nil
 }
 
 type PhoneAI struct {
@@ -178,7 +184,7 @@ func ReadPhoneAI(file string, now time.Time) PhoneAI {
 				*limit = nil
 			}
 		}
-		for _, count := range []**int64{&p.Today, &p.WeekTokens, &p.Requests} {
+		for _, count := range []**int64{&p.Session, &p.Today, &p.WeekTokens, &p.Requests} {
 			if *count != nil && (**count < 0 || **count > 1e15) {
 				*count = nil
 			}
@@ -215,6 +221,9 @@ func (out *PhoneUsage) fillMissing(data PhoneUsage) {
 	if out.Plan == "" {
 		out.Plan = data.Plan
 	}
+	if out.Session == nil {
+		out.Session = data.Session
+	}
 	if out.Today == nil {
 		out.Today = data.Today
 	}
@@ -230,62 +239,111 @@ func (out *PhoneUsage) fillMissing(data PhoneUsage) {
 }
 
 type LocalPhoneAI struct {
-	ClaudeQuota    PhoneUsage
-	ClaudeSessions PhoneUsage
-	Antigravity    PhoneUsage
+	ClaudeQuota  PhoneUsage
+	ClaudeTokens TokenLog
+	CodexTokens  TokenLog
+	Antigravity  PhoneUsage
 }
 
 func (ai PhoneAI) WithLocalUsage(local LocalPhoneAI, now time.Time) PhoneAI {
 	if now.Sub(local.ClaudeQuota.Updated) <= 25*time.Minute {
 		ai.Claude.fillMissing(local.ClaudeQuota)
 	}
-	today, monday := HanoiUsageDates(now)
-	sessions := local.ClaudeSessions
-	localDate := sessions.Updated.In(hanoiTime).Format(time.DateOnly)
-	if localDate != today {
-		sessions.Today, sessions.Requests = nil, nil
-	}
-	if localDate >= monday && localDate <= today {
-		ai.Claude.fillMissing(sessions)
-	}
+	ai.Claude.addTokenLog(local.ClaudeTokens, now)
+	ai.Codex.addTokenLog(local.CodexTokens, now)
 	if now.Sub(local.Antigravity.Updated) <= 3*time.Minute {
 		ai.Antigravity.fillMissing(local.Antigravity)
 	}
 	return ai
 }
 
+// addTokenLog completes the totals. The account's own totals include other
+// devices, but some plans do not report them and others are hours behind.
+func (out *PhoneUsage) addTokenLog(log TokenLog, now time.Time) {
+	if log.Updated.IsZero() || now.Sub(log.Updated) > 15*time.Minute {
+		return
+	}
+	var reset int64
+	if out.FiveHours != nil {
+		reset = out.FiveHours.Reset
+	}
+	usage := log.usage(now, reset)
+	out.doubtZeros(&usage)
+	for _, pair := range [][2]**int64{{&out.Today, &usage.Today}, {&out.WeekTokens, &usage.WeekTokens}} {
+		if have, more := *pair[0], *pair[1]; have != nil && more != nil && *have < *more {
+			*pair[0] = more
+		}
+	}
+	out.fillMissing(usage)
+	out.Elsewhere = out.unknownWeek && out.WeekTokens == nil && out.Week != nil && usedAny(out.Week)
+}
+
+// doubtZeros removes totals of zero unless the provider agrees that nothing was
+// used. The limits of an account also count its use outside this PC.
+func (out *PhoneUsage) doubtZeros(usage *PhoneUsage) {
+	if *usage.Session == 0 && (out.FiveHours == nil || usedAny(out.FiveHours)) {
+		usage.Session, out.unknownSession = nil, true
+		if *usage.Today == 0 {
+			usage.Today = nil
+		}
+	}
+	if *usage.Requests == 0 && (out.Week == nil || usedAny(out.Week)) {
+		usage.Today, usage.WeekTokens, usage.Requests, out.unknownWeek = nil, nil, nil, true
+	}
+}
+
+func usedAny(limit *PhoneLimit) bool { return limit.Used != nil && *limit.Used > 0 }
+
 // WithLastUsage keeps confirmed values across incomplete reads. Calendar
 // totals only carry over within their own period.
 func (ai PhoneAI) WithLastUsage(last PhoneAI, now time.Time) PhoneAI {
-	today, monday := HanoiUsageDates(now)
-	ai.Claude = retainPhoneUsage(ai.Claude, last.Claude, today, monday)
-	ai.Codex = retainPhoneUsage(ai.Codex, last.Codex, today, monday)
-	ai.Antigravity = retainPhoneUsage(ai.Antigravity, last.Antigravity, today, monday)
+	ai.Claude = retainPhoneUsage(ai.Claude, last.Claude, now)
+	ai.Codex = retainPhoneUsage(ai.Codex, last.Codex, now)
+	ai.Antigravity = retainPhoneUsage(ai.Antigravity, last.Antigravity, now)
 	return ai
 }
 
-func retainPhoneUsage(current, last PhoneUsage, today, monday string) PhoneUsage {
-	last.clearOldTotals(today, monday)
+func retainPhoneUsage(current, last PhoneUsage, now time.Time) PhoneUsage {
+	last.clearOldTotals(now)
 	if current.Updated.Before(last.Updated) {
 		return last
 	}
-	current.clearOldTotals(today, monday)
+	current.clearOldTotals(now)
+	if current.unknownSession {
+		last.Session = nil
+		if current.Today == nil {
+			last.Today = nil
+		}
+	}
+	if current.unknownWeek {
+		last.Today, last.WeekTokens, last.Requests = nil, nil, nil
+	}
 	current.fillMissing(last)
 	return current
 }
 
-func (usage *PhoneUsage) clearOldTotals(today, monday string) {
+func (usage *PhoneUsage) clearOldTotals(now time.Time) {
+	today, monday := HanoiUsageDates(now)
+	if now.Sub(usage.Updated) > 15*time.Minute {
+		usage.Session = nil
+	}
 	day := usage.Updated.In(hanoiTime).Format(time.DateOnly)
 	if day != today {
-		usage.Today, usage.Requests = nil, nil
+		usage.Today = nil
 	}
 	if day < monday || day > today {
-		usage.WeekTokens = nil
+		usage.WeekTokens, usage.Requests = nil, nil
 	}
 }
 
-func (ai PhoneAI) WithCollectors(codex Codex, claude *ClaudeCollector, now time.Time) PhoneAI {
+func (ai PhoneAI) WithCodex(codex Codex, now time.Time) PhoneAI {
 	ai.Codex.addCodex(codex, now)
+	return ai
+}
+
+// WithCollector fills in what a monitored Claude Code session reported. The
+// session files know more, so they come first.
+func (ai PhoneAI) WithCollector(claude *ClaudeCollector, now time.Time) PhoneAI {
 	if claude != nil {
 		claude.addPhoneUsage(&ai.Claude, now)
 	}
