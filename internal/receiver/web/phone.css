@@ -154,10 +154,8 @@ html[data-trackpad-expanded="true"] #panel-text,
 html[data-trackpad-expanded="true"] #panel-images,
 html[data-trackpad-expanded="true"] #panel-mouse > :not(#trackpad-settings),
 html[data-trackpad-expanded="true"] #trackpad-settings > :not(#trackpad-area),
-html[data-trackpad-expanded="true"] #trackpad-area > *,
-#trackpad-area:fullscreen > * { display: none !important; }
-html[data-trackpad-expanded="true"] #trackpad-area,
-#trackpad-area:fullscreen {
+html[data-trackpad-expanded="true"] #trackpad-area > * { display: none !important; }
+html[data-trackpad-expanded="true"] #trackpad-area {
   position: fixed;
   inset: 0;
   z-index: 100;

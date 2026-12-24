@@ -212,6 +212,18 @@ html[data-mode=ocr] #page-screen-awake { display:none; }
   #panel-ocr .scan-types { flex-direction:column; }
   #panel-ocr .scan-types button { min-height:20px; height:20px; font-size:10px; }
 }
+/* Safari before 16 has no container queries. Estimate the size of the photo
+   card from the screen instead. */
+@supports not (width:1cqh) {
+  #panel-ocr #scan-crop { width:min(calc(100% - 40px), (100vh - 170px) * var(--photo-ratio)); }
+  @media(max-width:664px) {
+    #panel-ocr #scan-crop { width:min(calc(100% - 40px), (max(335px,48vh) - 140px) * var(--photo-ratio)); }
+  }
+  @media(max-width:374px),(min-width:665px) and (max-width:800px) {
+    #panel-ocr .scan-types { flex-direction:column; }
+    #panel-ocr .scan-types button { min-height:20px; height:20px; font-size:10px; }
+  }
+}
 /* Control · the full-screen pad remains a direct child for iOS fallback. */
 #panel-mouse #trackpad-settings { height:100%; padding:10px; display:flex; flex-direction:column; gap:8px; position:relative; }
 #panel-mouse .trackpad-heading,.work-keys,.trackpad-buttons,.work-system { display:flex; gap:6px; align-items:center; margin:0; }
@@ -228,7 +240,7 @@ html[data-mode=ocr] #page-screen-awake { display:none; }
 #panel-mouse #trackpad-fullscreen { float:right; margin:0 0 8px 8px; color:var(--sv-accent); }
 #panel-mouse .trackpad-speed { clear:both; color:var(--sv-detail); accent-color:var(--sv-accent); }
 #panel-mouse #trackpad-help { margin:0; }
-html:not([data-trackpad-expanded=true]) #trackpad-settings #trackpad-area:not(:fullscreen) {
+html:not([data-trackpad-expanded=true]) #trackpad-settings #trackpad-area {
   background:radial-gradient(var(--c-touchpad) 1px,transparent 1px) 0 0/16px 16px,var(--c-sunken);
   border:1px solid var(--sv-line); color:var(--c-soft-muted); border-radius:14px; flex:1; min-height:110px; height:auto; margin:0;
   position:relative; overflow:hidden; padding:0;
@@ -259,7 +271,7 @@ html[data-control=true] #panel-media { display:flex; flex-direction:column; gap:
 .media-time i { flex:1; border-radius:2px; height:4px; background:var(--c-track); }
 .media-time input {flex:1;min-width:0;accent-color:var(--c-accent);height:16px}
 #panel-media .media-playback { flex:none; gap:4px; }
-#panel-media .media-playback button { border:0; background:transparent; display:grid; place-items:center; width:44px; height:44px; padding:0; }
+#panel-media .media-playback button { margin:0; border:0; background:transparent; display:grid; place-items:center; width:44px; height:44px; padding:0; }
 #panel-media .media-playback span,#panel-media .media-swipe-hint,#panel-media #media-volume-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 #panel-media #media-play-pause { width:48px; height:48px; background:var(--c-ink); border-radius:50%; }
 #panel-media .media-volume { flex:1; gap:6px; }
@@ -311,7 +323,7 @@ html[data-control=true] #panel-media { display:flex; flex-direction:column; gap:
 #panel-media #media-status[data-state=ready] { animation:sv-fade 2.4s forwards; pointer-events:none; }
 @keyframes sv-fade { 85% { opacity:1; } to { opacity:0; } }
 #panel-media #media-check { position:absolute; top:58px; right:12px; color:var(--sv-accent); }
-@media (min-width:665px) and (max-height:409px) {
+@media (min-width:665px) and (max-height:409px),(min-width:665px) and (max-width:800px) and (max-height:430px) {
   #panel-media .media-info { display:none; }
   #panel-media #media-apps-card { min-height:152px; }
 }
@@ -322,6 +334,12 @@ html[data-control=true] #panel-media { display:flex; flex-direction:column; gap:
   }
   #panel-media .media-row:has(.media-volume[data-adjust=true]) { flex-wrap:wrap; }
   #panel-media .media-volume[data-adjust=true] { flex-basis:100%; }
+  /* Keep room for the volume bar beside the playback buttons. */
+  #panel-media .media-playback { gap:0; }
+}
+@media (min-width:665px) and (max-width:700px) {
+  /* No room for a bar. The speaker button still opens the volume buttons. */
+  #panel-media #media-volume:not([data-adjust=true]) #media-volume-swipe { visibility:hidden; }
 }
 @media (max-width:800px) {
   #panel-media .media-playback button { width:36px; }
