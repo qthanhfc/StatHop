@@ -18,7 +18,7 @@ func TestOverviewDataBehindStudioLoadingView(t *testing.T) {
 	if err := d.createWindow(walk.IconApplication()); err != nil {
 		t.Fatal(err)
 	}
-	defer d.window.Dispose()
+	defer disposeWindow(d.window)
 	v := &d.dashboard
 	v.overview.pins = []string{"Code.exe", "Zalo.exe"}
 	v.overview.running = map[string]bool{"code.exe": true}

@@ -174,7 +174,7 @@ func run(launch launchOptions) (*updates.Replacement, error) {
 	if err := app.createWindow(icon); err != nil {
 		return nil, err
 	}
-	defer app.window.Dispose()
+	defer disposeWindow(app.window)
 	defer app.remoteBorder.close()
 	defer func() {
 		app.ui.Lock()
@@ -712,4 +712,12 @@ func (d *desktop) closeServer() {
 	d.remoteBorder.hide()
 	d.clearQR()
 	d.listenIP = netip.Addr{}
+}
+
+// disposeWindow lets a running layout finish first. Walk sends its result to a
+// channel that Dispose closes, which would end StatHop with a panic.
+func disposeWindow(window *walk.MainWindow) {
+	window.SetSuspended(true)
+	time.Sleep(200 * time.Millisecond)
+	window.Dispose()
 }

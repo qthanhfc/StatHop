@@ -17,7 +17,7 @@ func TestOverviewSystemCard(t *testing.T) {
 	if err := d.createWindow(walk.IconApplication()); err != nil {
 		t.Fatal(err)
 	}
-	defer d.window.Dispose()
+	defer disposeWindow(d.window)
 	h := &d.dashboard.overview.host
 	now := time.Now()
 	h.current = overview.HostSnapshot{

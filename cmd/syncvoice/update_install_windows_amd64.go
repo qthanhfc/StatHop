@@ -195,7 +195,7 @@ func signalUpdated(name string) error {
 func finishUpdate(next *updates.Replacement, trial time.Duration) {
 	err := next.Apply()
 	if err == nil {
-		if err = startUpdated(next.Program(), trial); err == nil {
+		if err = startUpdated(startProgram(next.Program()), trial); err == nil {
 			return
 		}
 		if undo := next.Rollback(); undo != nil {
@@ -208,13 +208,14 @@ func finishUpdate(next *updates.Replacement, trial time.Duration) {
 	_ = startProgram(next.Program(), updateFailedArgument).Start()
 }
 
-func startProgram(program, argument string) *exec.Cmd {
-	command := exec.Command(program, argument)
+func startProgram(program string, arguments ...string) *exec.Cmd {
+	command := exec.Command(program, arguments...)
 	command.Dir = filepath.Dir(program)
 	return command
 }
 
-func startUpdated(program string, timeout time.Duration) error {
+// startUpdated starts the new version and waits until it works.
+func startUpdated(command *exec.Cmd, timeout time.Duration) error {
 	name := updateEventPrefix + rand.Text()
 	path, err := windows.UTF16PtrFromString(name)
 	if err != nil {
@@ -225,7 +226,7 @@ func startUpdated(program string, timeout time.Duration) error {
 		return err
 	}
 	defer windows.CloseHandle(event)
-	command := startProgram(program, updatedArgument+name)
+	command.Args = append(command.Args, updatedArgument+name)
 	if err := command.Start(); err != nil {
 		return err
 	}
