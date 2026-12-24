@@ -1,11 +1,11 @@
 /* The moving pictures: the stage, the things that move on it and the parts that only one scene has. */
 @property --n { syntax: "<integer>"; inherits: true; initial-value: 0; }
 /* The devices stand on the page itself, so nothing may touch the edge of the stage. */
-.scene { --span: 590; --pan: 0; position: relative; container-type: inline-size; aspect-ratio: var(--span) / 545; overflow: hidden; content-visibility: auto; }
-.set { --u: calc(100cqi / var(--span)); --go: calc(var(--pan) * var(--u)); position: absolute; inset: 0; text-align: start; user-select: none; }
+.scene { position: relative; container-type: inline-size; width: 100%; max-width: calc(max(100vh - 40px, 440px) * 590 / 545); aspect-ratio: 590 / 545; margin-inline: auto; overflow: hidden; content-visibility: auto; }
+.set { --u: calc(100cqi / 590); position: absolute; inset: 0; text-align: start; user-select: none; }
 .rig { position: absolute; left: 0; top: 0; width: 590u; height: 545u; }
-/* On a phone the scene is as wide as the screen, shows 350 units and moves along with the action. */
-@media (max-width: 500px) { .scene { --span: 350; --pan: -255; margin-inline: calc(-1 * var(--gutter)); } .rig { left: 13u; } }
+/* On a phone the same picture shrinks to the width of the screen and takes most of the page margin too. */
+@media (max-width: 500px) { .scene { width: calc(100% + 2 * var(--gutter) - 12px); margin-inline: calc(6px - var(--gutter)); } }
 .tap { position: absolute; left: calc(var(--x, 0) * var(--p)); top: calc(var(--y, 0) * var(--p)); z-index: 3; width: 36u; height: 36u; margin: -18u; border: 2u solid #fff; border-radius: 50%; background: #ffffff73; box-shadow: 0 0 0 1.5u #07090ca6; }
 .ptr { position: absolute; left: 0; top: 0; z-index: 3; transform-origin: 0 0; }
 .rip { position: absolute; left: 0; top: 0; z-index: 2; width: 26u; height: 26u; margin: -13u; border: 2.5u solid #7dd3fc; border-radius: 50%; }
@@ -29,6 +29,7 @@
 .hush svg { grid-area: 1 / 1; z-index: 1; width: 13px; height: 13px; fill: currentColor; }
 .hush svg + svg, .moving .hush svg { display: none; }
 .moving .hush svg + svg { display: block; }
+@media (max-width: 500px) { .hush { right: -9px; bottom: -7px; } .hush::before { width: 26px; height: 26px; border-radius: 9px 3px; } .hush svg { width: 12px; height: 12px; } }
 .go * { animation-play-state: running !important; }
 
 /* Pairing: the camera of the phone */

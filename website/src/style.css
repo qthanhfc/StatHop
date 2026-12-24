@@ -153,8 +153,9 @@ img, svg { display: block; max-width: 100%; }
 /* Sections */
 .section { padding-top: var(--gap); }
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(32px, 6vw, 88px); align-items: start; }
-.split > h2, .aside { position: sticky; top: 32px; }
 .aside .scene { margin-top: 32px; }
+/* Only beside a second column: in one column a sticky picture would slide over the text below it. */
+@media (min-width: 961px) { .split > h2, .aside { position: sticky; top: 32px; } }
 @media (min-width: 961px) { #what { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .answer { color: var(--ink); font-size: clamp(1.125rem, 1.02rem + .5vw, 1.375rem); line-height: 1.6; }
 .facts { margin-top: 32px; border-top: 1px solid var(--line); }
@@ -241,16 +242,17 @@ details p { padding-bottom: 20px; max-width: 40em; }
   table { font-size: .9375rem; line-height: 1.45; }
   th, td { padding: 12px 0 12px 10px; vertical-align: top; }
 
-  /* The phone stands upright, as the app does, and the page edge cuts it off. */
+  /* The phone stands upright, as the app does, and is shown whole. The cards that fit are the first two groups. */
   .hero { overflow: clip; --step: 84px; }
   .hero::before { bottom: var(--step); }
   .hero::after { bottom: 1px; }
-  .stage { max-width: 430px; margin-inline: auto; height: 610px; }
-  .phone { --u: calc(100cqi / 466); aspect-ratio: auto; padding: calc(26 * var(--u)); border-radius: calc(65 * var(--u)); margin-block: 0; }
+  .stage { max-width: 430px; margin-inline: auto; padding-bottom: 28px; }
+  .phone { --u: calc(100cqi / 466); aspect-ratio: 466 / 948; padding: calc(26 * var(--u)); border-radius: calc(65 * var(--u)); margin-block: 0; }
   .phone::before { left: 50%; top: calc(9 * var(--u)); translate: -50% 0; }
   .phone::after { background: var(--k) 0 calc(178 * var(--u)) / var(--w) calc(34 * var(--u)), var(--k) 0 calc(242 * var(--u)) / var(--w) var(--l), var(--k) 0 calc(322 * var(--u)) / var(--w) var(--l), var(--k) 100% calc(258 * var(--u)) / var(--w) calc(106 * var(--u)); background-repeat: no-repeat; }
-  .board { --u: calc(100cqi / 432); height: auto; padding-top: calc(20 * var(--u)); grid-template-columns: minmax(0, 1fr); }
+  .board { --u: calc(100cqi / 432); overflow: hidden; align-content: start; padding-block: calc(20 * var(--u)) 0; border-radius: 0 0 calc(39 * var(--u)) calc(39 * var(--u)); grid-template-columns: minmax(0, 1fr); }
   .col:first-child { grid-template-rows: auto; }
+  .col:last-child { display: none; }
   .card { gap: calc(11 * var(--u)); }
 }
 @media (max-width: 900px) { .top nav { display: none; } }

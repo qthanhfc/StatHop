@@ -68,9 +68,8 @@ const flyer = (cls, body) => `<div class="fly ${cls}"><div>${body}</div></div>`;
 const qr = "M0 0h7v1h-7zM10 0h3v1h-3zM16 0h1v1h-1zM18 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM11 1h3v1h-3zM15 1h2v1h-2zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h2v1h-2zM14 2h1v1h-1zM18 2h1v1h-1zM20 2h3v1h-3zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM11 3h2v1h-2zM15 3h1v1h-1zM18 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h2v1h-2zM11 4h1v1h-1zM13 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM20 4h3v1h-3zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h8v1h-8zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h7v1h-7zM8 7h1v1h-1zM10 7h2v1h-2zM13 7h1v1h-1zM16 7h1v1h-1zM0 8h1v1h-1zM2 8h5v1h-5zM9 8h1v1h-1zM11 8h2v1h-2zM14 8h1v1h-1zM18 8h5v1h-5zM1 9h4v1h-4zM7 9h2v1h-2zM10 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM23 9h1v1h-1zM2 10h1v1h-1zM6 10h2v1h-2zM9 10h4v1h-4zM15 10h1v1h-1zM17 10h5v1h-5zM23 10h2v1h-2zM0 11h3v1h-3zM4 11h1v1h-1zM7 11h3v1h-3zM12 11h1v1h-1zM14 11h2v1h-2zM18 11h1v1h-1zM24 11h1v1h-1zM0 12h1v1h-1zM2 12h2v1h-2zM6 12h1v1h-1zM8 12h1v1h-1zM10 12h2v1h-2zM15 12h6v1h-6zM22 12h3v1h-3zM0 13h1v1h-1zM7 13h4v1h-4zM12 13h3v1h-3zM16 13h1v1h-1zM19 13h1v1h-1zM21 13h1v1h-1zM23 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM5 14h2v1h-2zM9 14h2v1h-2zM13 14h4v1h-4zM18 14h4v1h-4zM23 14h2v1h-2zM0 15h1v1h-1zM2 15h1v1h-1zM5 15h1v1h-1zM7 15h4v1h-4zM12 15h2v1h-2zM16 15h5v1h-5zM24 15h1v1h-1zM0 16h1v1h-1zM3 16h1v1h-1zM5 16h2v1h-2zM9 16h1v1h-1zM12 16h1v1h-1zM14 16h1v1h-1zM16 16h5v1h-5zM22 16h1v1h-1zM8 17h1v1h-1zM15 17h2v1h-2zM20 17h2v1h-2zM0 18h7v1h-7zM9 18h4v1h-4zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM22 18h3v1h-3zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM11 19h1v1h-1zM14 19h1v1h-1zM16 19h1v1h-1zM20 19h2v1h-2zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h1v1h-1zM8 20h1v1h-1zM10 20h2v1h-2zM15 20h6v1h-6zM22 20h1v1h-1zM24 20h1v1h-1zM0 21h1v1h-1zM2 21h3v1h-3zM6 21h1v1h-1zM8 21h3v1h-3zM12 21h4v1h-4zM17 21h2v1h-2zM20 21h5v1h-5zM0 22h1v1h-1zM2 22h3v1h-3zM6 22h1v1h-1zM8 22h1v1h-1zM13 22h5v1h-5zM21 22h2v1h-2zM24 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM12 23h2v1h-2zM15 23h7v1h-7zM24 23h1v1h-1zM0 24h7v1h-7zM8 24h2v1h-2zM12 24h1v1h-1zM14 24h1v1h-1zM18 24h7v1h-7z";
 const code = `<svg class="qr" viewBox="0 0 25 25" shape-rendering="crispEdges"><path d="${qr}" fill="#07090c" stroke="none"/></svg>`;
 
-// The page inside the phone scrolls to show its lower part. On a narrow page the view also moves from the phone to the PC.
+// The page inside the phone scrolls to show its lower part.
 const scroll = (start, by) => ({ ".pg": ["translate:0 0", [start, start + 0.7, `translate:0 ${-by}p`, "move"]] });
-const PC = "translate:var(--go) 0", HALF = "translate:calc(var(--go)*.5) 0", PHONE = "translate:0 0";
 
 // ---- scenes ----
 export function scenes(t) {
@@ -87,7 +86,7 @@ export function scenes(t) {
       html: pc(studio("device", w.devices, "", `<div class="dvs"><div>${device("new", "iPhone", w.connected, true)}${device("old", "Pixel 9", w.offline)}</div><div class="kd qrc"><div class="en"><b class="t2">${w.pair}</b>${chip("01:30", "n")}</div><span>${w.accessFor}</span><div class="sg"><span class="on1">${w.full}</span><span>${w.filesOnly}</span></div><div class="qrb">${code}</div><ol>${list(w.how, (s) => `<li>${s}</li>`)}</ol>${btn(w.newCode)}</div></div>`))
         + phone("board", ui.clock() + ui.weather + ui.pomodoro() + ui.usage, `${dots(1)}<div class="cam"><div class="see"><div>${w.pair}<div class="qrb">${code}<svg class="frame" viewBox="0 0 132 132" ><path d="M4 36V24A20 20 0 0 1 24 4H36M96 4h12a20 20 0 0 1 20 20v12M128 96v12a20 20 0 0 1-20 20H96M36 128H24a20 20 0 0 1-20-20V96"/></svg></div></div></div><span class="link">${icon("logo", 18)}${w.openLink}</span><i class="sht"></i></div>${finger("f1", 207, 632)}`),
       tracks: {
-        ".ph": ["opacity:0;translate:0 70u", [0.3, 1, "opacity:1;translate:0 0u"]],
+        ".ph": ["opacity:0;scale:.9", [0.3, 0.9, "opacity:1;scale:1"]],
         ".see": ["scale:.86;rotate:-5deg", [1, 2, "scale:1;rotate:0deg", "move"]],
         ".frame": ["opacity:0;scale:1.35", [1.7, 2.2, "opacity:1;scale:1"]],
         ".link": ["opacity:0;scale:.7", [2.4, 2.75, "opacity:1;scale:1"]],
@@ -95,7 +94,6 @@ export function scenes(t) {
         ".cam": ["opacity:1", [3.8, 4.05, "opacity:0", "line"]],
         ".ui>.pg": ["translate:0 40p", [3.8, 4.3, "translate:0 0"]],
         ...all(...["b1", "b2", "b3", "b4", "b5", "b6"].map((b, i) => ({ [`.${b} i`]: ["scale:0 1", [4.2 + i * 0.08, 5.2 + i * 0.08, `scale:${[0.62, 0.46, 0.78, 0.59, 0.37, 0.28][i]} 1`]] }))),
-        ".rig": [PHONE, [5.3, 6.1, PC, "move"]],
         ...pop(".new", 4.6, 0.92),
         ".old": ["translate:0 -176p", [4.4, 4.9, "translate:0 0"]],
       },
@@ -108,7 +106,6 @@ export function scenes(t) {
         + flyer("j", `<span class="tile">${icon("video", 24)}</span>`),
       tracks: {
         ...tap(".f1", 1.3), ...press(".opn", 1.3), ...hop(".j", 1.5, 214, -20),
-        ".rig": [PHONE, [1.7, 2.4, PC, "move"]],
         ".web": ["opacity:0;scale:.4", [2.25, 2.7, "opacity:1;scale:1"]],
         ...pop(".a0", 2.8), ...pop(".a1", 2.95), ...pop(".a2", 3.1), ...pop(".a3", 3.25),
         ".a0": ["opacity:0;scale:.6;outline-color:#7dd3fc00", [2.8, 3.18, "opacity:1;scale:1;outline-color:#7dd3fc00"], [4, 4.2, "opacity:1;scale:1;outline-color:#7dd3fcff"], [5.3, 5.5, "opacity:1;scale:1;outline-color:#7dd3fc00"]],
@@ -134,7 +131,6 @@ export function scenes(t) {
         ...scroll(3, 72),
         ...all(...[0, 1, 2, 3, 4].map((i) => ({ [`.y${i}`]: ["clip-path:inset(0 100% 0 0)", [3.7 + i * 0.25, 4.05 + i * 0.25, "clip-path:inset(0 0 0 0)", "line"]] }))),
         ...tap(".f2", 6), ...press(".mkp", 6), ...hop(".j", 6.2, 110, -180, 40),
-        ".rig": [PHONE, [6.4, 7.1, PC, "move"]],
         ".r1,.r2": ["translate:0 -64p", [6.95, 7.3, "translate:0 0p"]], ".r0": ["opacity:0;translate:0 -40p", [6.95, 7.3, "opacity:1;translate:0 0p"]],
         ".pdfw": ["opacity:0;scale:.4", [8.3, 8.7, "opacity:1;scale:1"]],
         ".ptr": [at(300, 226), [7.4, 8.1, at(362, 142), "move"], [8.15, 8.25, `${at(362, 142)};scale:.86`], [8.3, 8.5, at(362, 142)], [8.8, 9.4, at(175, 125), "move"], [9.6, 10.6, at(298, 125), "move"]],
@@ -155,7 +151,6 @@ export function scenes(t) {
         ...type(".q0t", w.draft[0], 1.1, 0.75), ...type(".q1t", w.draft[1], 1.9, 0.75), ...type(".q2t", w.draft[2], 2.7, 0.45),
         ".cht": ["--n:0", [1.1, 3.15, `--n:${count}`, "line"]],
         ...tap(".f2", 4.1), ...press(".snd", 4.1), ...hop(".j", 4.3, 265, -137, 40),
-        ".rig": [PHONE, [4.4, 5.1, PC, "move"]],
         ".ph0": ["opacity:1", [5.1, 5.12, "opacity:0"]],
         ".car": ["opacity:1", [1.4, 1.42, "opacity:0"], [2, 2.02, "opacity:1"], [2.6, 2.62, "opacity:0"], [3.2, 3.22, "opacity:1"], [3.8, 3.82, "opacity:0"], [4.4, 4.42, "opacity:1"], [5.1, 5.12, "opacity:0"]],
         ...type(".y0", w.draft[0], 5.15, 0.5), ...type(".y1", w.draft[1], 5.65, 0.5), ...type(".y2", w.draft[2], 6.15, 0.35, true),
@@ -169,7 +164,6 @@ export function scenes(t) {
         + times(3, (i) => flyer(`j${i}`, photo(i))) + flyer("j5", '<span class="tile pdf1">PDF</span>'),
       tracks: {
         ...tap(".f1", 1), ...press(".upl", 1),
-        ".rig": [PHONE, [1.5, 2.2, PC, "move"], [5.9, 6.6, PHONE, "move"]],
         ...all(...[0, 1, 2].map((i) => hop(`.j${i}`, 1.2 + i * 0.35, [231, 162, 92][i], 155, 44))),
         ".r0": ["opacity:0;translate:0 -256p", [2, 2.3, "opacity:1;translate:0 -192p"], [2.35, 2.6, "opacity:1;translate:0 -128p"], [2.7, 2.95, "opacity:1;translate:0 -64p"], [5.3, 5.6, "opacity:1;translate:0 0p"]],
         ".r1": ["opacity:0;translate:0 -192p", [2.35, 2.65, "opacity:1;translate:0 -128p"], [2.7, 2.95, "opacity:1;translate:0 -64p"], [5.3, 5.6, "opacity:1;translate:0 0p"]],
@@ -192,7 +186,6 @@ export function scenes(t) {
       html: pc(`${win("play1", w.player, "#7a55d6", `<div class="now1"><div class="art">${icon("music", 40)}</div><div><b>${w.playlist}</b><span>${w.band}</span><div class="pp">${icon("play", 18, "pl")}${icon("pause", 18, "pa")}</div></div><div class="eq">${times(7, (i) => `<i class="v${i % 5}"></i>`)}</div></div><div class="trk">${list(w.tracks, (s, i) => `<div class="${i ? "" : "sel"}"><span class="n">${i + 1}</span><b>${s}</b><span class="n">${["3:32", "4:05", "2:48"][i]}</span></div>`)}</div>`)}<div class="vol">${icon("speaker", 18)}<span class="sl s2"><i></i><u></u></span><b class="n cnt"></b></div><i class="rip"></i>${pointer}`)
         + phone("control", ui.trackpad + ui.media + ui.quick, `${dots(2)}<i class="tap f0"></i>`),
       tracks: {
-        ".rig": [PHONE, [0.5, 1.2, HALF, "move"]],
         ".f0": ["opacity:0;scale:1.6;translate:215p 290p", [0.9, 1.3, "opacity:1;scale:1;translate:215p 290p"], [1.4, 2.1, "opacity:1;scale:1;translate:250p 238p", "move"], [2.2, 2.9, "opacity:1;scale:1;translate:285p 196p", "move"], [3, 3.2, "opacity:0;scale:1.3;translate:285p 196p"], [3.3, 3.45, "opacity:1;scale:.85;translate:285p 196p"], [3.5, 3.8, "opacity:0;scale:1.5;translate:285p 196p"],
           [5, 5.01, "opacity:0;scale:1.5;translate:338p 600p", "now"], [5.1, 5.4, "opacity:1;scale:1;translate:338p 600p"], [5.5, 6.6, "opacity:1;scale:1;translate:272p 600p", "move"], [6.8, 7.6, "opacity:1;scale:1;translate:305p 600p", "move"], [7.8, 8.1, "opacity:0;scale:1.5;translate:305p 600p"]],
         ".ptr": [at(150, 226), [1.4, 2.1, at(180, 152), "move"], [2.2, 2.9, at(213, 82), "move"]],
@@ -211,7 +204,6 @@ export function scenes(t) {
       html: `<div class="pc"><div class="scr">${ui.desk}<div class="lvb"><i></i><b>${w.controlling}</b><span class="n">0:42</span><em>${w.stop}</em></div></div></div>`
         + `<div class="ph land"><div class="ui">${ui.screenPage}${finger("f1", 98, 66)}<i class="tap z1"></i><i class="tap z2"></i></div></div>`,
       tracks: {
-        ".rig": [PHONE, [1.8, 2.5, PC, "move"], [3.4, 4.1, PHONE, "move"]],
         ...tap(".f1", 1.3),
         ".ptr": ["translate:300p 180p", [1.25, 1.4, "translate:80p 48p", "move"]],
         ".rip": ["opacity:0;scale:.3;translate:82p 50p", [1.35, 1.4, "opacity:1;scale:.3;translate:82p 50p"], [1.4, 1.8, "opacity:0;scale:1.6;translate:82p 50p"]],
@@ -236,7 +228,6 @@ ${widget(w.groups[0][1][0], `<b class="n">22:05</b><span>${w.shortDate}</span>`,
         + `<div class="ph land"><div class="ui"><div class="bd"><div>${ui.clock()}${ui.weather}${ui.pomodoro()}</div><div class="slot1">${ui.usage}</div><div>${ui.computer()}${ui.vps()}</div></div></div></div>`
         + flyer("j", `<span class="tile">${icon("board", 24)}</span>`),
       tracks: {
-        ".rig": [PHONE, [6, 6.7, PC, "move"]],
         ".ptr": [at(300, 240), [0.5, 1.3, at(192, 196), "move"], [1.6, 2.7, at(392, 170), "move"], [3.7, 4.5, at(505, 44), "move"], [4.7, 4.8, `${at(505, 44)};scale:.86`], [4.85, 5.05, at(505, 44)]],
         ".drag": [`opacity:0;${at(149, 185)}`, [1.4, 1.55, `opacity:1;${at(149, 185)}`], [1.6, 2.7, `opacity:1;${at(349, 159)}`, "move"], [2.8, 2.95, `opacity:0;${at(349, 159)}`]],
         ".src": ["opacity:1", [1.4, 1.6, "opacity:.45"], [2.8, 3, "opacity:1"]],
@@ -256,7 +247,6 @@ ${widget(w.groups[0][1][0], `<b class="n">22:05</b><span>${w.shortDate}</span>`,
       tracks: {
         ".dc i": ["scale:.82 1", [0.8, 3.6, "scale:.904 1", "line"]],
         ".gb": ["--n:763", [0.8, 3.6, "--n:842", "line"]],
-        ".rig": [PHONE, [3.2, 3.9, PC, "move"]],
         ".rl0": ["background-color:#7dd3fc00", [3.7, 3.9, "background-color:#7dd3fc1f"], [5.6, 6.2, "background-color:#7dd3fc00"]],
         ".l0": ["opacity:1", [3.8, 3.9, "opacity:0"]], ".l1": ["opacity:0", [3.8, 4, "opacity:1"]],
         ".toast": ["opacity:0;translate:110% 0", [4, 4.5, "opacity:1;translate:0 0"]],
