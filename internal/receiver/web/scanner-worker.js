@@ -18,7 +18,7 @@ function convexHull(points) {
   function side(ordered) {
     const hull = [];
     for (const point of ordered) {
-      while (hull.length > 1 && cross(hull.at(-2), hull.at(-1), point) <= 0) hull.pop();
+      while (hull.length > 1 && cross(hull[hull.length - 2], hull[hull.length - 1], point) <= 0) hull.pop();
       hull.push(point);
     }
     hull.pop();
