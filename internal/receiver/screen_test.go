@@ -370,6 +370,39 @@ func TestRememberedPhonesSignTheRequestAndCanBeTrusted(t *testing.T) {
 	if reply := phone.input(`[{"kind":"click","button":"left"}]`); reply.Result != "view_only" || len(windows.events) != 0 {
 		t.Fatal(reply)
 	}
+	// The phone lay locked for a while and comes back by itself. It goes on only
+	// while its last touch is not too long ago.
+	windows.with(func() { windows.settings.Idle = 5 * time.Minute })
+	away := func(since time.Duration) *httptest.ResponseRecorder {
+		t.Helper()
+		s.StopScreen()
+		phone.start()
+		phone.poll()
+		s.screen.mu.Lock()
+		s.screen.view.expires = time.Now()
+		s.armScreenLocked(s.screen.view)
+		s.screen.grant.until, s.screen.grant.lastTouch = time.Now(), time.Now().Add(-since)
+		s.screen.mu.Unlock()
+		return phone.request("start", phone.resumeBody())
+	}
+	if response := away(6 * time.Minute); response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), `"idle"`) {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	if _, watching := s.ScreenViewing(); watching {
+		t.Fatal("the picture came back without a touch")
+	}
+	if response := away(4 * time.Minute); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"active"`) {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	s.screen.mu.Lock()
+	if time.Since(s.screen.view.lastTouch) < 4*time.Minute {
+		t.Error("opening the phone counts as a touch")
+	}
+	s.screen.mu.Unlock()
+	windows.with(func() { windows.settings.Idle = 0 })
+	if response := away(5 * time.Hour); response.Code != http.StatusOK {
+		t.Fatal("stopped although the PC chose to never stop")
+	}
 	s.StopScreen()
 	windows.with(func() { windows.settings.AlwaysAsk = true })
 	if reply := phone.start(); reply.Result != "pending" || windows.asked[1].CanTrust {

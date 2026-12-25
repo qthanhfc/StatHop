@@ -514,7 +514,7 @@ const studioEnglishLabels = {
   "Chưa có điện thoại nào": "None yet",
   "Hỏi lại từ đầu": "Ask them again",
   "Tự dừng khi không thao tác": "Stop when idle",
-  "Tính từ lần chạm cuối trên điện thoại": "Counts from the last touch on the phone",
+  "Dừng lần xem đang mở, tính từ lần chạm cuối trên điện thoại": "Ends the current view, counted from the last touch on the phone",
   "15 phút": "15 minutes",
   "Không tự dừng": "Never stop",
   "Chất lượng hình": "Picture quality",
