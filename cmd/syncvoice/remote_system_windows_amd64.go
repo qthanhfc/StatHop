@@ -15,6 +15,7 @@ import (
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
 	"syncvoice/internal/receiver"
+	"syncvoice/internal/running"
 )
 
 var remoteLockWorkStation = user32.NewProc("LockWorkStation")
@@ -39,6 +40,19 @@ func (m *remoteMedia) runSystem(action receiver.MediaAction) bool {
 		return m.cancelShutdown()
 	}
 	return false
+}
+
+// running lists open apps and scripts for a phone. Hiding personal details also
+// hides the names of scripts.
+func (d *desktop) running() (running.Report, error) {
+	report, err := running.Now()
+	if err != nil {
+		d.logger().Warn("running programs not read", "error", err)
+	}
+	if d.currentPhoneOptions().display.Private {
+		report = report.Private()
+	}
+	return report, err
 }
 
 const shutdownDelay = 30 * time.Second

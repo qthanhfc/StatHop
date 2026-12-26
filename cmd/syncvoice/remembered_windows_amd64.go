@@ -70,7 +70,7 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 		FilePicker:        receiver.FilePickerOptions{Capture: captureWindowsFilePicker},
 		Trackpad:          d.trackpad.options(),
 		Screen:            d.screenOptions(),
-		Media:             d.mediaApps.mediaOptions(d.editor, &d.remoteMedia),
+		Media:             d.mediaApps.mediaOptions(d.editor, &d.remoteMedia, d.running),
 		RemoteLAN:         network.Subnet,
 		OutboundFiles:     true,
 		Dashboard:         d.phoneDashboard,

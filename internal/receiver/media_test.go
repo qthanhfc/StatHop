@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"syncvoice/internal/running"
 )
 
 func TestMediaShortcutRequiresConfiguredConfirmation(t *testing.T) {
@@ -333,4 +335,40 @@ func TestMicrophoneMuteFollowsPermissionSettingAndDevice(t *testing.T) {
 	if len(actions) != 3 {
 		t.Fatal(actions)
 	}
+}
+
+func TestOnlyAPhoneThatMayShutDownSeesWhatIsRunning(t *testing.T) {
+	s := newServer(testAddress, "PC", nil, nil)
+	defer s.Close()
+	allowed, failed := false, error(nil)
+	s.options.Media = MediaOptions{
+		Playback:        func(MediaAction) bool { return true },
+		SystemAvailable: func(action MediaAction) bool { return allowed && action == MediaSystemShutdown },
+		System:          func(MediaAction) bool { return true },
+		Running: func() (running.Report, error) {
+			return running.Report{Apps: []running.App{{Name: "Word", Windows: 2, Unsaved: true}}, Scripts: []running.Script{{Name: "train.py", Kind: "Python", Seconds: 60}}}, failed
+		},
+	}
+	assertStatus(t, request(s, "GET", "/api/media/running", phoneToken, ""), http.StatusUnauthorized)
+	assertStatus(t, pairRequest(s, qrCode(t, s), phoneToken), http.StatusOK)
+	id := s.Devices()[0].ID
+	access := func(rights Access) {
+		t.Helper()
+		if err := s.SetDeviceAccess(id, rights); err != nil {
+			t.Fatal(err)
+		}
+	}
+	access(UseMedia | UseInput)
+	assertStatus(t, request(s, "GET", "/api/media/running", phoneToken, ""), http.StatusNotFound)
+	allowed = true
+	reply := request(s, "GET", "/api/media/running", phoneToken, "")
+	assertStatus(t, reply, http.StatusOK)
+	if want := `{"apps":[{"name":"Word","windows":2,"unsaved":true}],"scripts":[{"name":"train.py","kind":"Python","seconds":60}]}`; strings.TrimSpace(reply.Body.String()) != want {
+		t.Fatal(reply.Body.String())
+	}
+	access(UseMedia)
+	assertStatus(t, request(s, "GET", "/api/media/running", phoneToken, ""), http.StatusForbidden)
+	access(UseMedia | UseInput)
+	failed = http.ErrAbortHandler
+	assertStatus(t, request(s, "GET", "/api/media/running", phoneToken, ""), http.StatusServiceUnavailable)
 }

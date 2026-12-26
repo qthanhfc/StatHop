@@ -337,7 +337,7 @@ const orientation = phoneOrientation();
 // The dashboard has the board, the calendar to its left and, when the PC has
 // prices, the market to the left of that.
 let homePage = "board", marketOffered = false;
-const navigation = phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen: () => calendar.busy || market.busy, screen: screenView, setDashboard(visible, page = "board") {
+const navigation = phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen: () => calendar.busy || market.busy || media.asking, screen: screenView, setDashboard(visible, page = "board") {
   preferDashboard = visible;
   homePage = page;
   renderForm();

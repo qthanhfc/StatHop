@@ -376,6 +376,7 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	server.mux.HandleFunc("GET /api/media/cover", server.mediaCover)
 	server.mux.HandleFunc("GET /api/media/capture/{sequence}", server.mediaCapture)
 	server.mux.HandleFunc("GET /api/media", server.mediaInfo)
+	server.mux.HandleFunc("GET /api/media/running", server.mediaRunning)
 	server.mux.HandleFunc("POST /api/media/actions", server.mediaAction)
 	server.mux.HandleFunc("GET /api/media/actions/{sequence}", server.mediaActionStatus)
 	server.mux.HandleFunc("GET /api/media/apps/{id}/icon", server.mediaAppIcon)

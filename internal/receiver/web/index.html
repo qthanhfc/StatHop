@@ -795,6 +795,18 @@
       <p class="cal-problem" id="cal-sheet-problem" role="alert" hidden></p>
     </div>
   </dialog>
+  <dialog class="cal-sheet run-sheet" id="run-sheet" aria-labelledby="run-title">
+    <div class="cal-sheet-body">
+      <header><h2 id="run-title"></h2><button class="cal-icon" id="run-close" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <p id="run-lead" role="status"></p>
+      <h3 id="run-scripts-title" hidden></h3>
+      <ul id="run-scripts"></ul>
+      <h3 id="run-apps-title" hidden></h3>
+      <ul id="run-apps"></ul>
+      <p class="cal-muted" id="run-note" hidden></p>
+      <div class="run-actions"><button id="run-lock" type="button" hidden></button><button id="run-go" type="button"></button></div>
+    </div>
+  </dialog>
   <dialog class="cal-sheet mk-sheet" id="mk-sheet" aria-labelledby="mk-sheet-title">
     <div class="cal-sheet-body">
       <header><h2><span id="mk-sheet-title"></span> <small id="mk-sheet-name"></small></h2><button class="cal-icon" id="mk-sheet-close" type="button" aria-label="Đóng" data-en-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>

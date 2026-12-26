@@ -3739,40 +3739,92 @@ test("media displays available timeline values independently", async () => {
 });
 
 test("system controls respect PC settings and ask before shutdown", async () => {
-  const polls = [], actions = [], prompts = [];
-  let allowLock = false, approve = false;
+  const polls = [], actions = [], checks = [];
+  let allowLock = false, running = [{apps:[],scripts:[]}];
   const phone = loadPhone(async (path, options) => {
     if (path === "/api/session") return response({name:"PC",next:1,media:true});
     if (path === "/api/media") return response({next:1,playback:true,system:{system_lock:allowLock,system_shutdown:true}});
+    if (path === "/api/media/running") return response(...running);
     if (path === "/api/media/actions") {
       actions.push(JSON.parse(options.body));
       return response({result:"requested",next:actions.length+1});
     }
     throw new Error(path);
-  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
-  phone.window.confirm = message => { prompts.push(message); return approve; };
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); if (delay===4000) checks.push(fn); }});
+  phone.window.confirm = () => { throw new Error("The sheet asks"); };
   await phone.ready;
   phone["mode-control"].dispatch("click");
   await polls.shift()();
   assert.equal(phone["sys-lock"].disabled,true);
   await phone["sys-shutdown"].dispatch("click");
+  const run = name => phone["run-" + name];
+  assert.equal(run("sheet").open, true);
+  assert.equal(run("go").disabled, true, "The answer waits for the check");
+  await settle();
+  assert.equal(run("lead").textContent, "Không thấy ứng dụng hay script nào đang mở.");
+  assert.equal(run("lock").hidden, true);
+  assert.equal(run("scripts-title").hidden, true);
+  // Something starts while the sheet is open.
+  running = [{apps:[{name:"Word",windows:2,unsaved:true},{name:"Zalo",windows:1}],scripts:[{name:"npm run dev",kind:"Node.js",seconds:7300},{name:"ffmpeg",seconds:59},{kind:"PowerShell",seconds:180}],moreScripts:4}];
+  await checks.shift()();
+  assert.match(run("lead").textContent, /không hỏi lưu.* 1 ứng dụng có thể có tệp chưa lưu\.$/);
+  assert.equal(run("lead").dataset.state, "warning");
+  assert.equal(run("scripts-title").textContent, "Script và lệnh đang chạy (7)");
+  assert.deepEqual(run("scripts").children.map(row => words(row).join("|")), ["npm run dev|Node.js · đã chạy 2 giờ","ffmpeg|Lệnh trong terminal · vừa chạy","Lệnh PowerShell|đã chạy 3 phút","và 4 mục khác"]);
+  assert.deepEqual(run("apps").children.map(row => words(row).join("|")), ["Word|2 cửa sổ|Có thể chưa lưu","Zalo"]);
+  await run("close").dispatch("click");
+  assert.equal(run("sheet").open, false);
+  const before = checks.length;
+  await checks.shift()?.();
+  assert.equal(checks.length, Math.max(0, before - 1), "A closed sheet stops checking");
   assert.equal(actions.length,0);
-  assert.match(prompts[0],/30/);
-  approve = true;
   await phone["sys-shutdown"].dispatch("click");
+  await settle();
+  await run("go").dispatch("click");
+  assert.equal(run("sheet").open, false);
   assert.equal(actions[0].action,"system_shutdown");
   assert.equal(actions[0].confirmed,true);
   allowLock = true;
   await polls.shift()();
   assert.equal(phone["sys-lock"].disabled,false);
   await phone["sys-lock"].dispatch("click");
+  await settle();
   assert.equal(actions[1].action,"system_lock");
+  assert.equal(phone["media-status"].textContent, "Đã khóa máy. Vẫn đang chạy: npm run dev, ffmpeg, Lệnh PowerShell và 4 script khác. 2 ứng dụng vẫn mở.");
+});
+
+test("a failed check still lets the PC sleep, and locking is offered instead", async () => {
+  const polls = [], actions = [];
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:actions.length+1,playback:true,system:{system_lock:true,system_sleep:true}});
+    if (path === "/api/media/running") return response({error:"running_unavailable"}, 503);
+    if (path === "/api/media/actions") { actions.push(JSON.parse(options.body)); return response({result:"requested",next:actions.length+1}); }
+    throw new Error(path);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  await phone["sys-sleep"].dispatch("click");
+  await settle();
+  assert.match(phone["run-lead"].textContent, /Chưa kiểm tra được/);
+  assert.equal(phone["run-go"].textContent, "Cho máy ngủ");
+  assert.equal(phone["run-lock"].hidden, false);
+  await phone["run-lock"].dispatch("click");
+  await settle();
+  assert.deepEqual(actions.map(item => item.action), ["system_lock"]);
+  assert.equal(phone["media-status"].textContent, "Đã khóa máy.");
+  await phone["sys-sleep"].dispatch("click");
+  await settle();
+  await phone["run-go"].dispatch("click");
+  assert.deepEqual([actions[1].action, actions[1].confirmed], ["system_sleep", true]);
 });
 
 test("a requested shutdown can be cancelled from the same button", async () => {
   const polls = [], actions = []; let left = 0;
   const phone = loadPhone(async (path, options) => {
     if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media/running") return response({apps:[],scripts:[]});
     if (path === "/api/media") return response({next:actions.length+1,playback:true,shutdownIn:left,system:{system_shutdown:true,system_cancel_shutdown:left>0}});
     if (path === "/api/media/actions") {
       actions.push(JSON.parse(options.body));
@@ -3780,20 +3832,21 @@ test("a requested shutdown can be cancelled from the same button", async () => {
     }
     throw new Error(path);
   }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
-  phone.window.confirm = () => true;
   await phone.ready;
   phone["mode-control"].dispatch("click");
   await polls.shift()();
   const button = phone["sys-shutdown"];
   assert.equal(button.textContent, "Tắt máy");
   await button.dispatch("click");
+  await settle();
+  await phone["run-go"].dispatch("click");
   assert.match(button.textContent, /^Hủy tắt máy · 30 giây$/);
   left = 12;
   await polls.shift()();
   assert.match(button.textContent, /^Hủy tắt máy · 12 giây$/);
   assert.equal(button.disabled, false);
-  phone.window.confirm = () => { throw new Error("Cancelling should not ask"); };
   await button.dispatch("click");
+  assert.equal(phone["run-sheet"].open, false, "Cancelling should not ask");
   assert.deepEqual(actions.map(item => item.action), ["system_shutdown", "system_cancel_shutdown"]);
   assert.equal(button.textContent, "Tắt máy");
   assert.match(phone["media-status"].textContent, /Đã hủy tắt máy/);

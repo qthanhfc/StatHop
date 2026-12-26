@@ -75,6 +75,126 @@ function phoneMedia({ language, request, token, unauthorized }) {
   let captureURL = "";
   let shutdownEnds = 0, shutdownTick = null;
   const shutdown = document.querySelector("#sys-shutdown");
+  // What is open on the PC: asked before it sleeps or shuts down, and after it
+  // was locked, because everything goes on running behind the lock screen.
+  const run = name => document.querySelector("#run-" + name), sheet = run("sheet");
+  let open = null, openProblem = false, asked = "", askTimer = null, reading = 0;
+  const say = (vi, en) => language.english ? en : vi;
+
+  async function readOpen() {
+    const turn = ++reading;
+    let next = null;
+    try {
+      const { status, data } = await request("/api/media/running");
+      if (status === 200 && Array.isArray(data.apps) && Array.isArray(data.scripts)) next = data;
+    } catch { /* The sheet says that the check failed. */ }
+    if (turn !== reading) return;
+    open = next;
+    openProblem = !next;
+    render();
+    if (asked) askTimer = setTimeout(readOpen, 4000);
+  }
+  function stopReading() {
+    reading++;
+    clearTimeout(askTimer);
+    askTimer = null;
+  }
+  function ask(action) {
+    stopReading();
+    asked = action;
+    open = null;
+    openProblem = false;
+    renderAsk();
+    sheet.showModal();
+    void readOpen();
+  }
+  function ran(seconds) {
+    const minutes = Math.floor(seconds / 60), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
+    if (!(minutes > 0)) return say("vừa chạy", "just started");
+    if (days > 0) return say("đã chạy " + days + " ngày", "running for " + days + (days > 1 ? " days" : " day"));
+    if (hours > 0) return say("đã chạy " + hours + " giờ", "running for " + hours + (hours > 1 ? " hours" : " hour"));
+    return say("đã chạy " + minutes + " phút", "running for " + minutes + " min");
+  }
+  const scriptTitle = item => item.name || say("Lệnh ", "Command in ") + item.kind;
+  function openRow(title, detail, unsaved) {
+    const row = document.createElement("li"), text = document.createElement("span"), name = document.createElement("strong");
+    name.textContent = title;
+    text.append(name);
+    if (detail) {
+      const small = document.createElement("small");
+      small.textContent = detail;
+      text.append(small);
+    }
+    row.append(text);
+    if (unsaved) {
+      const mark = document.createElement("span");
+      mark.className = "run-unsaved";
+      mark.textContent = say("Có thể chưa lưu", "Maybe unsaved");
+      row.append(mark);
+    }
+    return row;
+  }
+  function moreRow(count) {
+    if (!(count > 0)) return [];
+    const row = document.createElement("li");
+    row.className = "run-more";
+    row.textContent = say("và " + count + " mục khác", "and " + count + " more");
+    return [row];
+  }
+  function renderAsk() {
+    if (!asked) return;
+    const off = asked === "system_shutdown", scripts = open?.scripts ?? [], apps = open?.apps ?? [];
+    run("title").textContent = off ? say("Tắt máy tính?", "Shut down the PC?") : say("Cho máy tính ngủ?", "Put the PC to sleep?");
+    run("close").setAttribute("aria-label", say("Đóng", "Close"));
+    const some = scripts.length + apps.length > 0, unsaved = apps.filter(item => item.unsaved).length;
+    const lead = openProblem ? say("Chưa kiểm tra được chương trình đang chạy. Hãy nhớ lưu việc đang làm.", "Could not check what is running. Remember to save your work.") :
+      !open ? say("Đang kiểm tra chương trình đang chạy…", "Checking what is running…") :
+      !some ? say("Không thấy ứng dụng hay script nào đang mở.", "No open apps or scripts were found.") :
+      off ? say("Windows sẽ đóng tất cả mà không hỏi lưu. Việc chưa lưu sẽ mất.", "Windows will close everything without asking to save. Unsaved work will be lost.") +
+        (unsaved ? say(" " + unsaved + " ứng dụng có thể có tệp chưa lưu.", " " + unsaved + (unsaved > 1 ? " apps" : " app") + " may have unsaved files.") : "") :
+      say("Mọi thứ sẽ tạm dừng và chạy tiếp khi máy thức dậy.", "Everything pauses and goes on when the PC wakes up.");
+    if (run("lead").textContent !== lead) run("lead").textContent = lead;
+    run("lead").dataset.state = openProblem || off && some ? "warning" : "";
+    run("scripts-title").hidden = !scripts.length;
+    run("scripts-title").textContent = say("Script và lệnh đang chạy", "Running scripts and commands") + " (" + (scripts.length + (open?.moreScripts || 0)) + ")";
+    run("scripts").replaceChildren(...scripts.map(item => openRow(scriptTitle(item),
+      [item.name ? item.kind || say("Lệnh trong terminal", "Terminal command") : "", ran(item.seconds)].filter(Boolean).join(" · "))), ...moreRow(open?.moreScripts));
+    run("apps-title").hidden = !apps.length;
+    run("apps-title").textContent = say("Ứng dụng đang mở", "Open apps") + " (" + (apps.length + (open?.moreApps || 0)) + ")";
+    run("apps").replaceChildren(...apps.map(item => openRow(item.name, item.windows > 1 ? item.windows + say(" cửa sổ", " windows") : "", item.unsaved)), ...moreRow(open?.moreApps));
+    run("note").hidden = !open;
+    run("note").textContent = say("Danh sách không gồm dịch vụ nền của Windows. Không phải ứng dụng nào cũng báo tệp chưa lưu.",
+      "Windows background services are not listed. Not every app reports unsaved files.");
+    run("go").textContent = off ? say("Tắt máy sau 30 giây", "Shut down in 30 s") : say("Cho máy ngủ", "Sleep");
+    run("go").dataset.danger = String(off);
+    run("go").disabled = !open && !openProblem;
+    run("lock").textContent = say("Chỉ khóa máy", "Only lock");
+    run("lock").hidden = !info?.system?.system_lock;
+  }
+  // answer closes the sheet and does what was chosen.
+  function answer(action) {
+    if (!asked) return;
+    sheet.close();
+    return send(action, undefined, action !== "system_lock");
+  }
+  run("go").addEventListener("click", () => { if (!run("go").disabled) return answer(asked); });
+  run("lock").addEventListener("click", () => answer("system_lock"));
+  run("close").addEventListener("click", () => sheet.close());
+  sheet.addEventListener("click", event => { if (event.target === sheet) sheet.close(); });
+  sheet.addEventListener("close", () => {
+    asked = "";
+    stopReading();
+  });
+  function lockedText() {
+    const scripts = open?.scripts ?? [], apps = (open?.apps.length ?? 0) + (open?.moreApps ?? 0);
+    const text = [say("Đã khóa máy.", "PC locked.")];
+    if (scripts.length) {
+      const rest = scripts.length + (open.moreScripts || 0) - 3;
+      text.push(say("Vẫn đang chạy: ", "Still running: ") + scripts.slice(0, 3).map(scriptTitle).join(", ") + (rest > 0 ? say(" và " + rest + " script khác", " and " + rest + " more") : "") + ".");
+    }
+    if (apps) text.push(say(apps + " ứng dụng vẫn mở.", apps + (apps > 1 ? " apps stay open." : " app stays open.")));
+    return text.join(" ");
+  }
 
   function clearCapture() {
     if (captureURL) URL.revokeObjectURL(captureURL);
@@ -205,7 +325,8 @@ function phoneMedia({ language, request, token, unauthorized }) {
     if (renderShutdown()) shutdown.disabled = !enabled || locked;
     check.hidden = !enabled || pending === null;
     check.disabled = busy;
-    const text = language.text(info?.paused && pending === null ? "mediaStoppedByPC" : message);
+    renderAsk();
+    const text = message === "mediaLocked" ? lockedText() : language.text(info?.paused && pending === null ? "mediaStoppedByPC" : message);
     if (status.textContent !== text) status.textContent = text;
     status.hidden = !text;
     status.dataset.state = messageState;
@@ -402,7 +523,13 @@ function phoneMedia({ language, request, token, unauthorized }) {
       if (info && Number.isInteger(data.volume)) info.volume = data.volume;
       if (info && typeof data.muted === "boolean") info.muted = data.muted;
       if (info && typeof data.micMuted === "boolean") info.micMuted = data.micMuted;
-      message = action === "system_cancel_shutdown" && data.result === "requested" ? "mediaShutdownCancelled" : outcomes[data.result];
+      message = data.result !== "requested" ? outcomes[data.result] :
+        { system_cancel_shutdown: "mediaShutdownCancelled", system_lock: "mediaLocked" }[action] || outcomes.requested;
+      if (message === "mediaLocked") {
+        stopReading();
+        open = null;
+        void readOpen();
+      }
       messageState = ["unavailable", "conflict", "launch_failed", "app_unavailable"].includes(data.result) ? "error" : "ready";
     } catch {
       if (version === generation) {
@@ -428,9 +555,9 @@ function phoneMedia({ language, request, token, unauthorized }) {
   for (const [id, action] of systemButtons) document.querySelector("#" + id).addEventListener("click", () => {
     if (document.querySelector("#" + id).disabled) return;
     if (action === "system_shutdown" && shutdown.dataset.cancel === "true") return send("system_cancel_shutdown");
-    const confirm = action === "system_sleep" || action === "system_shutdown" || action === "system_capture";
-    const prompt = action === "system_shutdown" ? (language.english ? "Shut down the PC in 30 seconds?" : "Tắt máy tính sau 30 giây?") : action === "system_capture" ? (language.english ? "Capture the PC screens?" : "Chụp các màn hình máy tính?") : (language.english ? "Put the PC to sleep?" : "Cho máy tính ngủ?");
-    if (confirm && !window.confirm(prompt)) return;
+    if (action === "system_shutdown" || action === "system_sleep") return ask(action);
+    const confirm = action === "system_capture";
+    if (confirm && !window.confirm(say("Chụp các màn hình máy tính?", "Capture the PC screens?"))) return;
     return send(action, undefined, confirm);
   });
   seek.addEventListener("change", () => { if (!seek.disabled) return send("seek", undefined, false, Number(seek.value)); });
@@ -460,6 +587,8 @@ function phoneMedia({ language, request, token, unauthorized }) {
   language.onChange(render);
   render();
   return {
+    // An open sheet keeps the page from being swiped away.
+    get asking() { return sheet.open === true; },
     update(paired, capability) {
       const session = token();
       if (connected === paired && supported === capability && owner === session) return;
@@ -470,6 +599,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
       connected = paired;
       supported = capability;
       generation++;
+      if (asked) sheet.close();
       clearCover();
       clearCapture();
       info = null;
@@ -486,6 +616,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
       if (visible === value) return;
       visible = value;
       if (!value) clearCover();
+      if (!value && asked) sheet.close();
       swipe = null;
       schedule();
     },

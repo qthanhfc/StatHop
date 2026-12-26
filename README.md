@@ -201,7 +201,7 @@ Open **OCR** and take a photo of each page, or import pictures with **+**. Check
 
 ### Control
 
-Drag to move the pointer, tap to click, and use two fingers to scroll or right-click. The same tab has media controls, app shortcuts and buttons to lock, mute, capture, sleep or shut down the PC. Sleep and shutdown ask for confirmation.
+Drag to move the pointer, tap to click, and use two fingers to scroll or right-click. The same tab has media controls, app shortcuts and buttons to lock, mute, capture, sleep or shut down the PC. Before sleep and shutdown, the phone lists the apps and scripts that are open on the PC, how long each script has been running, and apps whose window shows an unsaved file. A shutdown closes everything without asking to save. After a lock, the phone says what goes on running. StatHop reads only names, never window titles or whole command lines, and does not list Windows background services.
 
 **Mute mic** silences every microphone of the PC at once, whichever one your meeting uses. The button is red while they are muted. **Unmute mic** turns on again only those that StatHop muted. The meeting app itself may still show its own microphone button as on.
 
