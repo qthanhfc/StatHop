@@ -101,7 +101,7 @@ func (s *windowsMediaSettings) launch(id string) receiver.MediaLaunchResult {
 	return receiver.MediaLaunchRequested
 }
 
-func (s *windowsMediaSettings) mediaOptions(editor *windowsEditTracker, settings *remoteMedia, open func() (running.Report, error)) receiver.MediaOptions {
+func (s *windowsMediaSettings) mediaOptions(editor *windowsEditTracker, settings *remoteMedia, open func() (running.Report, error), private func() bool) receiver.MediaOptions {
 	return receiver.MediaOptions{
 		Playback: func(action receiver.MediaAction) bool { return settings.play(editor, action) },
 		Audio: func(action receiver.MediaAction) (receiver.MediaAudioState, bool) {
@@ -119,8 +119,16 @@ func (s *windowsMediaSettings) mediaOptions(editor *windowsEditTracker, settings
 		SystemAvailable: settings.systemAllowed,
 		System:          settings.runSystem,
 		ShutdownIn:      settings.shutdownIn,
-		Capture:         captureRemoteScreen,
-		Running:         open,
-		Apps:            s.apps, Icon: s.icon, Launch: s.launch,
+		ShutdownLater:   settings.shutdownLater,
+		ShutdownWait: func() *running.Wait {
+			wait := settings.shutdownWait()
+			if wait != nil && private() {
+				wait.Scripts = running.Report{Scripts: wait.Scripts}.Private().Scripts
+			}
+			return wait
+		},
+		Capture: captureRemoteScreen,
+		Running: open,
+		Apps:    s.apps, Icon: s.icon, Launch: s.launch,
 	}
 }

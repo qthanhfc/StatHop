@@ -3820,6 +3820,75 @@ test("a failed check still lets the PC sleep, and locking is offered instead", a
   assert.deepEqual([actions[1].action, actions[1].confirmed], ["system_sleep", true]);
 });
 
+test("a shutdown can wait for the running scripts", async () => {
+  const actions = [], polls = [], checks = [];
+  let wait = null, left = 0, later = true;
+  let scripts = [{id:"a1-1",name:"npm run dev",kind:"Node.js",seconds:7300},{id:"b2-2",name:"resize.py",kind:"Python",seconds:90}];
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:actions.length+1,playback:true,shutdownIn:left,shutdownWait:wait || undefined,system:{system_shutdown:true,system_shutdown_later:later,system_cancel_shutdown:Boolean(wait)}});
+    if (path === "/api/media/running") return response({apps:[],scripts});
+    if (path === "/api/media/actions") {
+      actions.push(JSON.parse(options.body));
+      return response({result:"requested",next:actions.length+1});
+    }
+    throw new Error(path);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); if (delay===4000) checks.push(fn); }});
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  const run = name => phone["run-" + name], button = phone["sys-shutdown"], text = phone["sys-shutdown-text"], line = phone["sys-wait"];
+  await button.dispatch("click");
+  await settle();
+  assert.equal(run("later").hidden, false);
+  assert.equal(run("later").textContent, "Tắt sau khi chạy xong");
+  assert.equal(run("go").textContent, "Tắt luôn");
+  const rows = [...run("scripts").children], box = row => row.children[0].children[0];
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every(row => box(row).checked), "Everything is waited for at first");
+  for (const row of rows) { box(row).checked = false; await box(row).dispatch("change"); }
+  assert.equal(run("later").disabled, true, "Nothing is left to wait for");
+  box(rows[1]).checked = true;
+  await box(rows[1]).dispatch("change");
+  assert.equal(run("later").textContent, "Tắt sau khi chạy xong (1)");
+  // An update keeps the rows and the choice.
+  scripts = [{...scripts[0],seconds:7400},{...scripts[1],seconds:180}];
+  await checks.shift()();
+  assert.ok([...run("scripts").children].every((row, at) => row === rows[at]));
+  assert.equal(box(rows[0]).checked, false);
+  await run("later").dispatch("click");
+  assert.equal(run("sheet").open, false);
+  assert.deepEqual([actions[0].action, actions[0].confirmed, actions[0].except], ["system_shutdown_later", true, "a1-1"]);
+  assert.equal(text.textContent, "Hủy hẹn tắt máy");
+  assert.equal(line.hidden, false);
+  assert.equal(line.textContent, "Khi chạy xong: resize.py");
+  assert.equal(phone["media-status"].textContent, "Đã hẹn tắt máy.");
+  // The PC knows best, also after a phone was away.
+  wait = {count:5,scripts:[{name:"resize.py",kind:"Python"},{kind:"PowerShell"}]};
+  await polls.shift()();
+  assert.equal(line.textContent, "Khi chạy xong: resize.py, Lệnh PowerShell và 3 mục khác");
+  wait = {count:0};
+  await polls.shift()();
+  assert.equal(line.textContent, "Đã chạy xong, máy sắp tắt");
+  wait = null; left = 60;
+  await polls.shift()();
+  assert.equal(line.hidden, true);
+  assert.match(text.textContent, /^Hủy tắt máy · 60 giây$/);
+  left = 0; wait = {count:1,scripts:[{name:"resize.py"}]};
+  await polls.shift()();
+  await button.dispatch("click");
+  assert.equal(actions[1].action, "system_cancel_shutdown");
+  assert.equal(line.hidden, true);
+  assert.equal(text.textContent, "Tắt máy");
+  // An older PC cannot wait.
+  later = false; wait = null;
+  await polls.shift()();
+  await button.dispatch("click");
+  await settle();
+  assert.equal(run("later").hidden, true);
+  assert.equal(run("go").textContent, "Tắt máy sau 30 giây");
+});
+
 test("a requested shutdown can be cancelled from the same button", async () => {
   const polls = [], actions = []; let left = 0;
   const phone = loadPhone(async (path, options) => {
@@ -3835,20 +3904,20 @@ test("a requested shutdown can be cancelled from the same button", async () => {
   await phone.ready;
   phone["mode-control"].dispatch("click");
   await polls.shift()();
-  const button = phone["sys-shutdown"];
-  assert.equal(button.textContent, "Tắt máy");
+  const button = phone["sys-shutdown"], text = phone["sys-shutdown-text"];
+  assert.equal(text.textContent, "Tắt máy");
   await button.dispatch("click");
   await settle();
   await phone["run-go"].dispatch("click");
-  assert.match(button.textContent, /^Hủy tắt máy · 30 giây$/);
+  assert.match(text.textContent, /^Hủy tắt máy · 30 giây$/);
   left = 12;
   await polls.shift()();
-  assert.match(button.textContent, /^Hủy tắt máy · 12 giây$/);
+  assert.match(text.textContent, /^Hủy tắt máy · 12 giây$/);
   assert.equal(button.disabled, false);
   await button.dispatch("click");
   assert.equal(phone["run-sheet"].open, false, "Cancelling should not ask");
   assert.deepEqual(actions.map(item => item.action), ["system_shutdown", "system_cancel_shutdown"]);
-  assert.equal(button.textContent, "Tắt máy");
+  assert.equal(text.textContent, "Tắt máy");
   assert.match(phone["media-status"].textContent, /Đã hủy tắt máy/);
   // Another phone or the PC can cancel as well.
   left = 8; await polls.shift()();

@@ -128,6 +128,6 @@ function renderLock(data) {
   if (!locked) return false;
   byID("unlock").disabled = !!data.Unlocking;
   byID("lock-note").textContent = data.Unlocking ? studioText("Đang chờ Windows xác nhận…") : data.Feedback || "";
-  renderShutdown(data.ShutdownIn || 0);
+  renderShutdown(data.ShutdownIn || 0, data.ShutdownWait);
   return true;
 }

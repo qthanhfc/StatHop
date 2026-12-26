@@ -240,8 +240,18 @@ function localTime(when) {
   return when && Number.isFinite(Date.parse(new Date(when))) ? new Date(when).toLocaleString(studioLocale(), studioHour({dateStyle:"short",timeStyle:"medium"})) : "—";
 }
 let shutdownTimer;
-function renderShutdown(left) {
+function renderShutdown(left, wait) {
   clearInterval(shutdownTimer);
+  const waiting = wait && left <= 0;
+  byID("shutdown-text").textContent = studioText(!waiting ? "Máy tính sẽ tắt sau" : wait.count ? "Máy tính sẽ tắt khi chạy xong:" : "Đã chạy xong. Máy tính sắp tắt.");
+  if (waiting) {
+    const names = (wait.scripts || []).map(item => item.name || item.kind).filter(Boolean);
+    const more = wait.count - names.length;
+    byID("shutdown-left").textContent = !names.length ? wait.count ? wait.count + " script" : "" :
+      names.join(", ") + (more > 0 ? (studioEnglish ? " and " + more + " more" : " và " + more + " mục khác") : "");
+    byID("shutdown-bar").hidden = false;
+    return;
+  }
   const ends = performance.now() + left;
   const tick = () => {
     const seconds = Math.ceil((ends - performance.now()) / 1000);
@@ -669,7 +679,7 @@ function renderDesktop(data) {
   if (data.Sources) renderSourceChecks(data.Sources);
   if (!data.Sources) for (const btn of document.querySelectorAll("[data-vps]")) btn.disabled=true;
   if (tool) updateTool(data);
-  renderShutdown(data.ShutdownIn || 0);
+  renderShutdown(data.ShutdownIn || 0, data.ShutdownWait);
   const message = data.Feedback || data.Notice || "";
   if (priorMessage !== message || message && activePage !== "devices" && byID("desktop-toast").dataset.page !== activePage) {
     priorMessage = message;

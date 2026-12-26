@@ -26,6 +26,7 @@ import (
 	"syncvoice/internal/overview"
 	"syncvoice/internal/receiver"
 	ui "syncvoice/internal/receiver/web"
+	"syncvoice/internal/running"
 )
 
 //go:embed studio/*.html studio/*.css studio/*.js
@@ -434,6 +435,7 @@ type studioState struct {
 	QR, Origin, Port, Notice string
 	Expires                  int64
 	ShutdownIn               int64
+	ShutdownWait             *running.Wait `json:",omitempty"`
 	Expired                  bool
 	NoNetwork                bool
 	Page, Name, Version      string
@@ -467,7 +469,7 @@ func (s *studioView) refresh() {
 	}
 	if d.locked {
 		s.post(studioState{Generation: s.generation, Phones: []studioDevice{}, English: d.english, Locked: true, Unlocking: d.unlocking,
-			ShutdownIn: d.remoteMedia.shutdownIn().Milliseconds(), studioDesktop: studioDesktop{Feedback: s.feedback}})
+			ShutdownIn: d.remoteMedia.shutdownIn().Milliseconds(), ShutdownWait: d.remoteMedia.shutdownWait().Unnamed(), studioDesktop: studioDesktop{Feedback: s.feedback}})
 		return
 	}
 	state := studioState{Generation: s.generation, Phones: []studioDevice{}, Notice: d.statusText.In(d.english), Expired: d.dashboard.qrExpired,
@@ -519,7 +521,7 @@ func (s *studioView) refresh() {
 		state.QR = s.qr
 		state.Expires = d.expires.UnixMilli()
 	}
-	state.ShutdownIn = d.remoteMedia.shutdownIn().Milliseconds()
+	state.ShutdownIn, state.ShutdownWait = d.remoteMedia.shutdownIn().Milliseconds(), d.remoteMedia.shutdownWait()
 	remotePhones := make(map[string]studioRemotePhone)
 	if d.server != nil {
 		state.Origin = d.server.Origin()

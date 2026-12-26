@@ -96,6 +96,8 @@ const studioEnglishLabels = {
   "Ngắt và quên tất cả điện thoại. Muốn dùng lại phải quét mã QR mới.": "Disconnect and forget every phone. Each one must scan a new QR code.",
   "Thu hồi…": "Revoke…",
   "Máy tính sẽ tắt sau": "This PC will shut down in",
+  "Máy tính sẽ tắt khi chạy xong:": "This PC will shut down after:",
+  "Đã chạy xong. Máy tính sắp tắt.": "Everything has finished. This PC is about to shut down.",
   "Hủy tắt máy": "Cancel shutdown",
   "Điện thoại đã ghép đôi và mã QR để ghép thêm.": "Paired phones and the QR code for pairing more.",
   "Điện thoại kết nối qua mạng nội bộ, cùng Wi-Fi hoặc cùng bộ phát.": "Phones connect over your local network, on the same Wi-Fi or router.",

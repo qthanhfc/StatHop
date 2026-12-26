@@ -31,7 +31,9 @@ const (
 	MediaSystemCapture  MediaAction = "system_capture"
 	MediaSystemMute     MediaAction = "system_mute"
 	MediaSystemMic      MediaAction = "system_mic"
-	// Offered only while a shutdown requested in StatHop is counting down.
+	// MediaSystemShutdownLater shuts down after the running scripts ended.
+	MediaSystemShutdownLater MediaAction = "system_shutdown_later"
+	// Offered only while a shutdown requested in StatHop waits or counts down.
 	MediaSystemCancelShutdown MediaAction = "system_cancel_shutdown"
 )
 
@@ -62,7 +64,11 @@ type MediaOptions struct {
 	System          func(MediaAction) bool
 	// ShutdownIn returns the time left before a requested shutdown, or zero.
 	ShutdownIn func() time.Duration
-	Capture    func() []byte
+	// ShutdownLater waits for every running script except those with the given
+	// IDs and then shuts down. ShutdownWait returns nil when nothing is planned.
+	ShutdownLater func(except []string) bool
+	ShutdownWait  func() *running.Wait
+	Capture       func() []byte
 	// Running lists what is open, for a phone that is about to shut the PC down.
 	Running func() (running.Report, error)
 	// Audio reads the default output for an empty action. Volume and mute actions return the resulting state.
@@ -107,6 +113,7 @@ type mediaCommand struct {
 	AppID     string      `json:"appId,omitempty"`
 	Confirmed bool        `json:"confirmed,omitempty"`
 	Position  int64       `json:"position,omitempty"`
+	Except    string      `json:"except,omitempty"` // IDs of scripts, with commas between
 }
 
 type mediaResponse struct {
@@ -172,6 +179,7 @@ func (s *Server) mediaInfo(w http.ResponseWriter, r *http.Request) {
 		CanSeek       bool                 `json:"canSeek,omitempty"`
 		System        map[MediaAction]bool `json:"system,omitempty"`
 		ShutdownIn    int                  `json:"shutdownIn,omitempty"`
+		ShutdownWait  *running.Wait        `json:"shutdownWait,omitempty"`
 		MuteShortcut  *bool                `json:"muteShortcut,omitempty"`
 		MicMuted      *bool                `json:"micMuted,omitempty"`
 		Paused        bool                 `json:"paused,omitempty"`
@@ -196,6 +204,13 @@ func (s *Server) mediaInfo(w http.ResponseWriter, r *http.Request) {
 		if options.ShutdownIn != nil {
 			info.ShutdownIn = int((options.ShutdownIn() + time.Second - 1) / time.Second)
 			info.System[MediaSystemCancelShutdown] = info.ShutdownIn > 0
+		}
+		if options.ShutdownLater != nil && options.ShutdownWait != nil {
+			info.System[MediaSystemShutdownLater] = info.System[MediaSystemShutdown]
+			info.ShutdownWait = options.ShutdownWait()
+			if info.ShutdownWait != nil {
+				info.System[MediaSystemCancelShutdown] = true
+			}
 		}
 	}
 	if allowMedia && options.NowPlaying != nil {
@@ -297,7 +312,7 @@ func (s *Server) mediaAction(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, mediaResponse{Result: "control_paused", Next: next})
 		return
 	}
-	if command.Action == MediaSystemSleep || command.Action == MediaSystemShutdown || command.Action == MediaSystemCapture {
+	if command.Action == MediaSystemSleep || command.Action == MediaSystemShutdown || command.Action == MediaSystemShutdownLater || command.Action == MediaSystemCapture {
 		if !command.Confirmed {
 			next := state.last.Sequence + 1
 			s.mu.Unlock()
@@ -382,7 +397,7 @@ func mediaActionAccess(action MediaAction) Access {
 
 func isSystemAction(action MediaAction) bool {
 	switch action {
-	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCancelShutdown, MediaSystemCapture:
+	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemShutdownLater, MediaSystemCancelShutdown, MediaSystemCapture:
 		return true
 	}
 	return false
@@ -397,7 +412,14 @@ func validMediaID(id string) bool {
 	return err == nil
 }
 
+func validScriptIDs(list string) bool {
+	return len(list) <= 4096 && strings.Trim(list, "0123456789abcdef-,") == ""
+}
+
 func validMediaCommand(command mediaCommand) bool {
+	if command.Except != "" && command.Action != MediaSystemShutdownLater {
+		return false
+	}
 	switch command.Action {
 	case MediaPrevious, MediaPlayPause, MediaNext, MediaVolumeUp, MediaVolumeDown, MediaMute, MediaUnmute, MediaMicMute, MediaMicUnmute:
 		return command.AppID == "" && command.Position == 0
@@ -407,6 +429,8 @@ func validMediaCommand(command mediaCommand) bool {
 		return command.AppID == "" && command.Position >= 0 && command.Position <= 7*24*3600
 	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCancelShutdown, MediaSystemCapture:
 		return command.AppID == "" && command.Position == 0
+	case MediaSystemShutdownLater:
+		return command.AppID == "" && command.Position == 0 && validScriptIDs(command.Except)
 	default:
 		return false
 	}
@@ -466,6 +490,10 @@ func (o MediaOptions) apply(command mediaCommand) mediaResponse {
 		}
 	case MediaSystemLock, MediaSystemDesktop, MediaSystemSleep, MediaSystemShutdown, MediaSystemCancelShutdown:
 		if o.System != nil && o.System(command.Action) {
+			return mediaResponse{Result: "requested"}
+		}
+	case MediaSystemShutdownLater:
+		if o.ShutdownLater != nil && o.ShutdownLater(strings.FieldsFunc(command.Except, func(r rune) bool { return r == ',' })) {
 			return mediaResponse{Result: "requested"}
 		}
 	}

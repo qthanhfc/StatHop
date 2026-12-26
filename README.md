@@ -30,7 +30,7 @@
 - **Send files both ways.** Photos and documents go from phone to PC or from PC to phone.
 - **Scan paper into PDF.** StatHop finds the edges, straightens the page and recognizes the text.
 - **Control Windows.** Use the phone as a trackpad, media remote and app launcher. View the PC screen and tap on it (experimental).
-- **Shut down without surprises.** Before sleep or shutdown, the phone lists the scripts and apps that are still open and the ones that may have unsaved files.
+- **Shut down without surprises.** Before sleep or shutdown, the phone lists the scripts and apps that are still open and the ones that may have unsaved files. The PC can also wait for the scripts and shut down by itself afterwards.
 - **Get alerts.** Windows notifications for a full disk, a hot CPU, a low AI quota or a stopped service.
 
 The interface is in English by default. Vietnamese is also available in Settings, on the PC and on the phone.
@@ -221,10 +221,11 @@ Drag to move the pointer, tap to click, and use two fingers to scroll or right-c
 
 <table>
   <tr>
-    <td><img src="docs/images/screens/phone-shutdown.png" width="280" alt="Question before a shutdown with two running scripts, four open apps and a note that one may have unsaved files"></td>
+    <td><img src="docs/images/screens/phone-shutdown.png" width="280" alt="Question before a shutdown with two running scripts, one of them chosen to wait for, four open apps and the buttons to shut down later or now"></td>
     <td valign="top">
       <b>Before sleep and shutdown</b>, the phone lists the scripts and apps that are open on the PC, how long each script has been running, and apps whose window shows an unsaved file.<br><br>
-      A shutdown closes everything without asking to save. Choose <b>Only lock</b> to keep it all running. After a lock, the phone says what goes on running.<br><br>
+      <b>Shut down when finished</b> waits for the scripts you keep selected, and for scripts that start later. Clear the ones that never end, such as a test server. When all have ended, a countdown of 60 seconds starts. You can cancel at any time on the phone or in the StatHop window. The PC does not go to sleep by itself while it waits. Quitting StatHop cancels the plan.<br><br>
+      A shutdown closes everything without asking to save, also when it comes later. A script that stops with an error counts as finished. Choose <b>Only lock</b> to keep it all running. After a lock, the phone says what goes on running.<br><br>
       StatHop shows only names, never window titles or whole command lines. Windows background services are not listed, and not every app reports unsaved files.
     </td>
   </tr>
@@ -265,9 +266,9 @@ A blue border and a bar with **Stop** stay on the PC screen while a phone is vie
 
 ## Block ads on Windows
 
-StatHop includes a DNS filter for known advertising domains. **It starts by default** when StatHop opens and a network is available, and Windows may ask for permission to change DNS.
+StatHop includes a DNS filter for known advertising domains. **It is off by default**, because it changes the DNS settings of the PC.
 
-Go to **Settings → Ad filtering → DNS ad blocking** to turn it off, pause it for 15 minutes or allow specific domains. Turning it off restores your previous DNS settings.
+Go to **Settings → Ad filtering → DNS ad blocking** to turn it on. Windows asks for permission to change DNS. From then on the filter starts together with StatHop. In the same place you can pause it for 15 minutes, allow specific domains or turn it off, which restores your previous DNS settings.
 
 From the same section you can also:
 

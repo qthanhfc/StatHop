@@ -20,8 +20,10 @@ type remoteMedia struct {
 	coverEnabled bool
 	system       map[receiver.MediaAction]bool
 	shutdownAt   time.Time
+	planned      *plannedShutdown // while it waits for scripts
 	microphones  microphoneSwitch
-	// shutdownChanged runs outside mu after a shutdown is requested or cancelled.
+	// shutdownChanged runs outside mu when a shutdown is requested or cancelled,
+	// and when a script that it waits for ends.
 	shutdownChanged func()
 }
 
@@ -36,7 +38,10 @@ func (m *remoteMedia) setSystem(settings map[receiver.MediaAction]bool) {
 
 func (m *remoteMedia) systemAllowed(action receiver.MediaAction) bool {
 	if action == receiver.MediaSystemCancelShutdown {
-		return m.shutdownIn() > 0
+		return m.shutdownIn() > 0 || m.shutdownWait() != nil
+	}
+	if action == receiver.MediaSystemShutdownLater {
+		action = receiver.MediaSystemShutdown
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()

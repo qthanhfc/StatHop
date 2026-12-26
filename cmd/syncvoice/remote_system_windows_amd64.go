@@ -67,14 +67,23 @@ var runShutdown = func(args ...string) error {
 }
 
 func (m *remoteMedia) requestShutdown() bool {
-	if runShutdown("/s", "/t", strconv.Itoa(int(shutdownDelay/time.Second))) != nil {
+	m.dropPlan(nil)
+	return m.countDown(shutdownDelay)
+}
+
+func (m *remoteMedia) countDown(delay time.Duration) bool {
+	if runShutdown("/s", "/t", strconv.Itoa(int(delay/time.Second))) != nil {
 		return false
 	}
-	m.setShutdown(time.Now().Add(shutdownDelay))
+	m.setShutdown(time.Now().Add(delay))
 	return true
 }
 
 func (m *remoteMedia) cancelShutdown() bool {
+	if m.dropPlan(nil) && m.shutdownIn() == 0 {
+		m.announceShutdown()
+		return true
+	}
 	if err := runShutdown("/a"); err != nil {
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) || exit.ExitCode() != errNoShutdownInProgress {
@@ -88,8 +97,14 @@ func (m *remoteMedia) cancelShutdown() bool {
 func (m *remoteMedia) setShutdown(at time.Time) {
 	m.mu.Lock()
 	m.shutdownAt = at
-	changed := m.shutdownChanged
 	m.mu.Unlock()
+	m.announceShutdown()
+}
+
+func (m *remoteMedia) announceShutdown() {
+	m.mu.RLock()
+	changed := m.shutdownChanged
+	m.mu.RUnlock()
 	if changed != nil {
 		changed()
 	}
