@@ -298,6 +298,7 @@ let showBookmarkHint = false;
 let firstPairWelcome = false;
 let submittedPreview = "";
 let connectionCheck = null;
+let movingToName = false;
 let sending = false;
 let composing = false;
 let connectionKey = "connecting";
@@ -1320,8 +1321,39 @@ async function sendPairCode() {
   await connect(true, attempt.appPairCode, pairConfirmCode.value.trim());
 }
 
+const numericAddress = /^http:\/\/\d+(\.\d+){3}(:\d+)?$/;
+const namedAddress = /^http:\/\/[a-z0-9-]+\.local(:\d+)?$/;
+
+async function readAddresses(origin = "") {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(origin + "/api/address", { cache: "no-store", credentials: "omit", signal: controller.signal });
+    return response.status === 200 && await response.json() || {};
+  } catch {
+    return {};
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// The QR code opens the IP address, which every phone can reach. A phone that
+// can also look up the PC's .local name moves there before it pairs, because a
+// bookmark of the name still works after the router gives the PC another IP.
+// Android 11 and older cannot, and stay here.
+async function moveToName() {
+  if (!numericAddress.test(location.origin) || rememberedPhone.available()) return false;
+  const { name } = await readAddresses();
+  if (!namedAddress.test(name)) return false;
+  const { direct } = await readAddresses(name);
+  if (direct !== location.origin) return false;
+  movingToName = true;
+  location.replace(name + "/" + (location.search || "") + location.hash);
+  return true;
+}
+
 async function connect(interactive = false, appPairCode = "", digits = "") {
-  if (connectionCheck || sending || (awaitingReconnect && !interactive)) return false;
+  if (connectionCheck || movingToName || sending || (awaitingReconnect && !interactive)) return false;
   if (pairWaiting && !digits) {
     if (!interactive) return false;
     pairWaiting = undefined; // A new link replaces the pairing that was waiting.
@@ -1341,6 +1373,8 @@ async function connect(interactive = false, appPairCode = "", digits = "") {
     if (connectionCheck !== check) return;
     if (!result || result.status === 401) {
       if (!appPairCode && !pairWaiting) forgetSession();
+      if (hasCode && !appPairCode && !pairWaiting && await moveToName()) return false;
+      if (connectionCheck !== check) return false;
       if (hasCode) {
         const rememberKey = rememberedPhone.pairingKey();
         if (appPairCode && appPairAttempt?.code !== code) appPairAttempt = { code, token: newToken() };
@@ -1607,8 +1641,13 @@ appPair.addEventListener("submit", async event => {
     return;
   }
   if (link.origin !== location.origin) {
-    showAppPairIssue("appPairDifferentAddress");
-    return;
+    // The icon can hold the name of this PC while the link has its IP address.
+    const known = [link.origin, location.origin].every(origin => numericAddress.test(origin) || namedAddress.test(origin)) ?
+      Object.values(await readAddresses()) : [];
+    if (!known.includes(link.origin) || !known.includes(location.origin)) {
+      showAppPairIssue("appPairDifferentAddress");
+      return;
+    }
   }
   showAppPairIssue();
   // Don't clear the link on network errors or copy it into the launch URL.

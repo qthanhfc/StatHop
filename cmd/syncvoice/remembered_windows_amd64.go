@@ -42,8 +42,8 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 				d.onUI(func() {
 					d.logger().Warn("local name not advertised")
 					if d.stopAnnounce != nil && d.listenIP == network.IP {
-						d.setStatus("Không công bố được địa chỉ .local. Bạn có thể đổi sang QR dùng IP trong Điện thoại đã ghi nhớ.",
-							"Could not advertise the .local address. You can switch to an IP address in Remembered phones.")
+						d.setStatus("Không công bố được tên .local. Điện thoại vẫn kết nối được bằng địa chỉ IP.",
+							"Could not advertise the .local name. Phones can still connect with the IP address.")
 					}
 				})
 			})

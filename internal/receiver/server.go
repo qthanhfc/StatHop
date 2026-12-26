@@ -358,6 +358,7 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 		http.ServeContent(w, r, "screen-awake.mp4", time.Time{}, bytes.NewReader(screenAwakeVideo))
 	})
 	server.mux.HandleFunc("GET /language.js", locale.ServeScript)
+	server.mux.HandleFunc("GET /api/address", server.addresses)
 	server.mux.HandleFunc("POST /api/pair", server.pair)
 	server.mux.HandleFunc("POST /api/remember/challenge", server.rememberChallenge)
 	server.mux.HandleFunc("POST /api/remember/connect", server.rememberConnect)
@@ -428,7 +429,24 @@ func (s *Server) NewPairingFor(rights Access, lifetime time.Duration) (url strin
 	s.code = base64.RawURLEncoding.EncodeToString(random[:])
 	s.deadline = time.Now().Add(PairingLifetime)
 	// Put the code in the fragment so the initial page request doesn't carry it.
-	return s.origin + "/#" + s.code, s.deadline
+	return s.direct() + "/#" + s.code, s.deadline
+}
+
+// direct is the address in the QR code. Android 11 and older cannot look up a
+// .local name, so the code opens the IP address. The page then moves to the
+// name on phones that can, because a bookmark of the name survives a new IP.
+func (s *Server) direct() string {
+	if s.numeric != "" {
+		return "http://" + s.numeric
+	}
+	return s.origin
+}
+
+// addresses tells the page at one address of this PC about the other one. The
+// page at the IP address also reads it through the name, to learn whether the
+// phone can use the name and reaches the same PC there.
+func (s *Server) addresses(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"name": s.origin, "direct": s.direct()})
 }
 
 func (s *Server) CancelPairing() {
@@ -543,7 +561,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	connect := "'self'"
+	if s.numeric != "" && r.Host == s.numeric {
+		connect += " " + s.origin
+	}
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src "+connect+"; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 	origin := s.origin
 	if s.numeric != "" && r.Host == s.numeric {
 		origin = "http://" + s.numeric
@@ -551,7 +573,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unexpected host", http.StatusMisdirectedRequest)
 		return
 	}
-	if from := r.Header.Get("Origin"); from != "" && from != origin {
+	from := r.Header.Get("Origin")
+	if s.numeric != "" && from == s.direct() && r.Method == http.MethodGet && r.URL.Path == "/api/address" {
+		w.Header().Set("Access-Control-Allow-Origin", from)
+	} else if from != "" && from != origin {
 		http.Error(w, "Unexpected origin", http.StatusForbidden)
 		return
 	}
