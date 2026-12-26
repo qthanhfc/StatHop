@@ -5,10 +5,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"syncvoice/internal/market"
 	"syncvoice/internal/overview"
 )
 
 type phoneDashboardState struct {
+	market          *market.Service
 	phoneSeen       atomic.Int64
 	phoneSnapshot   atomic.Pointer[overview.PhoneDashboard]
 	phoneOS         string

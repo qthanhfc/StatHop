@@ -37,3 +37,10 @@ test("no English label is empty or still Vietnamese", () => {
     assert.doesNotMatch(english, vietnamese, label);
   }
 });
+
+test("the market texts have English", () => {
+  const source = read("market.js");
+  for (const [, label] of source.replace(/\/\/.*$/gm, "").matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+    if (vietnamese.test(label)) assert.ok(has(label), label);
+  }
+});

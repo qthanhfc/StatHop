@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"syncvoice/internal/imagestore"
+	"syncvoice/internal/market"
 	"syncvoice/internal/overview"
 	"syncvoice/internal/receiver"
 	"syncvoice/internal/translation"
@@ -31,6 +32,7 @@ func configDesktop(t *testing.T, appData string) *desktop {
 	}
 	o := &d.dashboard.overview
 	o.weatherPlace = readWeatherPlace(weatherPlacePath())
+	d.setupMarket()
 	o.utilities.settings = readUtilitySettings(utilitySettingsPath())
 	o.additionalAI = loadAdditionalAI(additionalAIPath())
 	o.vpsFleet.load(overviewVPSFleetPath())
@@ -64,6 +66,9 @@ func sampleConfigDesktop(t *testing.T) *desktop {
 	d.studio.alerts.file.Rules = append(d.studio.alerts.file.Rules, overview.AlertRule{ID: "vps-two", Kind: overview.AlertVPSCPU, Target: "server-two", Threshold: 70, Enabled: true})
 	d.studio.alerts.file.History = []alertEntry{{ID: "disk-c", Name: "Lịch sử riêng"}}
 	o.weatherPlace = overview.WeatherPlace{ID: 5, Name: "Đà Nẵng", Latitude: 16, Longitude: 108, Timezone: "Asia/Ho_Chi_Minh"}
+	if err := o.market.Replace(market.Settings{RedUp: true, Symbols: []string{"SOLUSDT", "BTCUSDT"}}); err != nil {
+		t.Fatal(err)
+	}
 	o.utilities.settings = utilitySettings{CalendarLink: []byte("protected-calendar"), Repo: "owner/repo", Branch: "main"}
 	for _, c := range []overview.AgendaChange{{Action: "reminder_save", Title: "Gửi báo giá", Date: "2099-01-05", Time: "16:30"},
 		{Action: "countdown_save", Title: "Khai trương", Date: "2099-02-01"}, {Action: "lead", Minutes: 30}} {
@@ -138,6 +143,9 @@ func TestConfigMovesToAnotherPCWithoutSecrets(t *testing.T) {
 		}
 		if d.remote.IdleMinutes != 30 || d.remote.Trackpad.Speed != 1.5 || d.remote.MediaDevice != "speaker-here" || !d.remote.System[receiver.MediaSystemLock] {
 			t.Errorf("%s: remote = %+v", name, d.remote)
+		}
+		if m := o.market.Settings(); !m.RedUp || !slices.Equal(m.Symbols, []string{"SOLUSDT", "BTCUSDT"}) {
+			t.Errorf("%s: market = %+v", name, m)
 		}
 		if a := d.agenda.snapshot(); len(a.Reminders) != 1 || a.Reminders[0].Title != "Gửi báo giá" || len(a.Countdowns) != 1 || a.Lead != 30 {
 			t.Errorf("%s: agenda = %+v", name, a)

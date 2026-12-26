@@ -70,11 +70,12 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 		FilePicker:        receiver.FilePickerOptions{Capture: captureWindowsFilePicker},
 		Trackpad:          d.trackpad.options(),
 		Screen:            d.screenOptions(),
-		Media:             d.mediaApps.mediaOptions(d.editor, &d.remoteMedia),
+		Media:             d.mediaApps.mediaOptions(d.editor, &d.remoteMedia, d.running),
 		RemoteLAN:         network.Subnet,
 		OutboundFiles:     true,
 		Dashboard:         d.phoneDashboard,
 		Calendar:          receiver.CalendarOptions{Read: d.phoneAgenda, Change: d.agenda.change, OpenMeeting: d.openMeeting},
+		Market:            d.dashboard.overview.market,
 		Appearance:        d.phoneAppearance,
 		ConfirmPairing:    d.confirmsPairing,
 		PairingCode: func(server *receiver.Server, code receiver.PairingCode) {

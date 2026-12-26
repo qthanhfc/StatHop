@@ -13,7 +13,7 @@ const layoutEditor = (() => {
     ["pomodoro", 0, 3, 3, 1, "Bộ đếm và âm thanh chạy trên điện thoại."],
     ["ai", 3, 0, 4, 4, "Hạn mức còn lại và số liệu token theo nhà cung cấp."],
     ["computer", 7, 0, 5, 2, "CPU, RAM, GPU, nhiệt độ, ổ đĩa, mạng và quạt."],
-    ["vps", 7, 2, 5, 2, "CPU, RAM, Disk, kết nối và trạng thái dịch vụ của VPS."],
+    ["vps", 7, 2, 5, 2, "CPU, RAM, Disk, kết nối và dịch vụ của VPS. Khi VPS chưa có dữ liệu hoặc mất kết nối, ô này tự hiện Thị trường."],
   ];
   const providers = [["claude", "Claude"], ["codex", "Codex"], ["antigravity", "Antigravity"]];
   const stats = [["short", "Hạn mức 5 giờ"], ["week", "Hạn mức tuần"], ["today", "Token hôm nay"], ["session", "Token phiên này"], ["tokens", "Token tuần này"], ["requests", "Yêu cầu tuần này"]];
@@ -29,7 +29,7 @@ const layoutEditor = (() => {
   const form = byID("layout-coordinates");
   let editProfile = "work", selected = 3, property = "data", seq = Date.now();
   let phoneStyle = "";
-  let snapshot = {}, state, initialized = false, lastReply = 0, versionsKey, targetsKey;
+  let snapshot = {}, prices, state, initialized = false, lastReply = 0, versionsKey, targetsKey;
   let pending, importedDrafts = 0;
   let previewReady = false, portrait = false, gesture;
   const current = () => drafts[editProfile];
@@ -151,7 +151,9 @@ const layoutEditor = (() => {
     byID("layout-widget-title").textContent = studioText(names[selected]);
     byID("layout-widget-description").textContent = studioText(initial[selected][5]);
     byID("layout-ai-options").hidden = selected !== 3;
-    byID("layout-vps-option").hidden = selected !== 5;
+    byID("layout-vps-option").hidden = byID("layout-slot-option").hidden = selected !== 5;
+    byID("layout-slot").disabled = locked;
+    if (byID("layout-slot").value !== (draft.slot || "")) byID("layout-slot").value = draft.slot || "";
     byID("layout-duration-option").hidden = selected !== 2;
     byID("layout-interaction-detail").textContent = studioText(selected === 2 ? "Thời lượng mới áp dụng cho phiên tập trung tiếp theo." :
       selected === 5 ? "Vuốt lên hoặc xuống trong thẻ VPS để chuyển máy chủ." :
@@ -238,6 +240,7 @@ const layoutEditor = (() => {
 
   function render(data) {
     snapshot = data.Snapshot || {};
+    prices = data.Prices;
     phoneStyle = data.PhoneStyle || phoneStyle;
     const next = data.Layout;
     if (next && (!initialized || importedDrafts !== (next.Imported || 0))) {
@@ -276,6 +279,7 @@ const layoutEditor = (() => {
       screen: byID("layout-preview-screen").value,
       draft: includeDraft ? current() : undefined,
       snapshot,
+      market: prices,
       style: phoneStyle,
     }, "*");
   }
@@ -301,7 +305,9 @@ const layoutEditor = (() => {
     if (!dialog.open) {
       dialog.showModal();
       const bytes = Uint8Array.from(atob(byID("layout-preview-source").textContent.trim()), ch => ch.charCodeAt(0));
-      frame.srcdoc = new TextDecoder().decode(bytes);
+      // The fonts that this page has too were left out to keep it small.
+      const fonts = document.querySelector("style").textContent.match(/data:font\/woff2;base64,[A-Za-z0-9+/=]+/g) || [];
+      frame.srcdoc = new TextDecoder().decode(bytes).replace(/page-font:(\d+);/g, (_, place) => fonts[place]);
     }
     sizePreview();
     postPreview(true);
@@ -411,6 +417,7 @@ const layoutEditor = (() => {
     submit("layout-save");
   });
   byID("layout-vps").addEventListener("change", event => commit({ ...current(), vps: event.target.value }));
+  byID("layout-slot").addEventListener("change", event => commit({ ...current(), slot: event.target.value || undefined }));
   byID("layout-duration").addEventListener("change", event => {
     if (event.target.reportValidity()) commit({ ...current(), minutes: Number(event.target.value) });
   });

@@ -22,6 +22,8 @@ type PhoneDashboard struct {
 	Agenda  string         `json:"agenda,omitempty"`
 	ExtraAI []PhoneExtraAI `json:"extraAI,omitempty"`
 	Display PhoneDisplay   `json:"display"`
+	// Market says that this PC has prices for the card and the market page.
+	Market bool `json:"market,omitempty"`
 	// Style names the current /appearance.css.
 	Style string `json:"style,omitempty"`
 }

@@ -32,7 +32,7 @@ func DashboardPreview(nonce string) string {
 	dataURL := func(mimeType, content string) string {
 		return "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString([]byte(content))
 	}
-	styles := string(phoneStyle) + previewSkippedFont.ReplaceAllString(read("dashboard.css"), "") + read("studio.css") + read("composer.css") + read("workspace.css")
+	styles := string(phoneStyle) + previewSkippedFont.ReplaceAllString(read("dashboard.css"), "") + read("studio.css") + read("composer.css") + read("workspace.css") + read("market.css")
 	fonts, _ := dashboardAssets.ReadDir("web/dashboard-fonts")
 	for _, font := range fonts {
 		name := "dashboard-fonts/" + font.Name()
@@ -49,6 +49,6 @@ func DashboardPreview(nonce string) string {
 	head := `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'nonce-` + nonce + `'">` +
 		"<style>" + styles + "</style>"
 	doc = strings.Replace(doc, "</head>", head+"</head>", 1)
-	scripts := read("dashboard.js") + "\n" + read("layout-preview.js")
+	scripts := read("dashboard.js") + "\n" + read("market.js") + "\n" + read("layout-preview.js")
 	return strings.Replace(doc, "</body>", `<script nonce="`+nonce+`">`+scripts+"</script></body>", 1)
 }

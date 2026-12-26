@@ -215,6 +215,7 @@ func (d *desktop) setupOverview(ctx context.Context) {
 	o.additionalAI = loadAdditionalAI(additionalAIPath())
 	o.weatherPlace = readWeatherPlace(weatherPlacePath())
 	d.setupOverviewVPS()
+	go o.market.Run(ctx)
 	d.publishPhoneDashboard(time.Now(), overview.PhoneAI{})
 	o.pins = []string{"Code.exe", "Docker Desktop.exe", "Zalo.exe"}
 	if path := overviewPinsPath(); path != "" {

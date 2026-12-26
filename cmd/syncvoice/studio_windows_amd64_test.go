@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -45,6 +46,16 @@ func TestStudioAssets(t *testing.T) {
 		if strings.Contains(page, bad) {
 			t.Errorf("unexpected %q", bad)
 		}
+	}
+	// The preview shares the fonts of the page. Each one can be put back.
+	fonts := embeddedFont.FindAllString(page, -1)
+	whole := receiver.DashboardPreview("testNonce")
+	small := shareFonts(whole, page)
+	for i, font := range fonts {
+		small = strings.ReplaceAll(small, "page-font:"+strconv.Itoa(i)+";", font)
+	}
+	if small != whole || strings.Contains(whole, "page-font:") || strings.Count(page, "<style") != 1 {
+		t.Error("the phone preview lost its fonts")
 	}
 	if len(page) > 1500000 {
 		t.Error("embedded page too large for NavigateToString")

@@ -64,6 +64,12 @@ func (d *desktop) setLocked(locked bool) {
 	}
 	d.locked = locked
 	d.logger().Info("window lock changed", "locked", locked)
+	if !locked && d.pairUnlocked {
+		d.pairUnlocked = false
+		if d.qr == nil && d.window.Visible() {
+			d.reloadNetworks()
+		}
+	}
 	d.updateTray()
 	d.studio.refresh()
 }

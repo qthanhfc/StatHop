@@ -9,6 +9,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -19,6 +22,7 @@ import (
 	loader "github.com/wailsapp/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
 
+	"syncvoice/internal/market"
 	"syncvoice/internal/overview"
 	"syncvoice/internal/receiver"
 	ui "syncvoice/internal/receiver/web"
@@ -58,16 +62,31 @@ func studioPage(nonce string, english bool) string {
 	if english {
 		lang = "en"
 	}
-	page := strings.NewReplacer("__LANG__", lang, "__NONCE__", nonce, "__CSS__", ui.DesktopStyles()+read("devices.css")+read("pages.css")+read("desktop.css"),
-		"__PAGES__", pages+receiver.ShortcutGlyphs(), "__SETUP__", read("setup.html"), "__JS__", strings.Join([]string{read("language.js"), read("pages.js"), read("desktop.js"), read("utilities.js"), read("weather.js"), read("additional-ai.js"), read("transfers.js"), read("devices.js"), read("layout.js"), read("alerts.js"), read("remote.js"), read("settings.js")}, "\n")).Replace(read("devices.html"))
+	page := strings.NewReplacer("__LANG__", lang, "__NONCE__", nonce, "__CSS__", ui.DesktopStyles()+read("devices.css")+read("pages.css")+read("desktop.css")+read("market.css"),
+		"__PAGES__", pages+receiver.ShortcutGlyphs(), "__SETUP__", read("setup.html"), "__JS__", strings.Join([]string{read("language.js"), read("pages.js"), read("desktop.js"), read("utilities.js"), read("weather.js"), read("market.js"), read("additional-ai.js"), read("transfers.js"), read("devices.js"), read("layout.js"), read("alerts.js"), read("remote.js"), read("settings.js")}, "\n")).Replace(read("devices.html"))
 	icon := "data:image/png;base64," + base64.StdEncoding.EncodeToString(studioIconPNG)
-	preview := base64.StdEncoding.EncodeToString([]byte(receiver.DashboardPreview(nonce)))
+	preview := base64.StdEncoding.EncodeToString([]byte(shareFonts(receiver.DashboardPreview(nonce), page)))
 	providerIcon := func(provider string) string {
 		return "data:image/png;base64," + base64.StdEncoding.EncodeToString(receiver.DashboardProviderIcon(provider))
 	}
 	return strings.NewReplacer("__APP_ICON__", icon, "__PHONE_PREVIEW__", preview,
 		"__AI_ICON_CLAUDE__", providerIcon("claude"), "__AI_ICON_CODEX__", providerIcon("codex"),
 		"__AI_ICON_ANTIGRAVITY__", providerIcon("antigravity")).Replace(page)
+}
+
+var embeddedFont = regexp.MustCompile(`data:font/woff2;base64,[A-Za-z0-9+/=]+`)
+
+// shareFonts replaces the fonts of the phone preview that the page has too by
+// their place in the page. The browser refuses a page of 1.5 MB, and layout.js
+// puts the fonts back when somebody opens the preview.
+func shareFonts(preview, page string) string {
+	fonts := embeddedFont.FindAllString(page, -1)
+	return embeddedFont.ReplaceAllStringFunc(preview, func(font string) string {
+		if i := slices.Index(fonts, font); i >= 0 {
+			return "page-font:" + strconv.Itoa(i) + ";"
+		}
+		return font
+	})
 }
 
 // All COM objects and callbacks live on the Walk UI thread. Keep each callback
@@ -85,7 +104,7 @@ type studioView struct {
 	loadTimeout                           *time.Timer
 	ready, closed, firstNavigation        bool
 	nonce, previous, qr                   string
-	page, pageFile                        string
+	page                                  string
 	remoteFeedback                        string
 	mediaChoicesBusy, iconsBusy           bool
 	iconsPosted                           int
@@ -95,6 +114,9 @@ type studioView struct {
 	generation                            uint64
 }
 
+// start opens the Devices page, where the QR code is.
+func (s *studioView) start() { s.page, s.jump, s.feedback = "devices", "devices", "" }
+
 func (d *desktop) startStudio() {
 	s := &d.studio
 	s.owner = d
@@ -103,13 +125,7 @@ func (d *desktop) startStudio() {
 		s.unavailable()
 		return
 	}
-	s.pageFile = filepath.Join(dir, "SyncVoice", "studio-page")
-	s.page = "layout"
-	if saved, err := os.ReadFile(s.pageFile); err == nil && studioPageName(string(saved)) {
-		s.page = string(saved)
-	} else if d.remembered != nil && d.remembered.NeverPaired() {
-		s.page = "setup"
-	}
+	s.start()
 	s.nonce = rand.Text()
 	s.loadLayouts()
 	s.host.SizeChanged().Attach(s.resize)
@@ -362,9 +378,6 @@ func (s *studioView) action(r studioAction) {
 				// First setup is for the owner's phone.
 				d.setPairFilesOnly(false)
 			}
-			if r.Page != "setup" {
-				_ = os.WriteFile(s.pageFile, []byte(r.Page), 0600)
-			}
 		}
 	case "pair":
 		d.reloadNetworks()
@@ -432,6 +445,7 @@ type studioState struct {
 	PhoneStyle               string `json:",omitempty"`
 	Apps                     []string
 	Snapshot                 *overview.PhoneDashboard
+	Prices                   *market.View `json:",omitempty"`
 	Remote                   studioRemoteControl
 	Shortcuts                []shortcutEdit
 	ShortcutIcons            map[string]string // PNG data by ID. Null means that nothing changed.
@@ -492,7 +506,12 @@ func (s *studioView) refresh() {
 		// The editor previews exactly what the phone shows.
 		if state.Snapshot != nil {
 			view := d.phoneView(*state.Snapshot, time.Now())
+			view.Market = d.dashboard.overview.market.Enabled()
 			state.Snapshot = &view
+			if view.Market {
+				prices := d.marketView(4)
+				state.Prices = &prices
+			}
 		}
 		state.PhoneStyle = d.options.Appearance.CSS()
 	}

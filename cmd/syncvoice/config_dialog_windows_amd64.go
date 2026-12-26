@@ -121,6 +121,9 @@ func (d *desktop) configSummary(c configFile) string {
 		add(true, fmt.Sprintf("%d nhắc việc", len(c.Agenda.Reminders)), fmt.Sprintf("%d reminders", len(c.Agenda.Reminders)))
 	}
 	add(c.Weather != nil, "khu vực thời tiết", "weather location")
+	if c.Market != nil {
+		add(true, fmt.Sprintf("%d mã thị trường", len(c.Market.Fit().Symbols)), fmt.Sprintf("%d market symbols", len(c.Market.Fit().Symbols)))
+	}
 	add(c.GitHub != nil, "GitHub CI", "GitHub CI")
 	if c.VPS != nil {
 		count := len(c.VPS.Extra)

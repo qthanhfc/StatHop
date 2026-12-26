@@ -62,7 +62,13 @@ function setField(key, text, valid) {
 }
 
 function renderStudio(data) {
-  if (data.Jump) navigate(data.Jump,false);
+  if (data.Jump) {
+    navigate(data.Jump,false);
+    if (data.Jump === "devices") {
+      showComputerTab("phones");
+      byID("qr").parentElement.scrollIntoView({block:"nearest"});
+    }
+  }
   if (!activePage) navigate(data.Page || "devices", false);
   const paired = data.Phones.filter(phone => phone.Online).length;
   setField("pairing", paired ? paired + studioText(" thiết bị trực tuyến") : studioText("Đang chờ điện thoại…"), !!paired);
@@ -111,7 +117,7 @@ function renderStudio(data) {
   const chosen = servers.find(server => server.id === layoutEditor.preferredVPS()) || servers[0];
   const vpsOK = fresh(chosen) && !chosen.offline;
   const sensors = [host?.cpu,host?.memory,host?.gpu,host?.temperature,host?.disk,host?.down ?? host?.up,host?.fanRPM];
-  document.querySelectorAll("[data-page=sources] input.tg[type=checkbox]").forEach((el, i) => {
+  document.querySelectorAll("[data-page=sources] input.tg[type=checkbox]:disabled").forEach((el, i) => {
     el.checked = pcOK && sensors[i] != null;
   });
   setField("computer", [data.Name, host?.os].filter(Boolean).join(" · ") || "—");

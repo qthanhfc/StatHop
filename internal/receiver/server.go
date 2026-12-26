@@ -29,6 +29,7 @@ import (
 	"syncvoice/internal/applog"
 	"syncvoice/internal/imagestore"
 	"syncvoice/internal/locale"
+	"syncvoice/internal/market"
 	"syncvoice/internal/overview"
 	ui "syncvoice/internal/receiver/web"
 	"syncvoice/internal/translation"
@@ -93,6 +94,7 @@ type SendOptions struct {
 	OutboundFiles       bool
 	Dashboard           func() overview.PhoneDashboard
 	Calendar            CalendarOptions
+	Market              *market.Service
 	Appearance          func() ui.Appearance
 	// ConfirmPairing asks a new phone for the number passed to PairingCode.
 	ConfirmPairing func() bool
@@ -374,6 +376,7 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	server.mux.HandleFunc("GET /api/media/cover", server.mediaCover)
 	server.mux.HandleFunc("GET /api/media/capture/{sequence}", server.mediaCapture)
 	server.mux.HandleFunc("GET /api/media", server.mediaInfo)
+	server.mux.HandleFunc("GET /api/media/running", server.mediaRunning)
 	server.mux.HandleFunc("POST /api/media/actions", server.mediaAction)
 	server.mux.HandleFunc("GET /api/media/actions/{sequence}", server.mediaActionStatus)
 	server.mux.HandleFunc("GET /api/media/apps/{id}/icon", server.mediaAppIcon)

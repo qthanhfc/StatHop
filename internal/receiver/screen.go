@@ -395,10 +395,25 @@ func (s *Server) startScreen(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, view.reply())
 		return
 	}
+	last := state.grant
 	state.grant = nil
+	if last != nil && (input.Resume != last.id || !last.belongs(phone)) {
+		last = nil
+	}
+	if last != nil && settings.Idle > 0 && !time.Now().Before(last.lastTouch.Add(settings.Idle)) {
+		// The phone was put away for longer than the owner allows. It comes back
+		// by itself, so opening it must not count as a touch.
+		state.view = nil
+		writeJSON(w, http.StatusConflict, screenReply{Result: screenIdle})
+		return
+	}
 	if view.canTrust {
 		if trusted, control := s.options.Remembered.screenTrust(phone.rememberedKey); trusted {
 			s.openScreenLocked(view, control)
+			if last != nil && view.active {
+				view.lastTouch = last.lastTouch
+				s.armScreenLocked(view)
+			}
 			writeJSON(w, http.StatusOK, view.reply())
 			return
 		}

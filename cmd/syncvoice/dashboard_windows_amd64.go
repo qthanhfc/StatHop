@@ -26,30 +26,30 @@ var (
 var desktopSessionLengths = [...]time.Duration{time.Hour, receiver.SessionLifetime, 24 * time.Hour}
 
 type windowsDashboard struct {
-	overview desktopOverview
-	pair, workspace, settings            *walk.Composite
-	backing                              *walk.Composite
-	qrExpired, noNetwork                 bool
-	pairTitle, pairHelp, qrPlaceholder   *walk.TextLabel
-	qrCode                               *walk.Composite
-	scanSteps                            [3]*walk.TextLabel
-	qrClock, qrHint                      *walk.TextLabel
-	qrProgress                           *walk.ProgressBar
-	sessionLabel, addressLabel, address  *walk.TextLabel
-	session                              [len(desktopSessionLengths)]*walk.RadioButton
-	addressMode                          *walk.PushButton
-	deviceTitle, networkSummary          *walk.TextLabel
-	deviceList                           *walk.Composite
-	deviceCards                          []desktopDeviceCard
-	deviceServer                         *receiver.Server
-	addPhone                             *walk.PushButton
-	folder, filesTitle                   *walk.TextLabel
-	openFolder                           *walk.PushButton
-	section                              *walk.ListBox
-	pages                                [len(desktopSettingSections)]*walk.Composite
-	settingsLabels                       []desktopLocalizedLabel
-	settingsAddress, settingsPhones      *walk.TextLabel
-	settingsFolder, settingsMedia        *walk.TextLabel
+	overview                            desktopOverview
+	pair, workspace, settings           *walk.Composite
+	backing                             *walk.Composite
+	qrExpired, noNetwork                bool
+	pairTitle, pairHelp, qrPlaceholder  *walk.TextLabel
+	qrCode                              *walk.Composite
+	scanSteps                           [3]*walk.TextLabel
+	qrClock, qrHint                     *walk.TextLabel
+	qrProgress                          *walk.ProgressBar
+	sessionLabel, addressLabel, address *walk.TextLabel
+	session                             [len(desktopSessionLengths)]*walk.RadioButton
+	addressMode                         *walk.PushButton
+	deviceTitle, networkSummary         *walk.TextLabel
+	deviceList                          *walk.Composite
+	deviceCards                         []desktopDeviceCard
+	deviceServer                        *receiver.Server
+	addPhone                            *walk.PushButton
+	folder, filesTitle                  *walk.TextLabel
+	openFolder                          *walk.PushButton
+	section                             *walk.ListBox
+	pages                               [len(desktopSettingSections)]*walk.Composite
+	settingsLabels                      []desktopLocalizedLabel
+	settingsAddress, settingsPhones     *walk.TextLabel
+	settingsFolder, settingsMedia       *walk.TextLabel
 }
 
 type desktopLocalizedLabel struct {
@@ -92,7 +92,7 @@ func (d *desktop) dashboardWidgets() []declarative.Widget {
 		// selections. Keep them out of the visible window and its tab order.
 		declarative.Composite{
 			AssignTo: &d.dashboard.backing, Visible: false,
-			Layout: declarative.VBox{MarginsZero: true},
+			Layout:   declarative.VBox{MarginsZero: true},
 			Children: []declarative.Widget{d.dashboardPair(), d.dashboardWorkspace(), d.dashboardSettings(), d.overviewWidgets()},
 		},
 	}

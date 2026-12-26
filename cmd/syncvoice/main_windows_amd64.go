@@ -95,6 +95,7 @@ type desktop struct {
 	autoBackup          desktopBackup
 	pairingCode         receiver.PairingCode
 	locked, unlocking   bool
+	pairUnlocked        bool // create a code after unlocking
 	logs                desktopLog
 	outputCodes         []translation.Language
 	updatingOutput      bool
@@ -210,6 +211,7 @@ func run(launch launchOptions) (*updates.Replacement, error) {
 	if closeReopen, err := listenForReopen(reopenWindowClass, app.reopen); err == nil {
 		defer closeReopen()
 	}
+	app.setupMarket()
 	if !background {
 		if app.hasRememberedPhones() && app.startupAction.Checked() {
 			if err := app.enableRememberedStartup(); err != nil {
@@ -431,10 +433,19 @@ func (d *desktop) revokeAllPhones() {
 	d.updateTray()
 }
 
+// openPairing shows the window. A window that was not open starts on the Devices
+// page with a fresh code, whichever page it had before.
 func (d *desktop) openPairing() {
 	defer d.renderDashboard()
-	if d.qr == nil && d.pairingCode.Digits == "" && !d.locked && (d.server == nil || !d.server.HasDevices()) {
-		d.reloadNetworks()
+	opened := !d.window.Visible()
+	if opened {
+		d.studio.start()
+	}
+	if d.qr == nil && d.pairingCode.Digits == "" && (opened || d.server == nil || !d.server.HasDevices()) {
+		// A locked window shows its code after somebody unlocked it.
+		if d.pairUnlocked = d.locked; !d.locked {
+			d.reloadNetworks()
+		}
 	}
 	d.showWindow()
 }

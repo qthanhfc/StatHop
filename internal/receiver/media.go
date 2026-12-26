@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"syncvoice/internal/running"
 )
 
 type MediaAction string
@@ -61,6 +63,8 @@ type MediaOptions struct {
 	// ShutdownIn returns the time left before a requested shutdown, or zero.
 	ShutdownIn func() time.Duration
 	Capture    func() []byte
+	// Running lists what is open, for a phone that is about to shut the PC down.
+	Running func() (running.Report, error)
 	// Audio reads the default output for an empty action. Volume and mute actions return the resulting state.
 	Audio func(MediaAction) (MediaAudioState, bool)
 	// Microphone reports whether the PC's microphones are muted, after muting or
@@ -232,6 +236,33 @@ func (s *Server) mediaInfo(w http.ResponseWriter, r *http.Request) {
 		info.Apps = &apps
 	}
 	writeJSON(w, http.StatusOK, info)
+}
+
+// mediaRunning lists the open apps and scripts for a phone that may lock, sleep
+// or shut down the PC.
+func (s *Server) mediaRunning(w http.ResponseWriter, r *http.Request) {
+	phone := s.lockMedia(w, r)
+	if phone == nil {
+		return
+	}
+	allowed, paused := phone.access.Has(UseInput), phone.controlPaused
+	s.mu.Unlock()
+	options := s.options.Media
+	switch {
+	case !allowed || paused:
+		writeJSON(w, http.StatusForbidden, errorInfo{"permission_denied"})
+		return
+	case options.Running == nil || options.SystemAvailable == nil ||
+		!options.SystemAvailable(MediaSystemLock) && !options.SystemAvailable(MediaSystemSleep) && !options.SystemAvailable(MediaSystemShutdown):
+		writeJSON(w, http.StatusNotFound, errorInfo{"running_unavailable"})
+		return
+	}
+	report, err := options.Running()
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, errorInfo{"running_unavailable"})
+		return
+	}
+	writeJSON(w, http.StatusOK, report)
 }
 
 func (s *Server) mediaAction(w http.ResponseWriter, r *http.Request) {

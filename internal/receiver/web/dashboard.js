@@ -1,10 +1,9 @@
 "use strict";
 
-function phoneDashboard({ request, recheckSession, language, showAppearance, theme, snapshot, preview = false }) {
+function phoneDashboard({ request, recheckSession, language, showAppearance, theme, snapshot, prices, preview = false }) {
   const root = document.documentElement;
   const page = document.querySelector("#phone-dashboard");
   const node = (id) => document.querySelector("#db-" + id);
-  const background = node("background");
   const vpsStack = node("vps-stack");
   const vpsCard = node("vps-card");
   const dash = "—";
@@ -35,7 +34,6 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   };
   const ratio = (space) => space?.total > 0 ? space.used / space.total * 100 : null;
   let active = false;
-  let pressedBackground = false;
   let controller = null;
   let acknowledgingRevision;
   let lastPoll = 0;
@@ -450,8 +448,22 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
     vps(list[vpsIndex]);
   }
 
+  // The place of the VPS card shows market prices while no VPS has data, unless
+  // the layout says otherwise. The prices must have arrived first.
+  const marketCard = node("market-card");
+  let slotChoice = "", marketOffered = false, vpsFailed = true;
+  function showSlot() {
+    const wanted = marketOffered && (slotChoice === "market" || slotChoice !== "vps" && vpsFailed);
+    prices?.want(wanted && active && !page.hidden, slotChoice !== "market" && servers.length ? say("VPS mất kết nối", "VPS disconnected") : "");
+    const show = wanted && Boolean(prices) && (slotChoice === "market" || prices.has());
+    vpsCard.hidden = show;
+    marketCard.hidden = !show;
+    if (show) delete vpsStack.dataset.layers;
+    else if (servers.length > 1) vpsStack.dataset.layers = String(Math.min(3, servers.length));
+  }
+
   function moveVPS(step) {
-    if (!active || servers.length < 2) return;
+    if (!active || vpsCard.hidden || servers.length < 2) return;
     vpsIndex = (vpsIndex + step + servers.length) % servers.length;
     const next = servers[vpsIndex];
     selectedVPS = next.id;
@@ -477,7 +489,7 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   let vpsTouch;
   vpsStack.addEventListener("touchstart", event => {
     vpsTouch = undefined;
-    if (!active || servers.length < 2 || event.touches.length !== 1) return;
+    if (!active || vpsCard.hidden || servers.length < 2 || event.touches.length !== 1) return;
     const {identifier, clientX, clientY} = event.touches[0];
     vpsTouch = {identifier, clientX, clientY};
   }, {passive:true});
@@ -561,6 +573,7 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
       timer.duration = focusTime;
       timer.remaining = focusTime;
     }
+    slotChoice = draft?.slot || "";
     const nextVPS = draft?.vps || "";
     if (nextVPS !== preferredVPS) {
       selectedVPS = nextVPS;
@@ -590,6 +603,12 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
     // A brief network failure can keep the existing cards with a stale status.
     // An explicit session/permission failure clears them.
     renderVPSDeck(keepUsage ? servers.map(server => ({ ...server, offline: true })) : incoming);
+    // Losing the PC says nothing about the VPS, so the card stays what it is.
+    if (!keepUsage && !(retainLayout && !data)) {
+      marketOffered = data?.market === true;
+      vpsFailed = incoming.every(server => server.offline);
+    }
+    showSlot();
   }
 
   async function poll() {
@@ -627,17 +646,9 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
     }
   }
 
-  function setBackground(light) {
-    if (active) root.dataset.dashboardBackground = light ? "light" : "dark";
-    else delete root.dataset.dashboardBackground;
-    background.setAttribute("aria-pressed", String(light));
-    recolor();
-  }
-
   // The browser bar uses the background color of the current style sheet.
   function recolor() {
-    const name = active && root.dataset.dashboardBackground === "light" ? "--c-backdrop" : "--c-bg";
-    theme?.setAttribute("content", getComputedStyle(root).getPropertyValue(name).trim() || "#07090c");
+    theme?.setAttribute("content", getComputedStyle(root).getPropertyValue("--c-bg").trim() || "#07090c");
   }
 
   const labels = [...page.querySelectorAll("[data-en]")].map(element => [element, element.textContent, element.dataset.en]);
@@ -655,13 +666,6 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   translate();
 
   if (!preview) node("refresh").addEventListener("click", poll);
-  document.addEventListener("pointerdown", event => {
-    if (event.isPrimary) pressedBackground = event.target === background;
-  });
-  background.addEventListener("click", event => {
-    // Safari can move a click from a widget's edge to the nearest button.
-    if (active && (event.detail === 0 || pressedBackground)) setBackground(root.dataset.dashboardBackground !== "light");
-  });
   document.addEventListener("visibilitychange", () => {
     if (active && !document.hidden) tick();
   });
@@ -675,9 +679,9 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   }
 
   let ticker = null;
-  let lightBackground = false;
   return {
     recolor,
+    showSlot,
     // The calendar page shares this clock and its units.
     clock: {
       date: dashboardDate, hours, degrees, active: () => active, display: () => display,
@@ -692,16 +696,14 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
       }
       render(data, true);
     },
-    // away means that the calendar page covers the board, which keeps reading.
+    // away means that another page covers the board, which keeps reading.
     update(visible, name, away = false) {
       computer = name || "";
       page.hidden = !visible || away;
-      if (active === visible) return;
-      if (active) lightBackground = root.dataset.dashboardBackground === "light";
+      if (active === visible) return showSlot();
       active = visible;
-      pressedBackground = false;
       root.dataset.phoneDashboard = String(visible);
-      setBackground(visible && lightBackground);
+      recolor();
       if (visible) {
         lastPoll = 0;
         render(null, true, false, true);

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { webcrypto } from "node:crypto";
 
-const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./screen.js", "./phone-navigation.js", "./dashboard.js", "./calendar.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
+const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./screen.js", "./phone-navigation.js", "./dashboard.js", "./calendar.js", "./market.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
   .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").replace(/<!-- planned -->[\s\S]*?<!-- \/planned -->/g, "");
 const token = "q".repeat(32);
@@ -96,6 +96,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     querySelector: (selector) => elements[selector.slice(1)],
     querySelectorAll: (selector) => selector === "[data-text]" ? translated : selector === "[data-edit-text]" ? editLabels : [],
     createElement: element,
+    createElementNS: (space, name) => Object.assign(element(), { tagName: name }),
     head: element(),
     hidden: browser.initiallyHidden ?? false,
     fullscreenEnabled: browser.pageFullscreen === true,
@@ -383,34 +384,17 @@ test("dashboard and Control use one screen-awake preference and keep the same lo
   assert.equal(preferences.get("syncvoice-screen-awake"), "off");
 });
 
-test("only exposed dashboard background toggles between light and dark", async () => {
-  let dashboard = true;
+test("a tap between the board's cards changes nothing", async () => {
   const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({}) :
-    response({ name: "PC", device: "iPhone", next: 1, dashboard }), pairedStorage());
+    response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage());
   await phone.ready;
-  const canvas = phone.document.documentElement.dataset;
-  const background = phone["db-background"];
-
-  phone.document.dispatch("pointerdown", { isPrimary: true, target: background });
-  background.dispatch("click", { detail: 1 });
-  assert.equal(canvas.dashboardBackground, "light");
-  assert.equal(background.getAttribute("aria-pressed"), "true");
-  phone["db-host-title"].dispatch("click");
-  phone["mode-text"].dispatch("click");
-  assert.equal(canvas.dashboardBackground, undefined);
-  phone["mode-dash"].dispatch("click");
-  assert.equal(canvas.dashboardBackground, "light");
-  phone.document.dispatch("pointerdown", { isPrimary: true, target: phone["db-refresh"] });
-  background.dispatch("click", { detail: 1 });
-  assert.equal(canvas.dashboardBackground, "light");
-  background.dispatch("click", { detail: 0 });
-  assert.equal(canvas.dashboardBackground, "dark");
-
-  dashboard = false;
-  await phone.window.dispatch("online");
-  await settle();
-  background.dispatch("click", { detail: 0 });
-  assert.equal(canvas.dashboardBackground, undefined);
+  const before = JSON.stringify(phone.documentElement.dataset);
+  const target = phone["phone-dashboard"];
+  phone.document.dispatch("pointerdown", { isPrimary: true, target });
+  phone.document.dispatch("click", { target, isTrusted: true });
+  target.dispatch("click", { target, detail: 1 });
+  assert.equal(JSON.stringify(phone.documentElement.dataset), before);
+  assert.doesNotMatch(markup, /db-background/);
 });
 
 test("dashboard uses the PC weather region for the clock without requesting phone geolocation", async () => {
@@ -2744,7 +2728,7 @@ test("switching language keeps cleanup configuration, the draft and its suggesti
   assert.equal(phone.draft.value, text);
 });
 
-test("the dashboard rail opens without changing the background and preserves the text draft", async () => {
+test("the dashboard rail opens and preserves the text draft", async () => {
   const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
     response({name: "PC", next: 1, dashboard: true, input: true, output: "en"}), pairedStorage(), new Map(), { orientation: 90 });
   await phone.ready;
@@ -2754,7 +2738,6 @@ test("the dashboard rail opens without changing the background and preserves the
   assert.equal(phone["mode-shade"].hidden, false);
   phone["mode-shade"].dispatch("click");
   assert.equal(phone["mode-rail"].hidden, true);
-  assert.equal(phone.documentElement.dataset.dashboardBackground, "dark");
   phone["db-host-title"].dispatch("click");
   phone["mode-pc"].dispatch("click");
   assert.equal(phone["phone-settings"].open, true);
@@ -3394,7 +3377,7 @@ test("Home Screen distinguishes a changed address and a used QR without hiding t
   assert.match(phone["app-pair-error"].textContent, /đã dùng hoặc hết hạn/);
 });
 
-function pageSwipe(phone, dx, dy = 0, { target = phone["db-background"], cancel, pinch, afterStart } = {}) {
+function pageSwipe(phone, dx, dy = 0, { target = phone["phone-dashboard"], cancel, pinch, afterStart } = {}) {
   const start = { identifier: 1, clientX: 260, clientY: 160 };
   const end = { ...start, clientX: start.clientX + dx, clientY: start.clientY + dy };
   phone.document.dispatch("touchstart", { target, touches: [start] });
@@ -3756,40 +3739,92 @@ test("media displays available timeline values independently", async () => {
 });
 
 test("system controls respect PC settings and ask before shutdown", async () => {
-  const polls = [], actions = [], prompts = [];
-  let allowLock = false, approve = false;
+  const polls = [], actions = [], checks = [];
+  let allowLock = false, running = [{apps:[],scripts:[]}];
   const phone = loadPhone(async (path, options) => {
     if (path === "/api/session") return response({name:"PC",next:1,media:true});
     if (path === "/api/media") return response({next:1,playback:true,system:{system_lock:allowLock,system_shutdown:true}});
+    if (path === "/api/media/running") return response(...running);
     if (path === "/api/media/actions") {
       actions.push(JSON.parse(options.body));
       return response({result:"requested",next:actions.length+1});
     }
     throw new Error(path);
-  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
-  phone.window.confirm = message => { prompts.push(message); return approve; };
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); if (delay===4000) checks.push(fn); }});
+  phone.window.confirm = () => { throw new Error("The sheet asks"); };
   await phone.ready;
   phone["mode-control"].dispatch("click");
   await polls.shift()();
   assert.equal(phone["sys-lock"].disabled,true);
   await phone["sys-shutdown"].dispatch("click");
+  const run = name => phone["run-" + name];
+  assert.equal(run("sheet").open, true);
+  assert.equal(run("go").disabled, true, "The answer waits for the check");
+  await settle();
+  assert.equal(run("lead").textContent, "Không thấy ứng dụng hay script nào đang mở.");
+  assert.equal(run("lock").hidden, true);
+  assert.equal(run("scripts-title").hidden, true);
+  // Something starts while the sheet is open.
+  running = [{apps:[{name:"Word",windows:2,unsaved:true},{name:"Zalo",windows:1}],scripts:[{name:"npm run dev",kind:"Node.js",seconds:7300},{name:"ffmpeg",seconds:59},{kind:"PowerShell",seconds:180}],moreScripts:4}];
+  await checks.shift()();
+  assert.match(run("lead").textContent, /không hỏi lưu.* 1 ứng dụng có thể có tệp chưa lưu\.$/);
+  assert.equal(run("lead").dataset.state, "warning");
+  assert.equal(run("scripts-title").textContent, "Script và lệnh đang chạy (7)");
+  assert.deepEqual(run("scripts").children.map(row => words(row).join("|")), ["npm run dev|Node.js · đã chạy 2 giờ","ffmpeg|Lệnh trong terminal · vừa chạy","Lệnh PowerShell|đã chạy 3 phút","và 4 mục khác"]);
+  assert.deepEqual(run("apps").children.map(row => words(row).join("|")), ["Word|2 cửa sổ|Có thể chưa lưu","Zalo"]);
+  await run("close").dispatch("click");
+  assert.equal(run("sheet").open, false);
+  const before = checks.length;
+  await checks.shift()?.();
+  assert.equal(checks.length, Math.max(0, before - 1), "A closed sheet stops checking");
   assert.equal(actions.length,0);
-  assert.match(prompts[0],/30/);
-  approve = true;
   await phone["sys-shutdown"].dispatch("click");
+  await settle();
+  await run("go").dispatch("click");
+  assert.equal(run("sheet").open, false);
   assert.equal(actions[0].action,"system_shutdown");
   assert.equal(actions[0].confirmed,true);
   allowLock = true;
   await polls.shift()();
   assert.equal(phone["sys-lock"].disabled,false);
   await phone["sys-lock"].dispatch("click");
+  await settle();
   assert.equal(actions[1].action,"system_lock");
+  assert.equal(phone["media-status"].textContent, "Đã khóa máy. Vẫn đang chạy: npm run dev, ffmpeg, Lệnh PowerShell và 4 script khác. 2 ứng dụng vẫn mở.");
+});
+
+test("a failed check still lets the PC sleep, and locking is offered instead", async () => {
+  const polls = [], actions = [];
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:actions.length+1,playback:true,system:{system_lock:true,system_sleep:true}});
+    if (path === "/api/media/running") return response({error:"running_unavailable"}, 503);
+    if (path === "/api/media/actions") { actions.push(JSON.parse(options.body)); return response({result:"requested",next:actions.length+1}); }
+    throw new Error(path);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  await phone["sys-sleep"].dispatch("click");
+  await settle();
+  assert.match(phone["run-lead"].textContent, /Chưa kiểm tra được/);
+  assert.equal(phone["run-go"].textContent, "Cho máy ngủ");
+  assert.equal(phone["run-lock"].hidden, false);
+  await phone["run-lock"].dispatch("click");
+  await settle();
+  assert.deepEqual(actions.map(item => item.action), ["system_lock"]);
+  assert.equal(phone["media-status"].textContent, "Đã khóa máy.");
+  await phone["sys-sleep"].dispatch("click");
+  await settle();
+  await phone["run-go"].dispatch("click");
+  assert.deepEqual([actions[1].action, actions[1].confirmed], ["system_sleep", true]);
 });
 
 test("a requested shutdown can be cancelled from the same button", async () => {
   const polls = [], actions = []; let left = 0;
   const phone = loadPhone(async (path, options) => {
     if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media/running") return response({apps:[],scripts:[]});
     if (path === "/api/media") return response({next:actions.length+1,playback:true,shutdownIn:left,system:{system_shutdown:true,system_cancel_shutdown:left>0}});
     if (path === "/api/media/actions") {
       actions.push(JSON.parse(options.body));
@@ -3797,20 +3832,21 @@ test("a requested shutdown can be cancelled from the same button", async () => {
     }
     throw new Error(path);
   }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); }});
-  phone.window.confirm = () => true;
   await phone.ready;
   phone["mode-control"].dispatch("click");
   await polls.shift()();
   const button = phone["sys-shutdown"];
   assert.equal(button.textContent, "Tắt máy");
   await button.dispatch("click");
+  await settle();
+  await phone["run-go"].dispatch("click");
   assert.match(button.textContent, /^Hủy tắt máy · 30 giây$/);
   left = 12;
   await polls.shift()();
   assert.match(button.textContent, /^Hủy tắt máy · 12 giây$/);
   assert.equal(button.disabled, false);
-  phone.window.confirm = () => { throw new Error("Cancelling should not ask"); };
   await button.dispatch("click");
+  assert.equal(phone["run-sheet"].open, false, "Cancelling should not ask");
   assert.deepEqual(actions.map(item => item.action), ["system_shutdown", "system_cancel_shutdown"]);
   assert.equal(button.textContent, "Tắt máy");
   assert.match(phone["media-status"].textContent, /Đã hủy tắt máy/);
@@ -3894,4 +3930,190 @@ test("Talk explains denied microphone access and ignores a transcript after leav
   assert.equal(aborts,1);
   assert.equal(phone.draft.value,"Bản nháp");
   assert.equal(phone["sv-talk"]["aria-pressed"],"false");
+});
+
+// marketPhone opens a phone at 09:42 in Vietnam on a PC with coin prices.
+async function marketPhone(options = {}) {
+  const pc = {
+    now: Date.parse("2026-12-26T02:42:08Z"), board: { market: true, ...options.board }, asked: [], posts: [], offline: false, answer: null,
+    items: [["BTC", "Bitcoin", 50284.76, 48266.76], ["ETH", "Ethereum", 1564.07, 1609.11], ["SHIB", "Shiba Inu", 0.0000081234, 0.0000081234],
+      ["SOL", "Solana", 62.36, 60.49], ["DOGE", "Dogecoin", 0.0911, 0.09]].map(([code, name, price, open]) => ({ id: code + "USDT", code, name, price, open, high: price, low: open, volume: 1728826703, line: [open, price] })),
+    age: 500, problem: undefined, session: {}, ...options.pc,
+  };
+  class PhoneDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [pc.now])); }
+    static now() { return pc.now; }
+  }
+  const view = top => ({ items: pc.items.slice(0, top), count: pc.items.length, max: 5, ageMs: pc.age, problem: pc.problem });
+  const ticks = [];
+  const phone = loadPhone(async (path, init) => {
+    if (path === "/api/session") return response({ name: "PC", device: "iPhone", next: 1, dashboard: true, trackpad: true, media: true, ...pc.session });
+    if (path === "/api/dashboard") return response(pc.board);
+    if (!path.startsWith("/api/market")) return response({ result: "stopped" });
+    pc.asked.push(path);
+    if (pc.offline) throw new Error("offline");
+    if (path === "/api/market") return response(view());
+    if (path === "/api/market?view=card") return response(view(4));
+    if (path.startsWith("/api/market/chart")) return response({ points: [[1798111235, 40000], [1798197635, 50000]] });
+    if (path.startsWith("/api/market/search")) return response({ found: [{ id: "BTCUSDT", code: "BTC", name: "Bitcoin", price: 50284.76, added: true }, { id: "XRPUSDT", code: "XRP", name: "XRP", price: 1.2 }] });
+    const change = JSON.parse(init.body);
+    pc.posts.push(change);
+    if (pc.answer) return response(...pc.answer);
+    if (change.action === "remove") pc.items = pc.items.filter(item => item.id !== change.id);
+    if (change.action === "top") pc.items.sort((a, b) => (b.id === change.id) - (a.id === change.id));
+    return response(view());
+  }, pairedStorage(), undefined, { Date: PhoneDate, setInterval(callback) { ticks.push(callback); } });
+  await phone.ready;
+  await settle();
+  for (const name of ["sheet", "finder"]) phone["mk-" + name].open = false;
+  const refresh = async board => { if (board) pc.board = { market: true, ...board }; await phone["db-refresh"].dispatch("click"); await settle(); };
+  const pass = async ms => { pc.now += ms; for (const run of ticks) run(); await settle(); };
+  await refresh();
+  await pass(1000);
+  const rows = id => phone["mk-" + id].children.map(row => words(row).join("|"));
+  const card = () => phone["db-market-card"].hidden ? phone["db-vps-card"].hidden ? "none" : "vps" : "market";
+  return { phone, pc, refresh, pass, rows, card, mk: name => phone["mk-" + name] };
+}
+
+test("market prices take the VPS slot only while no VPS has data", async () => {
+  const { phone, pc, refresh, pass, rows, card, mk } = await marketPhone();
+  assert.equal(card(), "market");
+  assert.deepEqual(rows("card-list"), ["BTC|Bitcoin|$50.285|▲ +4,18%", "ETH|Ethereum|$1.564,07|▼ −2,80%", "SHIB|Shiba Inu|$0,000008123|0,00%", "SOL|Solana|$62,36|▲ +3,09%"]);
+  assert.equal(mk("card-note").hidden, true);
+  assert.equal(mk("card-dot").dataset.status, "ok");
+  assert.ok(pc.asked.every(path => path === "/api/market?view=card"));
+  const good = { id: "a", label: "Web", updated: "2026-12-26T02:42:00Z", cpu: 10 };
+  await refresh({ vpsList: [good] });
+  assert.equal(card(), "vps");
+  pc.asked = [];
+  await pass(10000);
+  assert.deepEqual(pc.asked, [], "Prices nobody sees must not be read");
+  // Waiting for the first data is not a fault. One working VPS keeps the card.
+  await refresh({ vpsList: [{ id: "a", label: "Web" }] });
+  assert.equal(card(), "vps");
+  await refresh({ vpsList: [{ ...good, offline: true }, { ...good, id: "b" }] });
+  assert.equal(card(), "vps");
+  await refresh({ vpsList: [{ ...good, offline: true }, { id: "b", offline: true }] });
+  assert.equal(card(), "market");
+  assert.equal(mk("card-note").textContent, "VPS mất kết nối");
+  assert.equal(phone["db-vps-stack"].dataset.layers, undefined);
+  await refresh({ vpsList: [good, { ...good, id: "b" }] });
+  assert.equal(card(), "vps");
+  assert.equal(phone["db-vps-stack"].dataset.layers, "2");
+  await refresh({ market: false });
+  assert.equal(card(), "vps");
+  assert.equal(phone["dot-market"].hidden, true);
+});
+
+test("without a price the VPS slot keeps its own card", async () => {
+  const { pc, refresh, pass, card } = await marketPhone({ pc: { items: [{ id: "BTCUSDT", code: "BTC" }], age: undefined, problem: "offline" } });
+  assert.equal(card(), "vps");
+  pc.items = [{ id: "BTCUSDT", code: "BTC", price: 5, open: 4 }];
+  pc.age = 0;
+  await pass(3000);
+  assert.equal(card(), "market");
+  await refresh();
+  assert.equal(card(), "market");
+});
+
+test("losing the PC keeps the card and marks the prices as old", async () => {
+  const { phone, pc, pass, card, mk } = await marketPhone();
+  pc.offline = true;
+  await pass(3000);
+  assert.equal(card(), "market");
+  assert.equal(mk("card-status").textContent, "Giá lúc 09:42");
+  assert.equal(mk("card-dot").dataset.status, "warning");
+  phone["mk-open"].dispatch("click");
+  await settle();
+  assert.equal(mk("status").textContent, "Mất kết nối tới máy tính.");
+  pc.offline = false;
+  await pass(1000);
+  assert.equal(mk("status").hidden, true);
+  // The PC answers, but its source has been silent for a while.
+  pc.age = 780000;
+  pc.problem = "offline";
+  await pass(3000);
+  assert.equal(mk("updated").textContent, "Giá lúc 09:29");
+  assert.equal(mk("status").textContent, "Máy tính chưa kết nối được nguồn giá.");
+});
+
+test("the market page is left of the calendar and shows every symbol", async () => {
+  const { phone, pc, rows, mk } = await marketPhone();
+  const here = () => ["market", "calendar", "board", "control"].filter(name => phone["dot-" + name].getAttribute("aria-current") === "page").join();
+  mk("open").dispatch("click");
+  await settle();
+  assert.equal(here(), "market");
+  assert.equal(phone["phone-market"].hidden, false);
+  assert.equal(phone["phone-dashboard"].hidden, true);
+  assert.equal(pc.asked[pc.asked.length - 1], "/api/market");
+  assert.equal(rows("list").length, 5);
+  assert.equal(rows("list")[4], "DOGE|Dogecoin|$0,0911|▲ +1,22%");
+  for (const [dx, want] of [[-110, "calendar"], [-110, "board"], [-110, "control"], [-110, "market"], [110, "control"], [110, "board"], [110, "calendar"], [110, "market"]]) {
+    pageSwipe(phone, dx);
+    await settle();
+    assert.equal(here(), want);
+  }
+  phone.language.dispatch("click");
+  assert.equal(rows("list")[1], "ETH|Ethereum|$1,564.07|▼ −2.80%");
+  assert.equal(phone["phone-market"].lang, "en");
+});
+
+test("a row keeps its place in the page while its price changes", async () => {
+  const { pc, pass, rows, mk } = await marketPhone();
+  mk("open").dispatch("click");
+  await settle();
+  const before = mk("list").children[0];
+  pc.items[0].price = 50300;
+  await pass(3000);
+  assert.equal(mk("list").children[0], before);
+  assert.match(rows("list")[0], /\$50\.300/);
+});
+
+test("a symbol opens with its chart, moves to the top and leaves the list", async () => {
+  const { phone, pc, rows, mk } = await marketPhone();
+  mk("open").dispatch("click");
+  await settle();
+  mk("list").children[3].children[0].dispatch("click");
+  await settle();
+  assert.equal(mk("sheet").open, true);
+  assert.equal(mk("sheet-price").textContent, "$62,36");
+  assert.equal(mk("volume").textContent, "$1,7 tỷ");
+  assert.equal(pc.asked[pc.asked.length - 1], "/api/market/chart?id=SOLUSDT&span=day");
+  assert.match(mk("chart-line").getAttribute("d"), /^M0\.00 /);
+  mk("spans").children[3].dispatch("click");
+  await settle();
+  assert.equal(pc.asked[pc.asked.length - 1], "/api/market/chart?id=SOLUSDT&span=year");
+  assert.equal(pageSwipe(phone, -110), false); // An open sheet keeps the page.
+  mk("top").dispatch("click");
+  await settle();
+  assert.match(rows("list")[0], /^SOL/);
+  assert.equal(mk("top").disabled, true);
+  pc.answer = [{ error: "market_not_saved" }, 503];
+  mk("remove").dispatch("click");
+  await settle();
+  assert.equal(mk("sheet-problem").textContent, "Máy tính không lưu được. Hãy thử lại.");
+  pc.answer = null;
+  mk("remove").dispatch("click");
+  await settle();
+  assert.equal(mk("sheet").open, false);
+  assert.equal(rows("list").length, 4);
+  assert.deepEqual(pc.posts.map(post => post.action + " " + post.id), ["top SOLUSDT", "remove SOLUSDT", "remove SOLUSDT"]);
+});
+
+test("search adds a symbol and says when the list is full", async () => {
+  const { pc, mk } = await marketPhone();
+  mk("open").dispatch("click");
+  mk("add").dispatch("click");
+  await settle();
+  const found = () => mk("found").children.map(row => row.children[0].getAttribute("aria-pressed"));
+  assert.deepEqual(found(), ["true", "false"]);
+  pc.answer = [{ error: "market_full" }, 409];
+  mk("found").children[1].children[0].dispatch("click");
+  await settle();
+  assert.equal(mk("found-status").textContent, "Đã đủ 5 mã. Hãy bỏ bớt mã cũ.");
+  pc.answer = null;
+  mk("found").children[1].children[0].dispatch("click");
+  await settle();
+  assert.deepEqual(found(), ["true", "true"]);
+  assert.deepEqual(pc.posts, [{ action: "add", id: "XRPUSDT" }, { action: "add", id: "XRPUSDT" }]);
 });

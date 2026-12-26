@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"syncvoice/internal/imagestore"
+	"syncvoice/internal/market"
 	"syncvoice/internal/overview"
 	"syncvoice/internal/receiver"
 	"syncvoice/internal/translation"
@@ -43,6 +44,7 @@ type configFile struct {
 	Alerts      *configAlerts          `json:"alerts,omitempty"`
 	Agenda      *configAgenda          `json:"agenda,omitempty"`
 	Weather     *overview.WeatherPlace `json:"weather,omitempty"`
+	Market      *market.Settings       `json:"market,omitempty"`
 	GitHub      *configGitHub          `json:"github,omitempty"`
 	VPS         *configVPS             `json:"vps,omitempty"`
 	AI          *[]configAI            `json:"ai,omitempty"`
@@ -138,6 +140,10 @@ func (d *desktop) exportConfig(now time.Time) configFile {
 		place := o.weatherPlace
 		config.Weather = &place
 	}
+	if o.market != nil {
+		prices := o.market.Settings()
+		config.Market = &prices
+	}
 	if repo := o.utilities.settings.Repo; repo != "" {
 		config.GitHub = &configGitHub{Repo: repo, Branch: o.utilities.settings.Branch}
 	}
@@ -217,6 +223,9 @@ func (c configFile) valid() bool {
 		return false
 	}
 	if c.Weather != nil && !c.Weather.Valid() {
+		return false
+	}
+	if c.Market != nil && len(c.Market.Symbols) > 100 {
 		return false
 	}
 	if g := c.GitHub; g != nil && (overview.NormalizeGitHubRepo(g.Repo) != g.Repo || g.Repo == "" || !validUtilityBranch(g.Branch)) {
@@ -340,6 +349,9 @@ func (d *desktop) applyConfig(c configFile, now time.Time) configResult {
 	}
 	if c.Weather != nil {
 		section("weather", d.setWeatherPlace(*c.Weather))
+	}
+	if c.Market != nil && o.market != nil {
+		section("market", o.market.Replace(c.Market.Fit()))
 	}
 	if g := c.GitHub; g != nil {
 		next := o.utilities.settings
