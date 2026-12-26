@@ -84,7 +84,7 @@ export function scenes(t) {
     connect: {
       label: m.connect, length: 11, poster: 9,
       html: pc(studio("device", w.devices, "", `<div class="dvs"><div>${device("new", "iPhone", w.connected, true)}${device("old", "Pixel 9", w.offline)}</div><div class="kd qrc"><div class="en"><b class="t2">${w.pair}</b>${chip("01:30", "n")}</div><span>${w.accessFor}</span><div class="sg"><span class="on1">${w.full}</span><span>${w.filesOnly}</span></div><div class="qrb">${code}</div><ol>${list(w.how, (s) => `<li>${s}</li>`)}</ol>${btn(w.newCode)}</div></div>`))
-        + phone("board", ui.clock() + ui.weather + ui.pomodoro() + ui.usage, `${dots(1)}<div class="cam"><div class="see"><div>${w.pair}<div class="qrb">${code}<svg class="frame" viewBox="0 0 132 132" ><path d="M4 36V24A20 20 0 0 1 24 4H36M96 4h12a20 20 0 0 1 20 20v12M128 96v12a20 20 0 0 1-20 20H96M36 128H24a20 20 0 0 1-20-20V96"/></svg></div></div></div><span class="link">${icon("logo", 18)}${w.openLink}</span><i class="sht"></i></div>${finger("f1", 207, 632)}`),
+        + phone("board", ui.clock() + ui.weather + ui.pomodoro() + ui.usage, `${dots(2)}<div class="cam"><div class="see"><div>${w.pair}<div class="qrb">${code}<svg class="frame" viewBox="0 0 132 132" ><path d="M4 36V24A20 20 0 0 1 24 4H36M96 4h12a20 20 0 0 1 20 20v12M128 96v12a20 20 0 0 1-20 20H96M36 128H24a20 20 0 0 1-20-20V96"/></svg></div></div></div><span class="link">${icon("logo", 18)}${w.openLink}</span><i class="sht"></i></div>${finger("f1", 207, 632)}`),
       tracks: {
         ".ph": ["opacity:0;scale:.9", [0.3, 0.9, "opacity:1;scale:1"]],
         ".see": ["scale:.86;rotate:-5deg", [1, 2, "scale:1;rotate:0deg", "move"]],
@@ -102,7 +102,7 @@ export function scenes(t) {
     calendar: {
       label: t.calendar.alt, length: 9, poster: 7,
       html: pc(`${ui.sheet}<div class="wd web"><div class="wt"><span class="tab1"><i></i>${w.meeting}</span>${icon("window", 20)}</div><div class="url"><span>meet.google.com</span></div><div class="meet"><div class="faces">${list(w.people, (name, i) => `<div class="face a${i}"><i>${name[0]}</i><span>${name}</span></div>`)}</div><div class="call"><i>${icon("mic", 18)}</i><i>${icon("video", 18)}</i><i>${icon("screen", 18)}</i><i class="leave"></i></div></div></div>`, "", t.lang === "vi" ? "13:25" : "18:25")
-        + phone("board", ui.month + ui.nextMeeting + ui.agenda + ui.countdown, dots(0) + finger("f1", 326, w.lunar ? 434 : 419), w.lunar ? "13:25" : "18:25")
+        + phone("board", ui.month + ui.nextMeeting + ui.agenda + ui.countdown, dots(1) + finger("f1", 326, w.lunar ? 434 : 419), w.lunar ? "13:25" : "18:25")
         + flyer("j", `<span class="tile">${icon("video", 24)}</span>`),
       tracks: {
         ...tap(".f1", 1.3), ...press(".opn", 1.3), ...hop(".j", 1.5, 214, -20),
@@ -110,6 +110,24 @@ export function scenes(t) {
         ...pop(".a0", 2.8), ...pop(".a1", 2.95), ...pop(".a2", 3.1), ...pop(".a3", 3.25),
         ".a0": ["opacity:0;scale:.6;outline-color:#7dd3fc00", [2.8, 3.18, "opacity:1;scale:1;outline-color:#7dd3fc00"], [4, 4.2, "opacity:1;scale:1;outline-color:#7dd3fcff"], [5.3, 5.5, "opacity:1;scale:1;outline-color:#7dd3fc00"]],
         ".a2": ["opacity:0;scale:.6;outline-color:#7dd3fc00", [3.1, 3.48, "opacity:1;scale:1;outline-color:#7dd3fc00"], [5.6, 5.8, "opacity:1;scale:1;outline-color:#7dd3fcff"], [7.4, 7.6, "opacity:1;scale:1;outline-color:#7dd3fc00"]],
+      },
+    },
+
+    market: {
+      label: t.market.alt, length: 11, poster: 6.2,
+      html: pc(studio("sources", w.data, "", ui.marketTable))
+        + phone("board", ui.market, `${dots(0)}${ui.coinSheet}${finger("f1", 100, 228)}${finger("f2", 112, 794)}${finger("f3", 380, 312)}`)
+        + flyer("j", `<span class="tile">${icon("up", 22)}</span>`),
+      tracks: {
+        ...tap(".f1", 1.1),
+        ".mdl": ["opacity:0", [1.3, 1.6, "opacity:1", "line"], [8.1, 8.4, "opacity:0", "line"]],
+        ".sht1": ["translate:0 102%", [1.3, 1.8, "translate:0 0"], [8.1, 8.5, "translate:0 102%", "down"]],
+        ".li1": ["stroke-dasharray:100;stroke-dashoffset:100", [1.8, 3.4, "stroke-dasharray:100;stroke-dashoffset:0", "move"]],
+        ".ar1": ["opacity:0", [3, 3.6, "opacity:.14", "line"]],
+        ...tap(".f2", 4.4), ...press(".top1", 4.4), ...hop(".j", 4.6, 262, -205, 40),
+        ".k1,.x1": ["translate:0 0", [5.4, 5.8, "translate:0 -100%"]], ".k0,.x0": ["translate:0 0", [5.4, 5.8, "translate:0 100%"]],
+        ".x1": ["translate:0 0;background-color:#7dd3fc00", [5.4, 5.8, "translate:0 -100%;background-color:#7dd3fc24"], [6.8, 7.4, "translate:0 -100%;background-color:#7dd3fc00"]],
+        ...tap(".f3", 8),
       },
     },
 
@@ -184,7 +202,7 @@ export function scenes(t) {
     pad: {
       label: t.control.padAlt, length: 10.8, poster: 6.6,
       html: pc(`${win("play1", w.player, "#7a55d6", `<div class="now1"><div class="art">${icon("music", 40)}</div><div><b>${w.playlist}</b><span>${w.band}</span><div class="pp">${icon("play", 18, "pl")}${icon("pause", 18, "pa")}</div></div><div class="eq">${times(7, (i) => `<i class="v${i % 5}"></i>`)}</div></div><div class="trk">${list(w.tracks, (s, i) => `<div class="${i ? "" : "sel"}"><span class="n">${i + 1}</span><b>${s}</b><span class="n">${["3:32", "4:05", "2:48"][i]}</span></div>`)}</div>`)}<div class="vol">${icon("speaker", 18)}<span class="sl s2"><i></i><u></u></span><b class="n cnt"></b></div><i class="rip"></i>${pointer}`)
-        + phone("control", ui.trackpad + ui.media + ui.quick, `${dots(2)}<i class="tap f0"></i>`),
+        + phone("control", ui.trackpad + ui.media + ui.quick, `${dots(3)}<i class="tap f0"></i>`),
       tracks: {
         ".f0": ["opacity:0;scale:1.6;translate:215p 290p", [0.9, 1.3, "opacity:1;scale:1;translate:215p 290p"], [1.4, 2.1, "opacity:1;scale:1;translate:250p 238p", "move"], [2.2, 2.9, "opacity:1;scale:1;translate:285p 196p", "move"], [3, 3.2, "opacity:0;scale:1.3;translate:285p 196p"], [3.3, 3.45, "opacity:1;scale:.85;translate:285p 196p"], [3.5, 3.8, "opacity:0;scale:1.5;translate:285p 196p"],
           [5, 5.01, "opacity:0;scale:1.5;translate:338p 600p", "now"], [5.1, 5.4, "opacity:1;scale:1;translate:338p 600p"], [5.5, 6.6, "opacity:1;scale:1;translate:272p 600p", "move"], [6.8, 7.6, "opacity:1;scale:1;translate:305p 600p", "move"], [7.8, 8.1, "opacity:0;scale:1.5;translate:305p 600p"]],
@@ -221,6 +239,23 @@ export function scenes(t) {
       },
     },
 
+    shutdown: {
+      label: t.control.shutdownAlt, length: 11.5, poster: 5.2,
+      html: pc(`${win("term", w.console, "#2a303a", `<p>${w.consoleLines[0]}</p><p>${w.consoleLines[1]}</p><p><i class="cn1"></i> ${w.done}</p>`)}${win("note1", w.editor, "#d99a1c", list(w.editorLines, (s) => `<p>${s}</p>`))}<div class="lok"><b>22:05</b><span>${w.lockDate}</span>${icon("lock", 26)}</div>`)
+        + phone("control", ui.trackpad + ui.media + ui.system, `${dots(3)}${ui.askOff}${finger("f1", 336, 0)}${finger("f2", 112, 824)}`)
+        + flyer("j", `<span class="tile">${icon("lock", 22)}</span>`),
+      tracks: {
+        ...tap(".f1", 1.1), ...press(".s6", 1.1),
+        ".mdl": ["opacity:0", [1.3, 1.6, "opacity:1", "line"], [6.3, 6.6, "opacity:0", "line"]],
+        ".sht1": ["translate:0 102%", [1.3, 1.8, "translate:0 0"], [6.3, 6.7, "translate:0 102%", "down"]],
+        ".or1 em": ["scale:1", [2.6, 2.85, "scale:1.14"], [2.9, 3.2, "scale:1"]],
+        ".note1": ["outline-color:#fbbf2400", [2.6, 2.9, "outline-color:#fbbf24ff"], [5.4, 5.8, "outline-color:#fbbf2400"]],
+        ".cn1": ["--n:840", [0, 7.2, "--n:884", "line"]],
+        ...tap(".f2", 6.1), ...press(".lk1", 6.1), ...hop(".j", 6.4, 270, -222, 40),
+        ".lok": ["translate:0 -101%", [7.2, 7.7, "translate:0 0"]],
+      },
+    },
+
     layout: {
       label: t.arrange.alt, length: 11.5, poster: 9.5,
       html: pc(`${studio("board", w.layout, btn(icon("up", 16) + w.apply, "pri apl"), `<div class="edt"><div class="kd lib"><b class="t1">${w.library}</b>${btn(w.find, "fnd")}${list(w.groups, ([name, items], g) => `<small>${name}</small>${list(items, (s) => `<span class="wi${g === 1 ? " src" : ""}"><u></u>${s}${g === 1 ? `<em class="n"><i class="e0">4×4</i><i class="e1">${w.added}</i></em>` : `<em class="n">${w.added}</em>`}</span>`)}`)}</div><div class="kd cnv"><div class="nm">${chip(w.mode, "n")}${chip(w.grid)}<i class="tog on2"></i>${w.snap}</div><div class="fak"><div>
@@ -243,7 +278,7 @@ ${widget(w.groups[0][1][0], `<b class="n">22:05</b><span>${w.shortDate}</span>`,
     alerts: {
       label: m.alertsAlt, length: 9.5, poster: 7.5,
       html: pc(`${studio("bell", w.alerts, btn(w.newRule, "pri"), `<div class="kd rls"><b class="t2">${w.rules}</b><div class="flt">${list(w.ruleTabs, (s, i) => btn(s, i ? "" : "act1"))}</div><div class="hr2">${list(w.head, (s) => `<small>${s}</small>`)}</div>${list(w.ruleList, ([name, limit, last], i) => `<div class="rl rl${i}"><i class="tog on2"></i><span><b>${name}</b><br>${limit}</span>${i ? `<span>${last}</span>` : `<span class="ls"><span class="l0">${last}</span><span class="l1">${w.justNow}</span></span>`}</div>`)}</div>`)}<div class="toast"><div class="nm">${icon("logo", 14, "lg")}StatHop${icon("close", 14)}</div><b>${w.ruleList[0][0]}</b><span>${w.measured}</span></div>`)
-        + phone("board", ui.computer('<span class="n"><i class="gb"></i>/931G</span>', null) + ui.vps() + ui.clock() + ui.pomodoro() + ui.weather, dots(1)),
+        + phone("board", ui.computer('<span class="n"><i class="gb"></i>/931G</span>', null) + ui.vps() + ui.clock() + ui.pomodoro() + ui.weather, dots(2)),
       tracks: {
         ".dc i": ["scale:.82 1", [0.8, 3.6, "scale:.904 1", "line"]],
         ".gb": ["--n:763", [0.8, 3.6, "--n:842", "line"]],

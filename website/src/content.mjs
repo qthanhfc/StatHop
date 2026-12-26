@@ -4,7 +4,7 @@
 export const site = {
   url: "https://stathop.cc",
   repo: "https://github.com/qthanhfc/StatHop",
-  updated: "2026-12-24",
+  updated: "2026-12-26",
   // The page asks GitHub for the newest numbers. These are used until it answers, or if it does not.
   stars: 25,
   release: { tag: "v1.0.0", mb: 16 },
@@ -107,6 +107,14 @@ export const en = {
     ],
     alt: "A tap on Open on PC in the phone calendar opens the meeting on the computer",
   },
+  market: {
+    h2: "Keep an eye on coin prices",
+    p: [
+      "Follow up to 5 coins that trade against USDT on Binance. Tap one for its chart over a day, a week, a month or a year. The phone and the PC share one list, so a change on one shows on the other.",
+      "While no server is connected, the first four coins take the place of the VPS card on the board. Prices need no account and no key. They can be late or wrong, and StatHop cannot trade. This feature is experimental, and you can switch it off.",
+    ],
+    alt: "On the phone, a tap on ETH opens its chart for the day. Move to the top puts it first on the phone and in StatHop on the computer",
+  },
   send: {
     h2: "Type, send files and scan paper from the phone",
     scan: ["Scan paper into a PDF with text", "StatHop finds the edges, straightens the page and recognizes the words. The recognition model is built for Vietnamese and also reads English. You can correct the result before you send it."],
@@ -122,6 +130,8 @@ export const en = {
     padAlt: "A finger on the phone moves the pointer, starts the music and turns the volume of the computer down",
     screen: ["See the PC screen and tap on it", "Tap to click, pinch to zoom and type with the phone's keyboard. This feature is experimental and off by default. The PC asks before a phone can view and always shows a Stop button. There is no sound, and video will not look smooth."],
     screenAlt: "A tap on the phone switches a spreadsheet on the computer to a chart, then two fingers zoom in on the phone only",
+    shutdown: ["See what is open before you shut down", "Tap <b>Shut down</b> or <b>Sleep</b> and the phone lists the scripts still running, the open apps and the ones that may have unsaved files. Choose <b>Only lock</b> to keep everything running. Windows background services are not listed, and not every app reports unsaved files."],
+    shutdownAlt: "Before a shutdown the phone lists two running scripts and a Notepad file that may be unsaved. A tap on Only lock locks the computer instead",
   },
   arrange: {
     h2: "Arrange the board around your work",
@@ -135,7 +145,7 @@ export const en = {
     h2: "Install StatHop in three steps",
     steps: [
       ["Download and open it", "Get the Windows ZIP, extract it and open StatHop.exe. The app has no digital signature yet, so Windows may show <b>Windows protected your PC</b>. If the file came from StatHop's GitHub page, choose <b>More info</b>, then <b>Run anyway</b>."],
-      ["Scan the QR code", "Put the phone and the computer on the same Wi-Fi. If Windows asks about network access, allow <b>Private networks</b>. Point the phone's camera at the code in StatHop and tap the link."],
+      ["Scan the QR code", "Put the phone and the computer on the same Wi-Fi. If Windows asks about network access, allow <b>Private networks</b>. StatHop opens with a fresh QR code. Point the phone's camera at it and tap the link."],
       ["Stand the phone by your keyboard", "Turn it sideways for the three-column board. Bookmark the page. StatHop remembers the phone, so next time you only open the bookmark."],
     ],
     mac: "Downloads for macOS and Linux",
@@ -150,7 +160,7 @@ export const en = {
     rows: [
       ["Type text from the phone", 1, 1, 1],
       ["Receive photos and documents", 1, 1, 1],
-      ["Dashboard, calendar and alerts", 1, 0, 0],
+      ["Dashboard, calendar, coin prices and alerts", 1, 0, 0],
       ["Send files to the phone", 1, 0, 0],
       ["Trackpad, media and app shortcuts", 1, 0, 0],
       ["View the PC screen (experimental)", 1, 0, 0],
@@ -165,7 +175,7 @@ export const en = {
       ["No StatHop server in between", "Text and files travel inside your own network."],
       ["Made for networks you trust", "The default QR code uses HTTP, so pair only on a private network. The PC screen, your taps and your typing in screen view are encrypted. You can set up HTTPS with your own certificate."],
       ["You decide what each phone may do", "Give a guest phone file access only, ask for a 6-digit code when pairing, or revoke every phone at once."],
-      ["When StatHop goes online", "It fetches weather from Open-Meteo, checks GitHub for updates, loads icons for websites you pin, and reads the AI, calendar and CI sources you connect."],
+      ["When StatHop goes online", "It fetches weather from Open-Meteo, gets coin prices from Binance while someone looks at them, checks GitHub for updates, loads icons for websites you pin, and reads the AI, calendar and CI sources you connect."],
     ],
   },
   faq: {
@@ -178,6 +188,7 @@ export const en = {
       ["Do the phone and the computer have to be on the same Wi-Fi?", "Yes. Both must be on the same Wi-Fi or router. Guest Wi-Fi often stops devices from reaching each other, so use your main network."],
       ["Do my text and files pass through a server?", "No. They go directly from the phone to your computer over the local network. The default connection uses HTTP, so use StatHop on a private network that you trust."],
       ["Why does Windows warn me when I open StatHop?", "StatHop has no digital signature yet, so Windows SmartScreen may show “Windows protected your PC”. If you downloaded it from the StatHop releases page on GitHub, choose More info and then Run anyway."],
+      ["How do I update StatHop?", "On Windows, StatHop looks for a new version once a day and shows it at the bottom of the sidebar. Choose Update now, and StatHop checks the download, closes and opens again. If the new version does not start, the old one comes back. Nothing is installed without your click. On macOS and Linux, and from versions before 1.0.0, download the new version yourself."],
       ["Does StatHop change my DNS settings?", "On Windows, yes, unless you turn it off. StatHop includes a DNS filter for known advertising domains that starts with the app. Turn it off under Settings, Ad filtering, and StatHop restores your previous DNS settings."],
       ["What happened to SyncVoice?", "SyncVoice is now called StatHop. Quit SyncVoice, download StatHop and open it. Your settings, remembered phones and received files stay in place."],
     ],
@@ -301,6 +312,14 @@ export const vi = {
     ],
     alt: "Chạm nút Mở trên PC trong lịch trên điện thoại, cuộc họp mở ra trên máy tính",
   },
+  market: {
+    h2: "Theo dõi giá coin",
+    p: [
+      "Theo dõi tối đa 5 coin giao dịch theo USDT trên Binance. Chạm vào một coin để xem biểu đồ 1 ngày, 1 tuần, 1 tháng hoặc 1 năm. Điện thoại và máy tính dùng chung một danh sách, nên sửa ở bên này thì bên kia đổi theo.",
+      "Khi chưa có VPS nào kết nối, bốn coin đầu tiên hiện ở ô VPS trên bảng. Bạn không cần tài khoản hay khóa. Giá có thể chậm hoặc sai, và StatHop không đặt lệnh mua bán. Tính năng này đang thử nghiệm và bạn tắt được.",
+    ],
+    alt: "Trên điện thoại, chạm vào ETH để mở biểu đồ trong ngày. Nút Đưa lên đầu đưa ETH lên vị trí đầu trên điện thoại và trong StatHop trên máy tính",
+  },
   send: {
     h2: "Gõ chữ, gửi tệp và quét giấy tờ từ điện thoại",
     scan: ["Quét giấy tờ thành PDF có chữ", "StatHop tìm mép giấy, nắn thẳng trang và nhận dạng chữ. Mô hình nhận dạng được làm cho tiếng Việt và đọc được cả tiếng Anh. Bạn sửa lại kết quả trước khi gửi."],
@@ -316,6 +335,8 @@ export const vi = {
     padAlt: "Ngón tay trên điện thoại di chuyển con trỏ, bật nhạc và chỉnh nhỏ âm lượng của máy tính",
     screen: ["Xem màn hình máy tính và chạm vào đó", "Chạm để bấm chuột, chụm hai ngón để phóng to, gõ bằng bàn phím điện thoại. Tính năng này đang thử nghiệm và mặc định tắt. Máy tính hỏi trước khi cho xem và luôn hiện nút Dừng. Không có âm thanh, video sẽ không mượt."],
     screenAlt: "Chạm trên điện thoại để đổi bảng tính trên máy tính sang biểu đồ, rồi chụm hai ngón để phóng to trên điện thoại",
+    shutdown: ["Biết còn gì đang mở trước khi tắt máy", "Bấm <b>Tắt máy</b> hoặc <b>Ngủ</b>, điện thoại liệt kê script đang chạy, ứng dụng đang mở và ứng dụng có thể có tệp chưa lưu. Chọn <b>Chỉ khóa máy</b> để mọi thứ vẫn chạy tiếp. Danh sách không gồm dịch vụ nền của Windows, và không phải ứng dụng nào cũng báo tệp chưa lưu."],
+    shutdownAlt: "Trước khi tắt máy, điện thoại liệt kê hai script đang chạy và một tệp Notepad có thể chưa lưu. Chạm Chỉ khóa máy thì máy tính khóa lại thay vì tắt",
   },
   arrange: {
     h2: "Sắp xếp bảng theo cách bạn làm việc",
@@ -329,7 +350,7 @@ export const vi = {
     h2: "Cài StatHop trong ba bước",
     steps: [
       ["Tải về và mở", "Tải tệp ZIP cho Windows, giải nén rồi mở StatHop.exe. Ứng dụng chưa có chữ ký số nên Windows có thể hiện <b>Windows đã bảo vệ PC của bạn</b>. Nếu tệp lấy từ trang GitHub của StatHop, chọn <b>Thông tin thêm</b>, rồi <b>Vẫn chạy</b>."],
-      ["Quét mã QR", "Nối điện thoại và máy tính vào cùng Wi-Fi. Nếu Windows hỏi quyền truy cập mạng, cho phép <b>Mạng riêng tư</b>. Hướng camera điện thoại vào mã trong StatHop rồi chạm vào liên kết."],
+      ["Quét mã QR", "Nối điện thoại và máy tính vào cùng Wi-Fi. Nếu Windows hỏi quyền truy cập mạng, cho phép <b>Mạng riêng tư</b>. StatHop mở ra là có sẵn mã QR mới. Hướng camera điện thoại vào mã rồi chạm vào liên kết."],
       ["Đặt điện thoại cạnh bàn phím", "Xoay ngang để xem bảng ba cột. Lưu trang vào dấu trang. StatHop nhớ điện thoại này, nên lần sau bạn chỉ cần mở lại dấu trang."],
     ],
     mac: "Bản cho macOS và Linux",
@@ -344,7 +365,7 @@ export const vi = {
     rows: [
       ["Gõ chữ từ điện thoại", 1, 1, 1],
       ["Nhận ảnh và tài liệu", 1, 1, 1],
-      ["Bảng tổng quan, lịch và cảnh báo", 1, 0, 0],
+      ["Bảng tổng quan, lịch, giá coin và cảnh báo", 1, 0, 0],
       ["Gửi tệp xuống điện thoại", 1, 0, 0],
       ["Trackpad, nhạc và lối tắt ứng dụng", 1, 0, 0],
       ["Xem màn hình máy tính (thử nghiệm)", 1, 0, 0],
@@ -359,7 +380,7 @@ export const vi = {
       ["Không có máy chủ StatHop ở giữa", "Chữ và tệp chỉ đi trong mạng nội bộ của bạn."],
       ["Dùng trong mạng bạn tin tưởng", "Mã QR mặc định dùng HTTP, nên chỉ ghép đôi trong mạng riêng. Khi xem màn hình, hình ảnh, thao tác chạm và chữ gõ đều được mã hóa. Bạn bật được HTTPS nếu có chứng chỉ riêng."],
       ["Bạn quyết định mỗi điện thoại được làm gì", "Cho điện thoại của khách chỉ gửi nhận tệp, yêu cầu mã 6 số khi ghép đôi, hoặc thu hồi mọi điện thoại cùng lúc."],
-      ["Khi nào StatHop ra Internet", "Khi lấy thời tiết từ Open-Meteo, kiểm tra bản mới trên GitHub, tải biểu tượng trang web bạn ghim, và đọc các nguồn AI, lịch, CI mà bạn kết nối."],
+      ["Khi nào StatHop ra Internet", "Khi lấy thời tiết từ Open-Meteo, lấy giá coin từ Binance lúc có người xem, kiểm tra bản mới trên GitHub, tải biểu tượng trang web bạn ghim, và đọc các nguồn AI, lịch, CI mà bạn kết nối."],
     ],
   },
   faq: {
@@ -372,6 +393,7 @@ export const vi = {
       ["Điện thoại và máy tính có phải dùng chung Wi-Fi không?", "Có. Cả hai phải ở cùng Wi-Fi hoặc cùng router. Wi-Fi khách thường chặn các thiết bị kết nối với nhau, nên hãy dùng mạng chính."],
       ["Chữ và tệp của tôi có đi qua máy chủ nào không?", "Không. Dữ liệu đi thẳng từ điện thoại tới máy tính trong mạng nội bộ. Kết nối mặc định dùng HTTP, vì vậy hãy dùng StatHop trong mạng riêng mà bạn tin tưởng."],
       ["Vì sao Windows cảnh báo khi mở StatHop?", "StatHop chưa có chữ ký số nên Windows SmartScreen có thể hiện “Windows đã bảo vệ PC của bạn”. Nếu bạn tải từ trang phát hành StatHop trên GitHub, chọn Thông tin thêm rồi Vẫn chạy."],
+      ["Cập nhật StatHop thế nào?", "Trên Windows, StatHop tìm bản mới mỗi ngày một lần và báo ở cuối thanh bên trái. Bấm Cập nhật ngay, StatHop kiểm tra tệp tải về, tự đóng rồi mở lại. Nếu bản mới không chạy được, bản cũ sẽ trở lại. StatHop không tự cài gì khi bạn chưa bấm. Trên macOS, Linux hoặc khi dùng bản trước 1.0.0, bạn tự tải bản mới."],
       ["StatHop có thay đổi cài đặt DNS không?", "Trên Windows thì có, trừ khi bạn tắt. StatHop có bộ lọc DNS chặn các tên miền quảng cáo và bộ lọc này chạy cùng ứng dụng. Bạn tắt trong Cài đặt, mục lọc quảng cáo, và StatHop trả lại cài đặt DNS cũ."],
       ["SyncVoice đâu rồi?", "SyncVoice nay có tên là StatHop. Bạn thoát SyncVoice, tải StatHop rồi mở lên. Cài đặt, điện thoại đã ghi nhớ và tệp đã nhận vẫn giữ nguyên."],
     ],

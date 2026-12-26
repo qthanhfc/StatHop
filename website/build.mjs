@@ -115,7 +115,7 @@ function data(t) {
         isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         license: `${site.repo}/blob/main/LICENSE`, downloadUrl: releases, sameAs: site.repo, publisher: { "@id": publisher },
         screenshot: `${site.url}/og-${t.lang}.jpg`,
-        featureList: [...t.glance.items.map((i) => i[0]), t.calendar.h2, t.send.scan[0], t.send.text[0], t.send.files[0], t.control.pad[0], t.control.screen[0], t.arrange.alertsTitle],
+        featureList: [...t.glance.items.map((i) => i[0]), t.calendar.h2, t.market.h2, t.send.scan[0], t.send.text[0], t.send.files[0], t.control.pad[0], t.control.screen[0], t.control.shutdown[0], t.arrange.alertsTitle],
       },
       { "@type": "FAQPage", "@id": `${page}#faq`, inLanguage: t.lang, isPartOf: { "@id": `${page}#page` }, mainEntity: [[t.what.h2, t.what.answer], ...t.faq.items].map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: plain(a) } })) },
     ],
@@ -208,6 +208,10 @@ ${board(t)}
 <div><h2>${t.calendar.h2}</h2>${t.calendar.p.map((p) => `<p>${p}</p>`).join("")}</div>
 ${scene("calendar")}
 </section>
+<section class="wrap section duo" id="market">
+<div><h2>${t.market.h2}</h2>${t.market.p.map((p) => `<p>${p}</p>`).join("")}</div>
+${scene("market")}
+</section>
 <section class="wrap section" id="send">
 <h2 class="head">${t.send.h2}</h2>
 <div class="duo"><div class="block">${block(t.send.scan)}</div>${scene("scan")}</div>
@@ -222,6 +226,7 @@ ${scene("calendar")}
 <div class="block">${scene("pad")}${block(t.control.pad)}</div>
 <div class="block">${scene("screen")}${block(t.control.screen)}</div>
 </div>
+<div class="duo later"><div class="block">${block(t.control.shutdown)}</div>${scene("shutdown")}</div>
 </section>
 <section class="wrap section" id="layout">
 <h2 class="head">${t.arrange.h2}</h2>
@@ -304,7 +309,7 @@ ${en.what.facts.map(([k, v]) => `- ${k}: ${v}`).join("\n")}
 
 ## Features
 
-${[...en.glance.items, [en.calendar.h2, en.calendar.p.join(" ")], en.send.scan, en.send.text, en.send.files, en.control.pad, en.control.screen, [en.arrange.h2, en.arrange.layout], [en.arrange.alertsTitle, en.arrange.alerts]].map(([k, v]) => `- **${k}.** ${mark(v)}`).join("\n")}
+${[...en.glance.items, [en.calendar.h2, en.calendar.p.join(" ")], [en.market.h2, en.market.p.join(" ")], en.send.scan, en.send.text, en.send.files, en.control.pad, en.control.screen, en.control.shutdown, [en.arrange.h2, en.arrange.layout], [en.arrange.alertsTitle, en.arrange.alerts]].map(([k, v]) => `- **${k}.** ${mark(v)}`).join("\n")}
 
 ## Platform support
 

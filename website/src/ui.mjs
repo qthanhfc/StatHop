@@ -44,6 +44,8 @@ const drawings = {
   code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>', term: '<path d="m5 7 5 5-5 5M12 18h7"/>',
   doc: '<rect x="4" y="2" width="16" height="20" rx="2" fill="currentColor" stroke="none"/><path d="M8 8h8M8 12h8M8 16h8" stroke="var(--k)"/>',
   folder: '<path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="currentColor" stroke="none"/>',
+  chart: '<path d="M4 4v16h16M7 15l4-5 3 3 5-7"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   video: '<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 11 6-3.500v9l-6-3.5"/>',
   play: '<path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/>',
   pause: '<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor" stroke="none"/>',
@@ -76,7 +78,7 @@ export const kit = (t) => {
   // ---- the phone ----
   const tabs = (active) => `<div class="nav">${list(["board", "control", "screen", "text", "ocr", "files"], (name, i) => `<span${name === active ? ' class="on1"' : ""}>${icon(name, 20)}${w.tabs[i]}</span>`)}<span class="pcok"><i></i>PC</span></div>`;
   const phone = (tab, page, over = "", time = "22:05") => `<div class="ph"><div class="ui"><div class="pg">${page}</div>${tabs(tab)}${over}<div class="sbar"><b>${time}</b>${icon("signal", 17)}${icon("wifi", 17)}${icon("battery", 22)}</div><i class="hm"></i></div></div>`;
-  const dots = (n) => `<div class="dots">${times(3, (i) => `<i${i === n ? ' class="on1"' : ""}></i>`)}</div>`;
+  const dots = (n) => `<div class="dots">${times(4, (i) => `<i${i === n ? ' class="on1"' : ""}></i>`)}</div>`; // Market, Calendar, Board, Control
 
   // Cards of the board
   const clock = (time = "22:05", day = 92) => `<div class="kd clock">${ends(`${d.place} · ${d.zone}`, chip(d.periods[day > 75 ? 3 : 2], "n"))}<div class="big n">${time}<small>:38</small></div><div class="en"><span><b class="t2">${d.weekday}</b><br>${d.date}</span>${icon("calendar", 18, "ac")}</div><div>${ends(d.day, `<span class="n">${day}%</span>`)}${bar("", day)}</div></div>`;
@@ -111,6 +113,21 @@ export const kit = (t) => {
   const tile = ["code", "term", "doc", "folder", "doc", "music", "copy", "screen"];
   const quick = `<div class="kd qk"><div class="en"><b class="t1">${w.quick}</b><span>${w.editApps}</span></div><div class="aps">${list(w.apps, (name, i) => `<span><i class="a${i}"><u>${icon(tile[i], 19)}</u></i>${name}</span>`)}</div></div>`;
 
+  // The end of the Control page, with the buttons for Windows itself
+  const system = quick.replace(/<\/div><\/div>$/, `</div><div class="wsy">${list(w.system, (s, i) => btn(s, `s${i}`))}</div></div>`);
+  const openRow = ([name, note, warn]) => `<div class="or1"><span><b>${name}</b>${note && `<br>${note}`}</span>${warn ? `<em>${w.unsaved}</em>` : ""}</div>`;
+  const askOff = `<div class="mdl"></div><div class="sht1"><div class="en"><b class="t4">${w.askOff}</b>${icon("close", 20)}</div><p class="war">${w.offLead}</p><b class="h3">${w.scripts}</b>${list(w.scriptList, openRow)}<b class="h3">${w.openApps}</b>${list(w.appList, openRow)}<p class="mut">${w.offNote}</p><div class="two">${btn(w.onlyLock, "lk1")}${btn(w.offIn, "off1")}</div></div>`;
+
+  // Market page
+  const sparks = ["M0 25 6 23 12 26 18 20 24 22 30 12 34 17 40 8 46 15 52 10 58 19 64 13 70 16 76 9 82 11 90 5 100 3", "M0 6 5 11 10 5 16 14 22 10 27 17 32 8 38 13 44 9 50 20 56 14 62 24 68 18 75 26 82 22 90 28 100 25", "M0 26 7 21 13 24 20 15 26 20 32 12 38 17 44 11 50 16 57 8 64 12 72 5 80 9 88 4 100 6", "M0 20 7 23 14 15 20 18 26 9 32 14 38 5 44 20 50 27 57 18 64 22 72 12 80 16 90 8 100 6", "M0 25 8 22 15 26 22 16 28 21 35 13 42 18 48 6 55 15 62 10 70 17 78 9 86 13 100 7"];
+  const change = ([, , , percent], i) => `<span class="n ${i === 1 ? "lo" : "hi"}">${i === 1 ? "−" : "+"}${percent}</span>`;
+  const coin = (c, i) => `<div class="mr k${i}"><span><b>${c[0]}</b>${c[1] && `<br>${c[1]}`}</span><svg viewBox="0 0 100 30" preserveAspectRatio="none" class="${i === 1 ? "lo" : "hi"}"><path d="${sparks[i]}" vector-effect="non-scaling-stroke"/></svg><span class="r"><b class="n">${c[2]}</b><br>${change(c, i)}</span></div>`;
+  const market = `<div class="mh"><div><b>${w.market}</b><br>${w.readAt}</div>${btn(icon("plus", 16) + w.addSymbol)}</div><div class="kd mg">${ends("<b>Coin</b>", w.open24, "gh1")}${list(w.coins, coin)}</div><p class="mn1">${w.marketNote}</p>`;
+  const curve = "M0 22 12 34 22 28 34 46 46 38 56 58 68 50 80 30 92 40 104 24 116 52 128 78 140 66 152 88 164 72 176 96 188 84 200 104 212 90 224 98 236 80 248 92 262 86 276 100 288 94 300 97";
+  const coinSheet = `<div class="mdl"></div><div class="sht1 cs1"><div class="en"><span class="t4"><b>ETH</b> Ethereum</span>${icon("close", 20)}</div><div class="now2"><b class="n">${w.coins[1][2]}</b><span class="lo">${change(w.coins[1], 1)} ${w.in24}</span></div><svg class="big1 lo" viewBox="0 0 300 120" preserveAspectRatio="none"><path class="dsh" d="M0 22H300"/><path class="ar1" d="${curve}V120H0Z" fill="currentColor" stroke="none"/><path class="li1" pathLength="100" d="${curve}"/></svg><div class="en ft1"><span class="n">22:05</span><b>${w.spans[0]}: ${change(w.coins[1], 1)}</b><span>${w.now}</span></div><div class="sp4">${list(w.spans, (s, i) => btn(s, i ? "" : "on3"))}</div><div class="cf">${list(w.coinFacts, ([k, v]) => ends(k, `<b class="n">${v}</b>`))}</div><div class="two">${btn(w.toTop, "top1")}${btn(w.unwatch)}</div><p class="mut">${w.firstFour}</p></div>`;
+  // The same list in the window on the PC
+  const marketTable = `<div class="kd mkt"><div class="nm">${icon("chart", 20)}<b class="t2">${w.market}</b>${chip(w.pricesReady)}<span class="sw3">${w.onPhones}</span><i class="tog on2"></i>${btn(w.addSymbol)}</div><div class="mt hd3">${list(w.marketHead, (s) => `<small>${s}</small>`)}<small></small></div><div class="mts">${list(w.coins, (c, i) => `<div class="mt x${i}"><span><b>${c[0]}</b> ${c[1]}</span><span class="n">${c[2]}</span>${change(c, i)}<span>${i < 4 ? icon("check", 14) : "–"}</span><span class="act2">${btn(icon("up", 14))}${btn(icon("up", 14, "dw"))}${btn(icon("close", 13))}</span></div>`)}</div><div class="en"><span>${w.watched}</span>${btn(w.upDown)}</div></div>`;
+
   // Text page
   const draft = `<div class="kd dr"><div class="en"><b class="t1">${w.text}</b>${btn(icon("tools", 16) + w.draftTools)}</div><div class="bx">${list(w.draft, (s, i) => typed(`q${i}t`, s))}</div><div class="tl">${btn(icon("paste", 16))}${btn(`<span class="d1">${icon("mic", 16)}${w.dictate}</span><span class="d2"><em>${times(4, (i) => `<i class="v${i}"></i>`)}</em>${w.stopDictation}</span>`, "tkb")}${btn(icon("frame", 16))}${btn(icon("trash", 16))}<span class="n"><i class="cht"></i> ${w.chars}</span></div></div>`;
   const translate = `<div class="kd tr1"><div class="en"><b class="t1">${w.translate}</b><i class="tog"></i></div><div class="sw">${btn(w.auto)}${btn(icon("swap", 16))}${btn(w.original)}</div><div class="pv"><div class="en"><span>${w.preview}</span>${chip(w.noTranslate, "blu")}</div><p>${w.hint}</p></div><div class="sg">${list(w.ways, (s, i) => `<span${i ? "" : ' class="on1"'}>${s}</span>`)}</div>${btn(icon("send", 18) + w.send, "pri snd")}</div>`;
@@ -140,6 +157,6 @@ export const kit = (t) => {
 
   return {
     w, times, list, icon, logo, bar, btn, chip, ends, finger, pointer, typed, photo, phone, dots, tabs, pc, studio, win, sheet, desk, paper,
-    clock, weather, pomodoro, claude, codex, usage, computer, vps, month, nextMeeting, agenda, countdown, trackpad, media, quick, draft, translate, viewer, scanned, album, queue, screenPage,
+    clock, weather, pomodoro, claude, codex, usage, computer, vps, month, nextMeeting, agenda, countdown, trackpad, media, quick, system, askOff, market, coinSheet, marketTable, draft, translate, viewer, scanned, album, queue, screenPage,
   };
 };

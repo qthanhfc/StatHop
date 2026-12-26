@@ -91,6 +91,22 @@
 .m-screen .rip { border-width: 3p; }
 .lvb { position: absolute; left: 50%; top: 0; z-index: 4; display: flex; align-items: center; gap: 7p; height: 32p; padding: 0 5p 0 13p; border: max(1px, 1p) solid #262c35; border-top: 0; border-radius: 0 0 10p 10p; background: #12151a; font-size: 11p; white-space: nowrap; translate: -50% 0; } .lvb > i { width: 7p; height: 7p; border-radius: 50%; background: #f87171; } .lvb .n { margin-inline: 10p 4p; color: #a6aeb8; } .lvb em { padding: 3p 11p; border-radius: 6p; background: #f87171; color: #07090c; font-weight: 600; }
 
+/* Market */
+.m-market .j { left: 42u; top: 432u; }
+.m-market .k1, .m-market .x1 { position: relative; z-index: 1; }
+
+/* Before a shutdown: a script and a note are open on the PC, and it locks */
+.m-shutdown .pg { translate: 0 -152p; }
+.m-shutdown .scr { isolation: isolate; }
+.m-shutdown .s1 i { scale: .434 1; } .m-shutdown .s1 u { left: 43.4%; } .m-shutdown .s2 i { scale: .7 1; } .m-shutdown .s2 u { left: 70%; } .m-shutdown .pl { opacity: 0; }
+.m-shutdown .f1 { top: auto; bottom: 122p; }
+.m-shutdown .j { left: 57u; top: 448u; }
+.term, .note1 { --p: calc(.6 * var(--u)); border-radius: 9u; outline: 3p solid #0000; } .term .wt, .note1 .wt { height: 30p; padding: 0 12p; font-size: 12p; } .term .wt i, .note1 .wt i { width: 12p; height: 12p; border-radius: 3p; }
+.term { left: 112u; top: 14u; width: 268u; height: 118u; background: #0d1117; color: #c9d1d9; font: 400 13p/1.7 Mono, ui-monospace, monospace; } .term .wt { margin-bottom: 9p; background: #232a33; color: #e8ebef; font-family: App, Inter, system-ui, sans-serif; } .set .term p { padding: 0 14p; } .set .term p:last-child { color: #6ee7b7; }
+.cn1::before { counter-reset: n var(--n); content: counter(n); }
+.note1 { left: 136u; top: 104u; width: 252u; height: 112u; font-size: 14p; } .note1 .wt { margin-bottom: 8p; } .set .note1 p { padding: 3p 16p; }
+.lok { position: absolute; inset: 0; z-index: 3; display: grid; align-content: center; justify-items: center; gap: 4u; padding-inline-start: 104u; background: linear-gradient(160deg, #1d4668, #0f2231 70%); color: #fff; font-size: 14u; } .set .lok b { font-size: 52u; line-height: 1.1; } .set .lok svg { margin-top: 14u; width: 24u; height: 24u; }
+
 /* Layout editor */
 .m-layout .pc { left: 4u; top: 4u; width: 582u; height: 369u; }
 .m-layout .sh, .m-layout .drag { --p: calc(.62 * var(--u)); }
