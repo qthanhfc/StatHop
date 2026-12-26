@@ -384,34 +384,17 @@ test("dashboard and Control use one screen-awake preference and keep the same lo
   assert.equal(preferences.get("syncvoice-screen-awake"), "off");
 });
 
-test("only exposed dashboard background toggles between light and dark", async () => {
-  let dashboard = true;
+test("a tap between the board's cards changes nothing", async () => {
   const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({}) :
-    response({ name: "PC", device: "iPhone", next: 1, dashboard }), pairedStorage());
+    response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage());
   await phone.ready;
-  const canvas = phone.document.documentElement.dataset;
-  const background = phone["db-background"];
-
-  phone.document.dispatch("pointerdown", { isPrimary: true, target: background });
-  background.dispatch("click", { detail: 1 });
-  assert.equal(canvas.dashboardBackground, "light");
-  assert.equal(background.getAttribute("aria-pressed"), "true");
-  phone["db-host-title"].dispatch("click");
-  phone["mode-text"].dispatch("click");
-  assert.equal(canvas.dashboardBackground, undefined);
-  phone["mode-dash"].dispatch("click");
-  assert.equal(canvas.dashboardBackground, "light");
-  phone.document.dispatch("pointerdown", { isPrimary: true, target: phone["db-refresh"] });
-  background.dispatch("click", { detail: 1 });
-  assert.equal(canvas.dashboardBackground, "light");
-  background.dispatch("click", { detail: 0 });
-  assert.equal(canvas.dashboardBackground, "dark");
-
-  dashboard = false;
-  await phone.window.dispatch("online");
-  await settle();
-  background.dispatch("click", { detail: 0 });
-  assert.equal(canvas.dashboardBackground, undefined);
+  const before = JSON.stringify(phone.documentElement.dataset);
+  const target = phone["phone-dashboard"];
+  phone.document.dispatch("pointerdown", { isPrimary: true, target });
+  phone.document.dispatch("click", { target, isTrusted: true });
+  target.dispatch("click", { target, detail: 1 });
+  assert.equal(JSON.stringify(phone.documentElement.dataset), before);
+  assert.doesNotMatch(markup, /db-background/);
 });
 
 test("dashboard uses the PC weather region for the clock without requesting phone geolocation", async () => {
@@ -2745,7 +2728,7 @@ test("switching language keeps cleanup configuration, the draft and its suggesti
   assert.equal(phone.draft.value, text);
 });
 
-test("the dashboard rail opens without changing the background and preserves the text draft", async () => {
+test("the dashboard rail opens and preserves the text draft", async () => {
   const phone = loadPhone(async path => path === "/api/dashboard" ? response({}) :
     response({name: "PC", next: 1, dashboard: true, input: true, output: "en"}), pairedStorage(), new Map(), { orientation: 90 });
   await phone.ready;
@@ -2755,7 +2738,6 @@ test("the dashboard rail opens without changing the background and preserves the
   assert.equal(phone["mode-shade"].hidden, false);
   phone["mode-shade"].dispatch("click");
   assert.equal(phone["mode-rail"].hidden, true);
-  assert.equal(phone.documentElement.dataset.dashboardBackground, "dark");
   phone["db-host-title"].dispatch("click");
   phone["mode-pc"].dispatch("click");
   assert.equal(phone["phone-settings"].open, true);
@@ -3395,7 +3377,7 @@ test("Home Screen distinguishes a changed address and a used QR without hiding t
   assert.match(phone["app-pair-error"].textContent, /đã dùng hoặc hết hạn/);
 });
 
-function pageSwipe(phone, dx, dy = 0, { target = phone["db-background"], cancel, pinch, afterStart } = {}) {
+function pageSwipe(phone, dx, dy = 0, { target = phone["phone-dashboard"], cancel, pinch, afterStart } = {}) {
   const start = { identifier: 1, clientX: 260, clientY: 160 };
   const end = { ...start, clientX: start.clientX + dx, clientY: start.clientY + dy };
   phone.document.dispatch("touchstart", { target, touches: [start] });

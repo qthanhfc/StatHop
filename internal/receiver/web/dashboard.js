@@ -4,7 +4,6 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   const root = document.documentElement;
   const page = document.querySelector("#phone-dashboard");
   const node = (id) => document.querySelector("#db-" + id);
-  const background = node("background");
   const vpsStack = node("vps-stack");
   const vpsCard = node("vps-card");
   const dash = "—";
@@ -35,7 +34,6 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   };
   const ratio = (space) => space?.total > 0 ? space.used / space.total * 100 : null;
   let active = false;
-  let pressedBackground = false;
   let controller = null;
   let acknowledgingRevision;
   let lastPoll = 0;
@@ -648,17 +646,9 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
     }
   }
 
-  function setBackground(light) {
-    if (active) root.dataset.dashboardBackground = light ? "light" : "dark";
-    else delete root.dataset.dashboardBackground;
-    background.setAttribute("aria-pressed", String(light));
-    recolor();
-  }
-
   // The browser bar uses the background color of the current style sheet.
   function recolor() {
-    const name = active && root.dataset.dashboardBackground === "light" ? "--c-backdrop" : "--c-bg";
-    theme?.setAttribute("content", getComputedStyle(root).getPropertyValue(name).trim() || "#07090c");
+    theme?.setAttribute("content", getComputedStyle(root).getPropertyValue("--c-bg").trim() || "#07090c");
   }
 
   const labels = [...page.querySelectorAll("[data-en]")].map(element => [element, element.textContent, element.dataset.en]);
@@ -676,13 +666,6 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   translate();
 
   if (!preview) node("refresh").addEventListener("click", poll);
-  document.addEventListener("pointerdown", event => {
-    if (event.isPrimary) pressedBackground = event.target === background;
-  });
-  background.addEventListener("click", event => {
-    // Safari can move a click from a widget's edge to the nearest button.
-    if (active && (event.detail === 0 || pressedBackground)) setBackground(root.dataset.dashboardBackground !== "light");
-  });
   document.addEventListener("visibilitychange", () => {
     if (active && !document.hidden) tick();
   });
@@ -696,7 +679,6 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   }
 
   let ticker = null;
-  let lightBackground = false;
   return {
     recolor,
     showSlot,
@@ -719,11 +701,9 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
       computer = name || "";
       page.hidden = !visible || away;
       if (active === visible) return showSlot();
-      if (active) lightBackground = root.dataset.dashboardBackground === "light";
       active = visible;
-      pressedBackground = false;
       root.dataset.phoneDashboard = String(visible);
-      setBackground(visible && lightBackground);
+      recolor();
       if (visible) {
         lastPoll = 0;
         render(null, true, false, true);

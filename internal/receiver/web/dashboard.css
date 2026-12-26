@@ -55,7 +55,6 @@ html[data-phone-dashboard="true"] {
 @supports (height: 100dvh) {
   html[data-phone-dashboard="true"] { --dash-viewport-height: 100dvh; }
 }
-html[data-phone-dashboard="true"][data-dashboard-background="light"] { background: var(--c-backdrop); }
 /* Keep Safari's playback layer in view without letting its frame set the background color. */
 html[data-phone-dashboard="true"] .screen-awake-video {
   filter: brightness(1.1);
@@ -96,17 +95,6 @@ html[data-phone-dashboard="true"] body > main:not(.dashboard, .calendar, .market
   font: 400 11rem/normal "Dashboard Inter", system-ui, sans-serif;
 }
 .dashboard h2, .dashboard h3 { margin: 0; font-size: 13rem; font-weight: 600; white-space: nowrap; }
-.dash-background {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.dashboard .dash-background:focus-visible { outline-offset: -2px; }
 .dash-layout-mode {
   position:fixed; z-index:4; bottom:calc(env(safe-area-inset-bottom) + 6px);
   inset-inline-end:calc(env(safe-area-inset-right) + 6px); min-height:36px;
