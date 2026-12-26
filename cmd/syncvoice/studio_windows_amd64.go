@@ -86,7 +86,7 @@ type studioView struct {
 	loadTimeout                           *time.Timer
 	ready, closed, firstNavigation        bool
 	nonce, previous, qr                   string
-	page, pageFile                        string
+	page                                  string
 	remoteFeedback                        string
 	mediaChoicesBusy, iconsBusy           bool
 	iconsPosted                           int
@@ -96,6 +96,9 @@ type studioView struct {
 	generation                            uint64
 }
 
+// start opens the Devices page, where the QR code is.
+func (s *studioView) start() { s.page, s.jump, s.feedback = "devices", "devices", "" }
+
 func (d *desktop) startStudio() {
 	s := &d.studio
 	s.owner = d
@@ -104,13 +107,7 @@ func (d *desktop) startStudio() {
 		s.unavailable()
 		return
 	}
-	s.pageFile = filepath.Join(dir, "SyncVoice", "studio-page")
-	s.page = "layout"
-	if saved, err := os.ReadFile(s.pageFile); err == nil && studioPageName(string(saved)) {
-		s.page = string(saved)
-	} else if d.remembered != nil && d.remembered.NeverPaired() {
-		s.page = "setup"
-	}
+	s.start()
 	s.nonce = rand.Text()
 	s.loadLayouts()
 	s.host.SizeChanged().Attach(s.resize)
@@ -362,9 +359,6 @@ func (s *studioView) action(r studioAction) {
 			if r.Page == "setup" {
 				// First setup is for the owner's phone.
 				d.setPairFilesOnly(false)
-			}
-			if r.Page != "setup" {
-				_ = os.WriteFile(s.pageFile, []byte(r.Page), 0600)
 			}
 		}
 	case "pair":

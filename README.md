@@ -55,7 +55,7 @@ The phone needs Safari with iOS 15.4 or later (iPhone 6s and newer), or a curren
 1. Open the [latest release](https://github.com/qthanhfc/StatHop/releases/latest) and download the file that ends in `windows-x64.zip`. Right-click it, choose **Extract All** and open the extracted folder.
 2. Double-click **StatHop.exe**. StatHop has no digital signature, so Windows may show **Windows protected your PC**. If you downloaded it from the page above, choose **More info → Run anyway**.
 3. Connect the phone and the computer to the same Wi-Fi or router. If Windows asks about network access, allow **Private networks**.
-4. Open the phone's camera, point it at the QR code in StatHop and tap the link.
+4. StatHop opens on the **Devices** page with a QR code. Open the phone's camera, point it at the code and tap the link.
 
 ![Devices page with paired phones and the QR code for pairing another one](docs/images/screens/pc-devices.png)
 
@@ -316,7 +316,7 @@ All screenshots use sample data.
 <details>
 <summary>Computer</summary>
 
-**First-time setup**
+**Setup guide, under Settings → Run setup again**
 
 ![Three-step setup with a QR code for pairing the first phone](docs/images/screens/pc-setup.png)
 

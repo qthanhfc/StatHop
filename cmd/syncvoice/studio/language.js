@@ -293,6 +293,7 @@ const studioEnglishLabels = {
   "Đang chờ": "Waiting",
   "Điện thoại đã ghi nhớ": "Remembered phones",
   "Chạy lại thiết lập ban đầu": "Run setup again",
+  "Ba bước: ghép đôi, nguồn dữ liệu và hoàn tất.": "Three steps: pairing, data sources and finish.",
   "Điện thoại đã ghép đôi, cách hiển thị và cách chúng nhận cấu hình từ máy tính này.": "Manage paired phones, display options and how they receive settings from this computer.",
   "Ghép đôi thiết bị mới": "Pair new device",
   "Đổi tên": "Rename",
