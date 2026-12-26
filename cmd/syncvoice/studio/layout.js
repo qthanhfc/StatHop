@@ -305,7 +305,9 @@ const layoutEditor = (() => {
     if (!dialog.open) {
       dialog.showModal();
       const bytes = Uint8Array.from(atob(byID("layout-preview-source").textContent.trim()), ch => ch.charCodeAt(0));
-      frame.srcdoc = new TextDecoder().decode(bytes);
+      // The fonts that this page has too were left out to keep it small.
+      const fonts = document.querySelector("style").textContent.match(/data:font\/woff2;base64,[A-Za-z0-9+/=]+/g) || [];
+      frame.srcdoc = new TextDecoder().decode(bytes).replace(/page-font:(\d+);/g, (_, place) => fonts[place]);
     }
     sizePreview();
     postPreview(true);

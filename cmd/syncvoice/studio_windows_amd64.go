@@ -9,6 +9,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -62,13 +65,28 @@ func studioPage(nonce string, english bool) string {
 	page := strings.NewReplacer("__LANG__", lang, "__NONCE__", nonce, "__CSS__", ui.DesktopStyles()+read("devices.css")+read("pages.css")+read("desktop.css")+read("market.css"),
 		"__PAGES__", pages+receiver.ShortcutGlyphs(), "__SETUP__", read("setup.html"), "__JS__", strings.Join([]string{read("language.js"), read("pages.js"), read("desktop.js"), read("utilities.js"), read("weather.js"), read("market.js"), read("additional-ai.js"), read("transfers.js"), read("devices.js"), read("layout.js"), read("alerts.js"), read("remote.js"), read("settings.js")}, "\n")).Replace(read("devices.html"))
 	icon := "data:image/png;base64," + base64.StdEncoding.EncodeToString(studioIconPNG)
-	preview := base64.StdEncoding.EncodeToString([]byte(receiver.DashboardPreview(nonce)))
+	preview := base64.StdEncoding.EncodeToString([]byte(shareFonts(receiver.DashboardPreview(nonce), page)))
 	providerIcon := func(provider string) string {
 		return "data:image/png;base64," + base64.StdEncoding.EncodeToString(receiver.DashboardProviderIcon(provider))
 	}
 	return strings.NewReplacer("__APP_ICON__", icon, "__PHONE_PREVIEW__", preview,
 		"__AI_ICON_CLAUDE__", providerIcon("claude"), "__AI_ICON_CODEX__", providerIcon("codex"),
 		"__AI_ICON_ANTIGRAVITY__", providerIcon("antigravity")).Replace(page)
+}
+
+var embeddedFont = regexp.MustCompile(`data:font/woff2;base64,[A-Za-z0-9+/=]+`)
+
+// shareFonts replaces the fonts of the phone preview that the page has too by
+// their place in the page. The browser refuses a page of 1.5 MB, and layout.js
+// puts the fonts back when somebody opens the preview.
+func shareFonts(preview, page string) string {
+	fonts := embeddedFont.FindAllString(page, -1)
+	return embeddedFont.ReplaceAllStringFunc(preview, func(font string) string {
+		if i := slices.Index(fonts, font); i >= 0 {
+			return "page-font:" + strconv.Itoa(i) + ";"
+		}
+		return font
+	})
 }
 
 // All COM objects and callbacks live on the Walk UI thread. Keep each callback
