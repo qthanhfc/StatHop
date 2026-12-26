@@ -62,7 +62,7 @@ func OpenWindowsFilter() *WindowsFilter {
 	saved, err := os.ReadFile(filter.automaticPath)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		filter.automatic = true
+		// Off until somebody turns it on, because it changes the DNS of the PC.
 	case err == nil:
 		filter.automatic, err = strconv.ParseBool(strings.TrimSpace(string(saved)))
 		if err != nil {

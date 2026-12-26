@@ -12,11 +12,14 @@ import (
 
 func TestDNSPreferenceSurvivesReopeningAndShutdown(t *testing.T) {
 	f := openWithInvalidAllowlist(t)
-	if !f.State().Automatic {
-		t.Fatal("automatic filtering should be the default")
+	if state := f.State(); state.Automatic || state.Problem != nil {
+		t.Fatalf("filtering should be off until somebody turns it on: %+v", state)
 	}
-	if err := f.enable(context.Background(), 0, false); err == nil {
-		t.Fatal("default startup did not attempt to use the saved allowlist")
+	if err := f.enable(context.Background(), 0, false); err != nil {
+		t.Fatalf("the first start tried to change DNS: %v", err)
+	}
+	if err := f.Enable(0); err == nil || !f.State().Automatic {
+		t.Fatal("turning the filter on did not use the saved allowlist")
 	}
 	if err := f.Disable(0); err != nil {
 		t.Fatal(err)
@@ -41,14 +44,14 @@ func TestDNSPreferenceSurvivesReopeningAndShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	if next := OpenWindowsFilter(); !next.State().Automatic {
-		t.Fatal("quitting SyncVoice should keep the automatic startup setting")
+		t.Fatal("quitting StatHop should keep the automatic startup setting")
 	}
 }
 
 func TestAutomaticDNSRetriesNetworkButNotElevation(t *testing.T) {
 	f := openWithInvalidAllowlist(t)
 	defer f.Close()
-	f.problem = windows.ERROR_CANCELLED
+	f.automatic, f.problem = true, windows.ERROR_CANCELLED
 	if err := f.enable(context.Background(), 0, false); err != nil {
 		t.Fatalf("automatic startup retried after elevation was declined: %v", err)
 	}
