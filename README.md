@@ -25,11 +25,12 @@
 - **Keep your day in view.** Swipe right for a month calendar with your events, reminders, a 7-day forecast and countdowns. Open the next video meeting on the PC with one tap. Vietnamese lunar dates and holidays are optional.
 - **Watch your AI limits.** Remaining 5-hour and weekly quota for Claude, Codex and Antigravity. You can add up to 12 more sources, such as OpenRouter.
 - **Monitor servers.** CPU, RAM, disk, latency and service status for each VPS, read over SSH.
-- **Follow coin prices (experimental).** Up to 30 coins with charts, on a page of their own and on the Board while no VPS has data.
+- **Follow coin prices (experimental).** Up to 5 coins with charts, on a page of their own and on the Board while no VPS has data.
 - **Type from your phone.** Write, paste or dictate on the phone. The text lands at the cursor on your computer.
 - **Send files both ways.** Photos and documents go from phone to PC or from PC to phone.
 - **Scan paper into PDF.** StatHop finds the edges, straightens the page and recognizes the text.
 - **Control Windows.** Use the phone as a trackpad, media remote and app launcher. View the PC screen and tap on it (experimental).
+- **Shut down without surprises.** Before sleep or shutdown, the phone lists the scripts and apps that are still open and the ones that may have unsaved files.
 - **Get alerts.** Windows notifications for a full disk, a hot CPU, a low AI quota or a stopped service.
 
 The interface is in English by default. Vietnamese is also available in Settings, on the PC and on the phone.
@@ -102,7 +103,7 @@ StatHop looks for a new version when it opens and once a day after that. On Wind
 
 Once paired, the phone opens the Overview, which it calls **Board**. Turn it sideways for the full three-column layout. StatHop asks the browser to keep the screen on while the page is visible.
 
-Swipe left for **Control** and right for the **Calendar**. The three pages form a ring, so you can keep swiping the same way. On Control, swipe outside the trackpad. The three dots at the bottom show where you are.
+Swipe left for **Control**, right for the **Calendar**, and right once more for the **Market**. The four pages form a ring, so you can keep swiping the same way. On Control, swipe outside the trackpad. The four dots at the bottom show where you are. If you switch prices off, the Market page and its dot go away.
 
 ### Plan your day
 
@@ -118,11 +119,26 @@ The month is always there. Connect a calendar under **Data sources** to add your
 
 ### Follow coin prices (experimental)
 
-- Prices take the place of the VPS card while no VPS is set up or every VPS has lost its connection. The card says when a VPS is disconnected. To always show one of them, choose the VPS slot under **Layout → This slot shows**.
+![Board in landscape with four coins in the place of the VPS card](docs/images/screens/phone-overview-market.png)
+
+- Prices take the place of the VPS card while no VPS is set up or every VPS has lost its connection. The card says when a VPS is disconnected. To always show one of them, select the VPS widget under **Screen layout** and change **This slot shows**.
 - Tap the card, or swipe right from the calendar, for all symbols. Tap one for its chart over a day, a week, a month or a year.
-- **Add symbol** finds any coin that Binance trades against USDT. The Board shows the first four symbols of the list.
+- **Add symbol** finds any coin that Binance trades against USDT. The list holds up to 5 coins. The Board shows the first four symbols of the list.
 - The same list is on the PC under **Data sources → Market**, with the order, the colors for up and down, and a switch that turns prices off.
 - Prices come from Binance's public data and need no account or key. They can be late or wrong. StatHop only shows them; it cannot trade and gives no investment advice.
+
+<table>
+  <tr>
+    <td><img src="docs/images/screens/phone-market.png" width="280" alt="Market page with five coins, their prices, changes and charts"></td>
+    <td><img src="docs/images/screens/phone-market-detail.png" width="280" alt="Details of one coin with a chart over a month and its high, low and volume"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>All coins</b></td>
+    <td align="center"><b>One coin</b></td>
+  </tr>
+</table>
+
+![Market section on the PC with the list of coins, their order and the colors for up and down](docs/images/screens/pc-market.png)
 
 ### Arrange the screen
 
@@ -136,7 +152,7 @@ Choose the background, accent color, number font, corner radius and density unde
 
 **Data sources** shows what StatHop is reading and lets you check each source.
 
-![Data sources page with AI services, computer sensors, two VPS servers, weather, calendar, music and GitHub CI](docs/images/screens/pc-data-sources.png)
+![Data sources page with AI services, computer sensors, two VPS servers, the market, weather, calendar, music and GitHub CI](docs/images/screens/pc-data-sources.png)
 
 | Source | What it needs |
 | --- | --- |
@@ -201,7 +217,18 @@ Open **OCR** and take a photo of each page, or import pictures with **+**. Check
 
 ### Control
 
-Drag to move the pointer, tap to click, and use two fingers to scroll or right-click. The same tab has media controls, app shortcuts and buttons to lock, mute, capture, sleep or shut down the PC. Before sleep and shutdown, the phone lists the apps and scripts that are open on the PC, how long each script has been running, and apps whose window shows an unsaved file. A shutdown closes everything without asking to save. After a lock, the phone says what goes on running. StatHop reads only names, never window titles or whole command lines, and does not list Windows background services.
+Drag to move the pointer, tap to click, and use two fingers to scroll or right-click. The same tab has media controls, app shortcuts and buttons to lock, mute, capture, sleep or shut down the PC.
+
+<table>
+  <tr>
+    <td><img src="docs/images/screens/phone-shutdown.png" width="280" alt="Question before a shutdown with two running scripts, four open apps and a note that one may have unsaved files"></td>
+    <td valign="top">
+      <b>Before sleep and shutdown</b>, the phone lists the scripts and apps that are open on the PC, how long each script has been running, and apps whose window shows an unsaved file.<br><br>
+      A shutdown closes everything without asking to save. Choose <b>Only lock</b> to keep it all running. After a lock, the phone says what goes on running.<br><br>
+      StatHop shows only names, never window titles or whole command lines. Windows background services are not listed, and not every app reports unsaved files.
+    </td>
+  </tr>
+</table>
 
 **Mute mic** silences every microphone of the PC at once, whichever one your meeting uses. The button is red while they are muted. **Unmute mic** turns on again only those that StatHop muted. The meeting app itself may still show its own microphone button as on.
 
@@ -345,6 +372,8 @@ The other pages appear above: [Screen layout](docs/images/screens/pc-layout.png)
     <td align="center">Settings</td>
   </tr>
 </table>
+
+![Market page in landscape with five coins](docs/images/screens/phone-market-landscape.png)
 
 ![Control tab in landscape with the trackpad, media controls and shortcuts](docs/images/screens/phone-control-landscape.png)
 
