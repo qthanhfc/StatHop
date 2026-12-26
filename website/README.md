@@ -29,7 +29,7 @@ Trang chạy trên Cloudflare dưới dạng Worker chỉ có tệp tĩnh, tên 
 - Tên miền `stathop.cc` gắn ở **Settings**, **Domains & Routes**, loại **Custom Domain**. `www.stathop.cc` chuyển về `stathop.cc` bằng một Redirect Rule và một bản ghi DNS `A` giữ chỗ `192.0.2.1` đã bật Proxied.
 - Nếu bot tìm kiếm AI bị chặn trong mục **Security** của tên miền, `robots.txt` của trang không gỡ được.
 
-`public/_headers` đặt bộ nhớ đệm và bảo mật. Chính sách bảo mật chỉ cho chạy mã của trang và bộ đếm lượt xem Cloudflare Web Analytics. Muốn thêm dịch vụ khác, bạn thêm địa chỉ của nó vào `_headers` ở cuối `build.mjs`.
+`public/_headers` đặt bộ nhớ đệm và bảo mật. Chính sách bảo mật chỉ cho chạy mã của trang và bộ đếm lượt xem Cloudflare Web Analytics, cùng một lời báo tới quangthanh.cv khi có người bấm nút tải. Muốn thêm dịch vụ khác, bạn thêm địa chỉ của nó vào `_headers` ở cuối `build.mjs`.
 
 ## Sau khi trang chạy
 
@@ -37,5 +37,7 @@ Trang chạy trên Cloudflare dưới dạng Worker chỉ có tệp tĩnh, tên 
 - Điền `https://stathop.cc` vào mục Website của repo GitHub và vào README.
 
 Nút tải tự tìm bản `StatHop-*-windows-x64.zip` mới nhất trên GitHub Releases, kể cả bản beta. Phát hành bản mới thì không phải sửa trang.
+
+Lượt bấm nút tải được báo về `https://quangthanh.cv/api/stathop` và xem ở `quangthanh.cv/thong-ke`. Nếu máy chủ đó không trả lời, việc tải vẫn chạy bình thường.
 
 Số sao trên nút GitHub được lấy trực tiếp từ GitHub khi mở trang. Nếu GitHub không trả lời, trang dùng `stars` và `release` trong `src/content.mjs`. Khi phát hành bản mới, bạn nên đổi `release` rồi build lại.

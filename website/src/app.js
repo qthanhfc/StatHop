@@ -109,6 +109,11 @@
     })
     .catch(() => {});
 
+  // Count clicks on the download buttons. Sends no data about the visitor, and the download never waits for it.
+  for (const link of d.querySelectorAll("[data-get]")) link.addEventListener("click", () => {
+    if (navigator.sendBeacon && !navigator.webdriver) navigator.sendBeacon("https://quangthanh.cv/api/stathop");
+  });
+
   // The number of stars on the GitHub button. If GitHub does not answer, the number from the last build stays.
   const count = () => fetch("https://api.github.com/repos/qthanhfc/StatHop")
     .then((r) => (r.ok ? r.json() : {}))

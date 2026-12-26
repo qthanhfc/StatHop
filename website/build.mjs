@@ -337,7 +337,7 @@ ${en.faq.items.map(([q, a]) => `### ${q}\n\n${a}`).join("\n\n")}
 const hash = (code) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`;
 // Cloudflare adds its visitor counter (cloudflareinsights.com) to the page when Web Analytics is on, so the policy lets it run.
 write("_headers", `/*
-  Content-Security-Policy: default-src 'none'; script-src ${hash(early)} ${hash(script)} ${hash(rules)} https://static.cloudflareinsights.com; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com https://cloudflareinsights.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src ${hash(early)} ${hash(script)} ${hash(rules)} https://static.cloudflareinsights.com; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com https://cloudflareinsights.com https://quangthanh.cv; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000
