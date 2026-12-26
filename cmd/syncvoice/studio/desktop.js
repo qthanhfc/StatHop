@@ -155,6 +155,11 @@ function showTool(key, openCalendarGuide = false, extraAIID = 0) {
     panels.weather = "weather";
     initWeatherDialog(desktopData.Sources);
   }
+  if (key === "market") {
+    names.market = studioText("Thêm mã");
+    panels.market = "market";
+    openMarketSearch();
+  }
   if (key === "extra-ai") {
     names[key] = studioText(extraAIID ? "Cấu hình nguồn AI" : "Thêm dịch vụ AI");
     panels[key] = key;
@@ -657,6 +662,7 @@ function renderDesktop(data) {
     renderSourceReadings(data);
     renderUtilityCards(data.Sources);
     renderAdditionalAI(data.Sources);
+    renderMarket(data.Sources?.Market);
   }
   else requestedSourcePhone = undefined;
   if (data.Sources && activePage === "sources") renderServer(data.Sources);

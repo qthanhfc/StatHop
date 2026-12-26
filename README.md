@@ -25,6 +25,7 @@
 - **Keep your day in view.** Swipe right for a month calendar with your events, reminders, a 7-day forecast and countdowns. Open the next video meeting on the PC with one tap. Vietnamese lunar dates and holidays are optional.
 - **Watch your AI limits.** Remaining 5-hour and weekly quota for Claude, Codex and Antigravity. You can add up to 12 more sources, such as OpenRouter.
 - **Monitor servers.** CPU, RAM, disk, latency and service status for each VPS, read over SSH.
+- **Follow coin prices (experimental).** Up to 30 coins with charts, on a page of their own and on the Board while no VPS has data.
 - **Type from your phone.** Write, paste or dictate on the phone. The text lands at the cursor on your computer.
 - **Send files both ways.** Photos and documents go from phone to PC or from PC to phone.
 - **Scan paper into PDF.** StatHop finds the edges, straightens the page and recognizes the text.
@@ -114,6 +115,14 @@ The month is always there. Connect a calendar under **Data sources** to add your
 - When an event has a Google Meet, Zoom, Microsoft Teams, Webex, Whereby or Jitsi link, **Open on PC** starts the meeting on the computer.
 - Notifications appear 10 minutes before an event. Tap the event to choose another time or none.
 - Vietnamese lunar dates and holidays follow your language and time zone. Change this under **Settings → Vietnamese lunar dates and holidays**.
+
+### Follow coin prices (experimental)
+
+- Prices take the place of the VPS card while no VPS is set up or every VPS has lost its connection. The card says when a VPS is disconnected. To always show one of them, choose the VPS slot under **Layout → This slot shows**.
+- Tap the card, or swipe right from the calendar, for all symbols. Tap one for its chart over a day, a week, a month or a year.
+- **Add symbol** finds any coin that Binance trades against USDT. The Board shows the first four symbols of the list.
+- The same list is on the PC under **Data sources → Market**, with the order, the colors for up and down, and a switch that turns prices off.
+- Prices come from Binance's public data and need no account or key. They can be late or wrong. StatHop only shows them; it cannot trade and gives no investment advice.
 
 ### Arrange the screen
 
@@ -252,7 +261,7 @@ DNS filtering cannot remove ads served from the same domain as the content, incl
 - Reminders and countdowns that you add on the phone are saved on the PC. Notifications appear on the PC, and on the phone while StatHop is open there.
 - StatHop backs up its settings and reminders every day and keeps 14 copies on the PC. They contain no keys, passwords or paired phones.
 - The activity log stays on the PC. It does not contain text, file names, links or pairing codes.
-- Some features contact outside services: weather (Open-Meteo), update checks and downloads (GitHub), the websites you add as shortcuts (to get their icon), and any AI, calendar or CI source you connect. Your phone's keyboard may use the internet for dictation.
+- Some features contact outside services: weather (Open-Meteo), coin prices (Binance, only while someone looks at them; it receives the symbols you follow), update checks and downloads (GitHub), the websites you add as shortcuts (to get their icon), and any AI, calendar or CI source you connect. Your phone's keyboard may use the internet for dictation.
 
 ![Settings page with general, phone appearance, security, backup, file, ad filtering and update options](docs/images/screens/pc-settings.png)
 

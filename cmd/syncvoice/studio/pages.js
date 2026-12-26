@@ -111,7 +111,7 @@ function renderStudio(data) {
   const chosen = servers.find(server => server.id === layoutEditor.preferredVPS()) || servers[0];
   const vpsOK = fresh(chosen) && !chosen.offline;
   const sensors = [host?.cpu,host?.memory,host?.gpu,host?.temperature,host?.disk,host?.down ?? host?.up,host?.fanRPM];
-  document.querySelectorAll("[data-page=sources] input.tg[type=checkbox]").forEach((el, i) => {
+  document.querySelectorAll("[data-page=sources] input.tg[type=checkbox]:disabled").forEach((el, i) => {
     el.checked = pcOK && sensors[i] != null;
   });
   setField("computer", [data.Name, host?.os].filter(Boolean).join(" · ") || "—");

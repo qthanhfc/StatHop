@@ -15,3 +15,13 @@ func TestLayoutCanHideExtraCards(t *testing.T) {
 		}
 	}
 }
+
+func TestLayoutSlotShowsTheVPSOrTheMarket(t *testing.T) {
+	layout := DefaultDashboardLayout()
+	for slot, valid := range map[string]bool{"": true, "vps": true, "market": true, "news": false} {
+		layout.Slot = slot
+		if got := layout.Validate() == nil; got != valid {
+			t.Errorf("%q: %v", slot, got)
+		}
+	}
+}

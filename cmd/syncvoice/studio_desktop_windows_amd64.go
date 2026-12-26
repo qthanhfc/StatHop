@@ -34,6 +34,8 @@ type studioSession struct {
 	weatherSaved                         uint64
 	aiSaved, aiFileRevision              uint64
 	aiNotice, aiFile                     string
+	marketSearch                         studioMarketSearch
+	marketNotice                         string
 }
 type studioDesktop struct {
 	Alerts                                                     *alertStudio       `json:",omitempty"`
@@ -95,6 +97,7 @@ type studioSources struct {
 	AdditionalAI                        []studioAIProvider `json:",omitempty"`
 	AISaved, AIFileRevision             uint64
 	AINotice, AIFile                    string
+	Market                              *studioMarket `json:",omitempty"`
 }
 
 type studioSensorReaders struct {
@@ -196,6 +199,7 @@ func (s *studioView) desktopState(state *studioState) {
 			src.AdditionalAI = d.additionalAIViews(time.Now())
 			src.AISaved, src.AIFileRevision, src.AINotice, src.AIFile = s.aiSaved, s.aiFileRevision, s.aiNotice, s.aiFile
 			src.PC = d.sourcePCState()
+			src.Market = s.marketState()
 			calendar, github := d.utilityViews(time.Now())
 			src.Calendar, src.GitHub = &calendar, &github
 			src.UtilityNotice, src.UtilitySaved = s.utilityNotice, s.utilitySaved
@@ -247,6 +251,10 @@ func (s *studioView) desktopAction(r studioAction) bool {
 	case "weather-search", "weather-save", "weather-default":
 		if s.page == "sources" {
 			s.weatherAction(r)
+		}
+	case "market-switch", "market-colors", "market-top", "market-up", "market-down", "market-remove", "market-add", "market-search":
+		if s.page == "sources" {
+			s.marketAction(r)
 		}
 	case "calendar-file", "calendar-link", "calendar-remove", "github-ci-save", "github-ci-remove":
 		if s.page == "sources" {

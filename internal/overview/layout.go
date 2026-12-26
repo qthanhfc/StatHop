@@ -6,12 +6,15 @@ import (
 )
 
 type DashboardLayout struct {
-	Widgets   []LayoutWidget `json:"widgets"`
-	VPS       string         `json:"vps,omitempty"`
-	Minutes   int            `json:"minutes,omitempty"`
-	HideAI    []string       `json:"hideAI,omitempty"`
-	HideStats []string       `json:"hideStats,omitempty"`
-	HideExtra []string       `json:"hideExtra,omitempty"`
+	Widgets []LayoutWidget `json:"widgets"`
+	VPS     string         `json:"vps,omitempty"`
+	// Slot is what the place of the VPS card shows. By default it shows market
+	// prices while no VPS has data. "vps" and "market" fix the choice.
+	Slot      string   `json:"slot,omitempty"`
+	Minutes   int      `json:"minutes,omitempty"`
+	HideAI    []string `json:"hideAI,omitempty"`
+	HideStats []string `json:"hideStats,omitempty"`
+	HideExtra []string `json:"hideExtra,omitempty"`
 }
 
 type LayoutWidget struct {
@@ -43,6 +46,7 @@ func DefaultDashboardLayout() DashboardLayout {
 func (layout DashboardLayout) Validate() error {
 	defaults := DefaultDashboardLayout().Widgets
 	if len(layout.Widgets) != len(defaults) || !utf8.ValidString(layout.VPS) || len(layout.VPS) > 96 ||
+		layout.Slot != "" && layout.Slot != "vps" && layout.Slot != "market" ||
 		layout.Minutes != 0 && (layout.Minutes < 1 || layout.Minutes > 120) ||
 		!layoutSet(layout.HideAI, "claude", "codex", "antigravity") ||
 		!layoutSet(layout.HideStats, "short", "week", "today", "session", "tokens", "requests") ||

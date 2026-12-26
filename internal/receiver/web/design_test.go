@@ -43,9 +43,10 @@ func TestPagesStartInEnglish(t *testing.T) {
 	}
 }
 
-// dashboard.js and calendar.js translate these parts from Vietnamese.
+// dashboard.js, calendar.js and market.js translate these parts from Vietnamese.
 var translatedParts = [][2]string{
 	{`<main class="dashboard"`, "</main>"}, {`<main class="calendar"`, "</main>"}, {`<dialog class="cal-sheet"`, "</dialog>"},
+	{`<main class="market"`, "</main>"}, {`<dialog class="cal-sheet mk-sheet" id="mk-sheet"`, "</dialog>"}, {`<dialog class="cal-sheet mk-sheet" id="mk-finder"`, "</dialog>"},
 }
 
 func TestOverviewLabelsHaveEnglish(t *testing.T) {

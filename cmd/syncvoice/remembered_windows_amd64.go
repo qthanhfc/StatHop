@@ -75,6 +75,7 @@ func (d *desktop) startReceiver(network localnet.Candidate) bool {
 		OutboundFiles:     true,
 		Dashboard:         d.phoneDashboard,
 		Calendar:          receiver.CalendarOptions{Read: d.phoneAgenda, Change: d.agenda.change, OpenMeeting: d.openMeeting},
+		Market:            d.dashboard.overview.market,
 		Appearance:        d.phoneAppearance,
 		ConfirmPairing:    d.confirmsPairing,
 		PairingCode: func(server *receiver.Server, code receiver.PairingCode) {

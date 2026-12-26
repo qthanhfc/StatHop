@@ -48,7 +48,8 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
   const layoutTrigger = document.querySelector("#db-layout-mode");
   const calendarTrigger = document.querySelector("#cal-menu");
   const dots = document.querySelector("#page-dots");
-  const pages = ["calendar", "board", "control"].map(name => [name, document.querySelector("#dot-" + name)]);
+  const marketTrigger = document.querySelector("#mk-menu");
+  const pages = ["market", "calendar", "board", "control"].map(name => [name, document.querySelector("#dot-" + name)]);
   const mode = name => document.querySelector("#mode-" + name);
   const scanPage = document.querySelector("#panel-ocr");
   const root = document.documentElement;
@@ -86,6 +87,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     trigger.setAttribute("aria-expanded", String(expanded));
     layoutTrigger?.setAttribute("aria-expanded", String(expanded));
     calendarTrigger.setAttribute("aria-expanded", String(expanded));
+    marketTrigger.setAttribute("aria-expanded", String(expanded));
     root.dataset.home = state.dashboard ? state.page : "";
     const active = state.dashboard ? "dash" : selectedMode();
     for (const [key, vi, en] of [["dash", "Bảng", "Board"], ["text", "Văn bản", "Text"],
@@ -126,8 +128,8 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     dots.setAttribute("aria-label", language.english ? "Pages" : "Trang");
     dots.hidden = !here || !state.canDashboard || expanded;
     for (const [name, dot] of pages) {
-      dot.hidden = name === "control" && !(state.trackpad || state.media);
-      dot.setAttribute("aria-label", name === "calendar" ? (language.english ? "Calendar" : "Lịch") :
+      dot.hidden = name === "control" && !(state.trackpad || state.media) || name === "market" && !state.market;
+      dot.setAttribute("aria-label", name === "market" ? (language.english ? "Market" : "Thị trường") : name === "calendar" ? (language.english ? "Calendar" : "Lịch") :
         name === "board" ? (language.english ? "Board" : "Bảng") : (language.english ? "Control" : "Điều khiển"));
       if (name === here) dot.setAttribute("aria-current", "page");
       else dot.removeAttribute("aria-current");
@@ -142,6 +144,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
   // The control on the current page that opens the features in landscape.
   function railTrigger() {
     if (state.page === "calendar") return calendarTrigger;
+    if (state.page === "market") return marketTrigger;
     return layoutTrigger && !layoutTrigger.hidden ? layoutTrigger : trigger;
   }
 
@@ -160,8 +163,10 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
   trigger.addEventListener("click", openRail);
   layoutTrigger?.addEventListener("click", openRail);
   calendarTrigger.addEventListener("click", openRail);
+  marketTrigger.addEventListener("click", openRail);
   for (const [name, dot] of pages) dot.addEventListener("click", () => goTo(name));
   document.querySelector("#db-open-calendar").addEventListener("click", () => showHome("calendar"));
+  document.querySelector("#mk-open").addEventListener("click", () => showHome("market"));
   trigger.addEventListener("keydown", event => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openRail(); }
   });
@@ -208,13 +213,14 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     mode(key).addEventListener("click", () => openMode(key));
   }
   phonePageSwipe({
-    // The page to the left follows a swipe to the right. The three pages form a
-    // ring: Control is left of the calendar, and the calendar is right of Control.
+    // The page to the left follows a swipe to the right. The pages form a ring:
+    // Control is left of the first page, and the first page is right of Control.
     target(sign) {
       if (expanded || settings.open || sheetOpen() || state.pairingView || !state.connected ||
           state.offline || root.dataset.trackpadExpanded === "true") return "";
       const here = state.dashboard ? state.page : controlling() && state.canDashboard ? "control" : "";
-      const next = here && pages[(pages.findIndex(([name]) => name === here) - sign + pages.length) % pages.length][0];
+      const ring = pages.map(([name]) => name).filter(name => name !== "market" || state.market);
+      const next = here && ring[(ring.indexOf(here) - sign + ring.length) % ring.length];
       return !next || next === "control" && mode("control").disabled || !state.canDashboard ? "" : next;
     },
     switchPage: goTo,
@@ -441,7 +447,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
 }
 
 function phonePageSwipe({ target, switchPage }) {
-  const surfaces = { board: "#phone-dashboard", calendar: "#phone-calendar", control: "body > main:first-of-type" };
+  const surfaces = { board: "#phone-dashboard", calendar: "#phone-calendar", market: "#phone-market", control: "body > main:first-of-type" };
   for (const name in surfaces) surfaces[name] = document.querySelector(surfaces[name]);
   const reserved = "#trackpad-area, .trackpad-buttons, #trackpad-options, #media-volume, dialog, input, textarea, select, [contenteditable]";
   let swipe, animation;

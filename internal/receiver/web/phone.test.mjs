@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { webcrypto } from "node:crypto";
 
-const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./screen.js", "./phone-navigation.js", "./dashboard.js", "./calendar.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
+const scripts = ["../../locale/language.js", "./vocabulary.js", "./cleanup.js", "./quickedit.js", "./quickedit-ui.js", "./vendor/js-sha256-0.11.1/sha256.js", "./images.js", "./scanner.js", "./inbox.js", "./trackpad.js", "./media.js", "./screen.js", "./phone-navigation.js", "./dashboard.js", "./calendar.js", "./market.js", "./screen-awake.js", "./remember-phone.js", "./phone-presentation.js", "./phone.js"]
   .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").replace(/<!-- planned -->[\s\S]*?<!-- \/planned -->/g, "");
 const token = "q".repeat(32);
@@ -96,6 +96,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     querySelector: (selector) => elements[selector.slice(1)],
     querySelectorAll: (selector) => selector === "[data-text]" ? translated : selector === "[data-edit-text]" ? editLabels : [],
     createElement: element,
+    createElementNS: (space, name) => Object.assign(element(), { tagName: name }),
     head: element(),
     hidden: browser.initiallyHidden ?? false,
     fullscreenEnabled: browser.pageFullscreen === true,
@@ -3894,4 +3895,190 @@ test("Talk explains denied microphone access and ignores a transcript after leav
   assert.equal(aborts,1);
   assert.equal(phone.draft.value,"Bản nháp");
   assert.equal(phone["sv-talk"]["aria-pressed"],"false");
+});
+
+// marketPhone opens a phone at 09:42 in Vietnam on a PC with coin prices.
+async function marketPhone(options = {}) {
+  const pc = {
+    now: Date.parse("2026-12-26T02:42:08Z"), board: { market: true, ...options.board }, asked: [], posts: [], offline: false, answer: null,
+    items: [["BTC", "Bitcoin", 50284.76, 48266.76], ["ETH", "Ethereum", 1564.07, 1609.11], ["SHIB", "Shiba Inu", 0.0000081234, 0.0000081234],
+      ["SOL", "Solana", 62.36, 60.49], ["DOGE", "Dogecoin", 0.0911, 0.09]].map(([code, name, price, open]) => ({ id: code + "USDT", code, name, price, open, high: price, low: open, volume: 1728826703, line: [open, price] })),
+    age: 500, problem: undefined, session: {}, ...options.pc,
+  };
+  class PhoneDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [pc.now])); }
+    static now() { return pc.now; }
+  }
+  const view = top => ({ items: pc.items.slice(0, top), count: pc.items.length, max: 5, ageMs: pc.age, problem: pc.problem });
+  const ticks = [];
+  const phone = loadPhone(async (path, init) => {
+    if (path === "/api/session") return response({ name: "PC", device: "iPhone", next: 1, dashboard: true, trackpad: true, media: true, ...pc.session });
+    if (path === "/api/dashboard") return response(pc.board);
+    if (!path.startsWith("/api/market")) return response({ result: "stopped" });
+    pc.asked.push(path);
+    if (pc.offline) throw new Error("offline");
+    if (path === "/api/market") return response(view());
+    if (path === "/api/market?view=card") return response(view(4));
+    if (path.startsWith("/api/market/chart")) return response({ points: [[1798111235, 40000], [1798197635, 50000]] });
+    if (path.startsWith("/api/market/search")) return response({ found: [{ id: "BTCUSDT", code: "BTC", name: "Bitcoin", price: 50284.76, added: true }, { id: "XRPUSDT", code: "XRP", name: "XRP", price: 1.2 }] });
+    const change = JSON.parse(init.body);
+    pc.posts.push(change);
+    if (pc.answer) return response(...pc.answer);
+    if (change.action === "remove") pc.items = pc.items.filter(item => item.id !== change.id);
+    if (change.action === "top") pc.items.sort((a, b) => (b.id === change.id) - (a.id === change.id));
+    return response(view());
+  }, pairedStorage(), undefined, { Date: PhoneDate, setInterval(callback) { ticks.push(callback); } });
+  await phone.ready;
+  await settle();
+  for (const name of ["sheet", "finder"]) phone["mk-" + name].open = false;
+  const refresh = async board => { if (board) pc.board = { market: true, ...board }; await phone["db-refresh"].dispatch("click"); await settle(); };
+  const pass = async ms => { pc.now += ms; for (const run of ticks) run(); await settle(); };
+  await refresh();
+  await pass(1000);
+  const rows = id => phone["mk-" + id].children.map(row => words(row).join("|"));
+  const card = () => phone["db-market-card"].hidden ? phone["db-vps-card"].hidden ? "none" : "vps" : "market";
+  return { phone, pc, refresh, pass, rows, card, mk: name => phone["mk-" + name] };
+}
+
+test("market prices take the VPS slot only while no VPS has data", async () => {
+  const { phone, pc, refresh, pass, rows, card, mk } = await marketPhone();
+  assert.equal(card(), "market");
+  assert.deepEqual(rows("card-list"), ["BTC|Bitcoin|$50.285|▲ +4,18%", "ETH|Ethereum|$1.564,07|▼ −2,80%", "SHIB|Shiba Inu|$0,000008123|0,00%", "SOL|Solana|$62,36|▲ +3,09%"]);
+  assert.equal(mk("card-note").hidden, true);
+  assert.equal(mk("card-dot").dataset.status, "ok");
+  assert.ok(pc.asked.every(path => path === "/api/market?view=card"));
+  const good = { id: "a", label: "Web", updated: "2026-12-26T02:42:00Z", cpu: 10 };
+  await refresh({ vpsList: [good] });
+  assert.equal(card(), "vps");
+  pc.asked = [];
+  await pass(10000);
+  assert.deepEqual(pc.asked, [], "Prices nobody sees must not be read");
+  // Waiting for the first data is not a fault. One working VPS keeps the card.
+  await refresh({ vpsList: [{ id: "a", label: "Web" }] });
+  assert.equal(card(), "vps");
+  await refresh({ vpsList: [{ ...good, offline: true }, { ...good, id: "b" }] });
+  assert.equal(card(), "vps");
+  await refresh({ vpsList: [{ ...good, offline: true }, { id: "b", offline: true }] });
+  assert.equal(card(), "market");
+  assert.equal(mk("card-note").textContent, "VPS mất kết nối");
+  assert.equal(phone["db-vps-stack"].dataset.layers, undefined);
+  await refresh({ vpsList: [good, { ...good, id: "b" }] });
+  assert.equal(card(), "vps");
+  assert.equal(phone["db-vps-stack"].dataset.layers, "2");
+  await refresh({ market: false });
+  assert.equal(card(), "vps");
+  assert.equal(phone["dot-market"].hidden, true);
+});
+
+test("without a price the VPS slot keeps its own card", async () => {
+  const { pc, refresh, pass, card } = await marketPhone({ pc: { items: [{ id: "BTCUSDT", code: "BTC" }], age: undefined, problem: "offline" } });
+  assert.equal(card(), "vps");
+  pc.items = [{ id: "BTCUSDT", code: "BTC", price: 5, open: 4 }];
+  pc.age = 0;
+  await pass(3000);
+  assert.equal(card(), "market");
+  await refresh();
+  assert.equal(card(), "market");
+});
+
+test("losing the PC keeps the card and marks the prices as old", async () => {
+  const { phone, pc, pass, card, mk } = await marketPhone();
+  pc.offline = true;
+  await pass(3000);
+  assert.equal(card(), "market");
+  assert.equal(mk("card-status").textContent, "Giá lúc 09:42");
+  assert.equal(mk("card-dot").dataset.status, "warning");
+  phone["mk-open"].dispatch("click");
+  await settle();
+  assert.equal(mk("status").textContent, "Mất kết nối tới máy tính.");
+  pc.offline = false;
+  await pass(1000);
+  assert.equal(mk("status").hidden, true);
+  // The PC answers, but its source has been silent for a while.
+  pc.age = 780000;
+  pc.problem = "offline";
+  await pass(3000);
+  assert.equal(mk("updated").textContent, "Giá lúc 09:29");
+  assert.equal(mk("status").textContent, "Máy tính chưa kết nối được nguồn giá.");
+});
+
+test("the market page is left of the calendar and shows every symbol", async () => {
+  const { phone, pc, rows, mk } = await marketPhone();
+  const here = () => ["market", "calendar", "board", "control"].filter(name => phone["dot-" + name].getAttribute("aria-current") === "page").join();
+  mk("open").dispatch("click");
+  await settle();
+  assert.equal(here(), "market");
+  assert.equal(phone["phone-market"].hidden, false);
+  assert.equal(phone["phone-dashboard"].hidden, true);
+  assert.equal(pc.asked[pc.asked.length - 1], "/api/market");
+  assert.equal(rows("list").length, 5);
+  assert.equal(rows("list")[4], "DOGE|Dogecoin|$0,0911|▲ +1,22%");
+  for (const [dx, want] of [[-110, "calendar"], [-110, "board"], [-110, "control"], [-110, "market"], [110, "control"], [110, "board"], [110, "calendar"], [110, "market"]]) {
+    pageSwipe(phone, dx);
+    await settle();
+    assert.equal(here(), want);
+  }
+  phone.language.dispatch("click");
+  assert.equal(rows("list")[1], "ETH|Ethereum|$1,564.07|▼ −2.80%");
+  assert.equal(phone["phone-market"].lang, "en");
+});
+
+test("a row keeps its place in the page while its price changes", async () => {
+  const { pc, pass, rows, mk } = await marketPhone();
+  mk("open").dispatch("click");
+  await settle();
+  const before = mk("list").children[0];
+  pc.items[0].price = 50300;
+  await pass(3000);
+  assert.equal(mk("list").children[0], before);
+  assert.match(rows("list")[0], /\$50\.300/);
+});
+
+test("a symbol opens with its chart, moves to the top and leaves the list", async () => {
+  const { phone, pc, rows, mk } = await marketPhone();
+  mk("open").dispatch("click");
+  await settle();
+  mk("list").children[3].children[0].dispatch("click");
+  await settle();
+  assert.equal(mk("sheet").open, true);
+  assert.equal(mk("sheet-price").textContent, "$62,36");
+  assert.equal(mk("volume").textContent, "$1,7 tỷ");
+  assert.equal(pc.asked[pc.asked.length - 1], "/api/market/chart?id=SOLUSDT&span=day");
+  assert.match(mk("chart-line").getAttribute("d"), /^M0\.00 /);
+  mk("spans").children[3].dispatch("click");
+  await settle();
+  assert.equal(pc.asked[pc.asked.length - 1], "/api/market/chart?id=SOLUSDT&span=year");
+  assert.equal(pageSwipe(phone, -110), false); // An open sheet keeps the page.
+  mk("top").dispatch("click");
+  await settle();
+  assert.match(rows("list")[0], /^SOL/);
+  assert.equal(mk("top").disabled, true);
+  pc.answer = [{ error: "market_not_saved" }, 503];
+  mk("remove").dispatch("click");
+  await settle();
+  assert.equal(mk("sheet-problem").textContent, "Máy tính không lưu được. Hãy thử lại.");
+  pc.answer = null;
+  mk("remove").dispatch("click");
+  await settle();
+  assert.equal(mk("sheet").open, false);
+  assert.equal(rows("list").length, 4);
+  assert.deepEqual(pc.posts.map(post => post.action + " " + post.id), ["top SOLUSDT", "remove SOLUSDT", "remove SOLUSDT"]);
+});
+
+test("search adds a symbol and says when the list is full", async () => {
+  const { pc, mk } = await marketPhone();
+  mk("open").dispatch("click");
+  mk("add").dispatch("click");
+  await settle();
+  const found = () => mk("found").children.map(row => row.children[0].getAttribute("aria-pressed"));
+  assert.deepEqual(found(), ["true", "false"]);
+  pc.answer = [{ error: "market_full" }, 409];
+  mk("found").children[1].children[0].dispatch("click");
+  await settle();
+  assert.equal(mk("found-status").textContent, "Đã đủ 5 mã. Hãy bỏ bớt mã cũ.");
+  pc.answer = null;
+  mk("found").children[1].children[0].dispatch("click");
+  await settle();
+  assert.deepEqual(found(), ["true", "true"]);
+  assert.deepEqual(pc.posts, [{ action: "add", id: "XRPUSDT" }, { action: "add", id: "XRPUSDT" }]);
 });

@@ -29,6 +29,7 @@ import (
 	"syncvoice/internal/applog"
 	"syncvoice/internal/imagestore"
 	"syncvoice/internal/locale"
+	"syncvoice/internal/market"
 	"syncvoice/internal/overview"
 	ui "syncvoice/internal/receiver/web"
 	"syncvoice/internal/translation"
@@ -93,6 +94,7 @@ type SendOptions struct {
 	OutboundFiles       bool
 	Dashboard           func() overview.PhoneDashboard
 	Calendar            CalendarOptions
+	Market              *market.Service
 	Appearance          func() ui.Appearance
 	// ConfirmPairing asks a new phone for the number passed to PairingCode.
 	ConfirmPairing func() bool

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/phone.css">
   <link rel="stylesheet" href="/dashboard.css">
   <link rel="stylesheet" href="/calendar.css">
+  <link rel="stylesheet" href="/market.css">
   <link rel="stylesheet" href="/studio.css">
   <link rel="stylesheet" href="/composer.css">
   <link rel="stylesheet" href="/workspace.css">
@@ -34,6 +35,7 @@
   <script src="/phone-navigation.js" defer></script>
   <script src="/dashboard.js" defer></script>
   <script src="/calendar.js" defer></script>
+  <script src="/market.js" defer></script>
   <script src="/screen-awake.js" defer></script>
   <script src="/phone-signing.js" defer></script>
   <script src="/remember-phone.js" defer></script>
@@ -691,6 +693,15 @@
           <span class="dash-chip"><span class="dash-dot" id="db-ssl-dot"></span><span id="db-ssl-service">SSL</span></span>
         </div>
       </section>
+      <section id="db-market-card" class="dash-card dash-market" aria-labelledby="mk-card-title" hidden>
+        <header class="dash-row dash-heading">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="m7 15 4-5 3 3 5-7"/></svg>
+          <h2 id="mk-card-title" data-en="Market">Thị trường</h2><span class="dash-label dash-machine" id="mk-card-note" hidden></span>
+          <span class="dash-trailing dash-health dash-label"><span class="dash-dot" id="mk-card-dot"></span><span class="dash-mono" id="mk-card-status"></span></span>
+        </header>
+        <ul id="mk-card-list" class="mk-card-list"></ul>
+        <button class="mk-open" id="mk-open" type="button" aria-label="Mở trang Thị trường" data-en-label="Open the market page"></button>
+      </section>
       <span id="db-vps-announcement" class="visually-hidden" role="status"></span>
       </div>
     </div>
@@ -738,8 +749,22 @@
       <section class="cal-count" aria-labelledby="cal-count-title"><h2 id="cal-count-title" data-en="Countdown">Đếm ngược</h2><ul id="cal-countdowns"></ul></section>
     </aside>
   </main>
+  <main class="market" id="phone-market" aria-label="Thị trường" data-en-label="Market" lang="vi" hidden>
+    <header class="mk-head">
+      <button class="mk-menu" id="mk-menu" type="button" aria-controls="mode-rail" aria-expanded="false" aria-label="Chức năng StatHop" data-en-label="StatHop features"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div><h2 data-en="Market">Thị trường</h2><span id="mk-updated"></span></div>
+      <button class="mk-add" id="mk-add" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-en="Add symbol">Thêm mã</span></button>
+    </header>
+    <p id="mk-status" role="status" hidden></p>
+    <section class="mk-group" id="mk-group" aria-labelledby="mk-group-title" hidden>
+      <header><h3 id="mk-group-title">Coin</h3><span class="mk-state"><i></i><span data-en="Open all day">Mở cả ngày</span></span></header>
+      <ul id="mk-list"></ul>
+    </section>
+    <p class="mk-note" id="mk-empty" data-en="No symbols yet. Tap Add symbol to follow a coin." hidden>Chưa có mã nào. Chạm Thêm mã để theo dõi một coin.</p>
+    <p class="mk-note" data-en="Prices in USDT from Binance. They can be late or wrong. For information only, not investment advice.">Giá theo USDT từ Binance, có thể chậm hoặc sai. Chỉ dùng để tham khảo, không phải lời khuyên đầu tư.</p>
+  </main>
   <nav class="page-dots" id="page-dots" aria-label="Pages" hidden>
-    <button type="button" id="dot-calendar"></button><button type="button" id="dot-board"></button><button type="button" id="dot-control"></button>
+    <button type="button" id="dot-market" hidden></button><button type="button" id="dot-calendar"></button><button type="button" id="dot-board"></button><button type="button" id="dot-control"></button>
   </nav>
   <button class="cal-notice" id="cal-notice" type="button" role="status" hidden><strong id="cal-notice-title"></strong><span id="cal-notice-text"></span></button>
   <dialog class="cal-sheet" id="cal-sheet" aria-labelledby="cal-sheet-title">
@@ -769,6 +794,32 @@
         <div class="cal-form-actions"><button class="cal-remove" id="cal-form-delete" type="button" data-en="Remove" hidden>Xóa</button><button class="cal-primary" id="cal-form-save" type="submit" data-en="Save">Lưu</button></div>
       </form>
       <p class="cal-problem" id="cal-sheet-problem" role="alert" hidden></p>
+    </div>
+  </dialog>
+  <dialog class="cal-sheet mk-sheet" id="mk-sheet" aria-labelledby="mk-sheet-title">
+    <div class="cal-sheet-body">
+      <header><h2><span id="mk-sheet-title"></span> <small id="mk-sheet-name"></small></h2><button class="cal-icon" id="mk-sheet-close" type="button" aria-label="Đóng" data-en-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <div class="mk-now"><strong id="mk-sheet-price"></strong><span class="mk-tone" id="mk-sheet-change"></span></div>
+      <svg class="mk-chart mk-tone" id="mk-chart" viewBox="0 0 300 120" preserveAspectRatio="none" role="img" aria-label="Biểu đồ giá" data-en-label="Price chart"><path id="mk-chart-start" d=""/><path class="mk-area" id="mk-chart-area" d=""/><path class="mk-line" id="mk-chart-line" d=""/></svg>
+      <div class="mk-chart-foot"><span id="mk-chart-from"></span><strong id="mk-chart-note" role="status"></strong><span id="mk-chart-to"></span></div>
+      <div class="cal-chips" id="mk-spans" role="group" aria-label="Khoảng thời gian" data-en-label="Period"></div>
+      <dl class="mk-facts">
+        <div><dt data-en="24 hours ago">24 giờ trước</dt><dd id="mk-open-price"></dd></div>
+        <div><dt data-en="Traded">Giao dịch</dt><dd id="mk-volume"></dd></div>
+        <div><dt data-en="Highest">Cao nhất</dt><dd id="mk-high"></dd></div>
+        <div><dt data-en="Lowest">Thấp nhất</dt><dd id="mk-low"></dd></div>
+      </dl>
+      <div class="mk-actions"><button id="mk-top" type="button" data-en="Move to the top">Đưa lên đầu</button><button id="mk-remove" type="button" data-en="Stop watching">Bỏ theo dõi</button></div>
+      <p class="mk-source" data-en="The board shows the first four symbols.">Bảng hiện bốn mã đầu tiên.</p>
+      <p class="cal-problem" id="mk-sheet-problem" role="alert" hidden></p>
+    </div>
+  </dialog>
+  <dialog class="cal-sheet mk-sheet" id="mk-finder" aria-labelledby="mk-finder-title">
+    <div class="cal-sheet-body">
+      <header><h2 id="mk-finder-title" data-en="Add symbol">Thêm mã</h2><button class="cal-icon" id="mk-finder-close" type="button" aria-label="Đóng" data-en-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <form id="mk-finder-form" autocomplete="off" novalidate><input id="mk-query" type="search" maxlength="30" enterkeyhint="search" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Mã hoặc tên coin" data-en-label="Symbol or coin name"></form>
+      <p id="mk-found-status" role="status" hidden></p>
+      <ul id="mk-found"></ul>
     </div>
   </dialog>
   <div id="mode-shade" hidden></div>

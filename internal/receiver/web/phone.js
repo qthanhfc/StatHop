@@ -334,9 +334,10 @@ const screenView = phoneScreen({
 });
 let preferDashboard = new URLSearchParams(location.search || "").get("view") !== "features";
 const orientation = phoneOrientation();
-// The dashboard has two pages: the board, and the calendar to its left.
-let homePage = "board";
-const navigation = phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen: () => calendar.busy, screen: screenView, setDashboard(visible, page = "board") {
+// The dashboard has the board, the calendar to its left and, when the PC has
+// prices, the market to the left of that.
+let homePage = "board", marketOffered = false;
+const navigation = phoneNavigation({ language, trackpad, media, scanner, orientation, sheetOpen: () => calendar.busy || market.busy, screen: screenView, setDashboard(visible, page = "board") {
   preferDashboard = visible;
   homePage = page;
   renderForm();
@@ -368,8 +369,15 @@ function showAppearance(version) {
 }
 
 const dashboard = phoneDashboard({ request, recheckSession: connect, language, showAppearance, theme: themeColor,
-  snapshot: data => calendar.snapshot(data) });
+  prices: { want: (on, text) => market.want(on, text), has: () => market.has() },
+  snapshot(data) {
+    calendar.snapshot(data);
+    if (marketOffered === (data?.market === true)) return;
+    marketOffered = !marketOffered;
+    renderForm();
+  } });
 const calendar = phoneCalendar({ request, language, clock: { ...dashboard.clock, landscape: () => orientation.landscape() } });
+const market = phoneMarket({ request, language, clock: dashboard.clock, changed: () => dashboard.showSlot() });
 const presentation = phonePresentation({ language, appleMobile, copyAddress: copyFieldSelection, orientation });
 const useDashboard = () => sessionDetails?.dashboard === true && (preferDashboard ||
   (sessionDetails.input === false && !sessionDetails.trackpad && !sessionDetails.media &&
@@ -1068,6 +1076,7 @@ composerNode("ocr").addEventListener("click", () => {
 function renderForm() {
   const usable = connected && connectionKey === "connected";
   const showingDashboard = usable && useDashboard();
+  if (homePage === "market" && !marketOffered) homePage = "board";
   const canCompose = canComposeText();
   if (usable && !pending && !draft.value && !canSendTo(textDestination)) {
     textDestination = destinationButtons.find(([destination]) => canSendTo(destination))?.[0] || "";
@@ -1098,7 +1107,7 @@ function renderForm() {
   navigation.update({
     connected, images: sessionDetails?.images || sessionDetails?.documents,
     inbox: connected && sessionDetails?.inbox, trackpad: usable && sessionDetails?.trackpad, offline: connected && !usable,
-    dashboard: showingDashboard, page: homePage, canDashboard: usable && sessionDetails?.dashboard,
+    dashboard: showingDashboard, page: homePage, market: marketOffered, canDashboard: usable && sessionDetails?.dashboard,
     canType: usable && canCompose, media: usable && sessionDetails?.media,
     documents: usable && Boolean(sessionDetails?.documents),
     screen: usable && sessionDetails?.screen,
@@ -1108,8 +1117,9 @@ function renderForm() {
     stopSpeechWhenAway();
     return;
   }
-  dashboard.update(showingDashboard, sessionDetails?.name, homePage === "calendar");
+  dashboard.update(showingDashboard, sessionDetails?.name, homePage !== "board");
   calendar.update({ visible: showingDashboard && homePage === "calendar", ready: Boolean(usable && sessionDetails?.dashboard), paired: Boolean(sessionDetails) });
+  market.update({ visible: showingDashboard && homePage === "market", ready: Boolean(usable && sessionDetails?.dashboard), paired: Boolean(sessionDetails) });
   presentation.update(usable, showingDashboard);
   renderVocabulary();
   quickEdit?.render();

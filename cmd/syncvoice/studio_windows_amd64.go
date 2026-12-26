@@ -19,6 +19,7 @@ import (
 	loader "github.com/wailsapp/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
 
+	"syncvoice/internal/market"
 	"syncvoice/internal/overview"
 	"syncvoice/internal/receiver"
 	ui "syncvoice/internal/receiver/web"
@@ -58,8 +59,8 @@ func studioPage(nonce string, english bool) string {
 	if english {
 		lang = "en"
 	}
-	page := strings.NewReplacer("__LANG__", lang, "__NONCE__", nonce, "__CSS__", ui.DesktopStyles()+read("devices.css")+read("pages.css")+read("desktop.css"),
-		"__PAGES__", pages+receiver.ShortcutGlyphs(), "__SETUP__", read("setup.html"), "__JS__", strings.Join([]string{read("language.js"), read("pages.js"), read("desktop.js"), read("utilities.js"), read("weather.js"), read("additional-ai.js"), read("transfers.js"), read("devices.js"), read("layout.js"), read("alerts.js"), read("remote.js"), read("settings.js")}, "\n")).Replace(read("devices.html"))
+	page := strings.NewReplacer("__LANG__", lang, "__NONCE__", nonce, "__CSS__", ui.DesktopStyles()+read("devices.css")+read("pages.css")+read("desktop.css")+read("market.css"),
+		"__PAGES__", pages+receiver.ShortcutGlyphs(), "__SETUP__", read("setup.html"), "__JS__", strings.Join([]string{read("language.js"), read("pages.js"), read("desktop.js"), read("utilities.js"), read("weather.js"), read("market.js"), read("additional-ai.js"), read("transfers.js"), read("devices.js"), read("layout.js"), read("alerts.js"), read("remote.js"), read("settings.js")}, "\n")).Replace(read("devices.html"))
 	icon := "data:image/png;base64," + base64.StdEncoding.EncodeToString(studioIconPNG)
 	preview := base64.StdEncoding.EncodeToString([]byte(receiver.DashboardPreview(nonce)))
 	providerIcon := func(provider string) string {
@@ -432,6 +433,7 @@ type studioState struct {
 	PhoneStyle               string `json:",omitempty"`
 	Apps                     []string
 	Snapshot                 *overview.PhoneDashboard
+	Prices                   *market.View `json:",omitempty"`
 	Remote                   studioRemoteControl
 	Shortcuts                []shortcutEdit
 	ShortcutIcons            map[string]string // PNG data by ID. Null means that nothing changed.
@@ -492,7 +494,12 @@ func (s *studioView) refresh() {
 		// The editor previews exactly what the phone shows.
 		if state.Snapshot != nil {
 			view := d.phoneView(*state.Snapshot, time.Now())
+			view.Market = d.dashboard.overview.market.Enabled()
 			state.Snapshot = &view
+			if view.Market {
+				prices := d.marketView(4)
+				state.Prices = &prices
+			}
 		}
 		state.PhoneStyle = d.options.Appearance.CSS()
 	}

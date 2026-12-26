@@ -210,6 +210,7 @@ func run(launch launchOptions) (*updates.Replacement, error) {
 	if closeReopen, err := listenForReopen(reopenWindowClass, app.reopen); err == nil {
 		defer closeReopen()
 	}
+	app.setupMarket()
 	if !background {
 		if app.hasRememberedPhones() && app.startupAction.Checked() {
 			if err := app.enableRememberedStartup(); err != nil {

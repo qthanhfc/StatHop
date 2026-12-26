@@ -184,6 +184,28 @@
 </div>
 </section>
 </div>
+<section aria-label="Thị trường" class="card" id="market-card">
+<div class="market-head">
+<svg aria-hidden="true" fill="none" height="20" stroke="#C3C9D2" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="20"><path d="M4 4v16h16"></path><path d="m7 15 4-5 3 3 5-7"></path></svg>
+<h2>Thị trường</h2>
+<span class="chip" id="market-status">—</span>
+<label class="market-switch">Hiện trên điện thoại<input class="tg" id="market-on" type="checkbox"></label>
+<button class="btn" data-dialog="market" id="market-open" type="button">Thêm mã</button>
+</div>
+<p class="lbl">Giá coin theo USDT, lấy trực tiếp từ dữ liệu công khai của Binance khi có người xem. Không cần tài khoản hay khóa. Trên Bảng, thẻ này hiện ở ô VPS khi VPS chưa có dữ liệu hoặc mất kết nối.</p>
+<div id="market-body">
+<div style="overflow-x: auto;">
+<table class="market-table">
+<thead><tr><th>Mã</th><th>Giá</th><th>24 giờ</th><th>Cao nhất</th><th>Thấp nhất</th><th>Trên Bảng</th><th><span class="visually-hidden">Thao tác</span></th></tr></thead>
+<tbody id="market-rows"></tbody>
+</table>
+</div>
+<p class="lbl" id="market-empty" hidden>Chưa có mã nào. Bấm Thêm mã để theo dõi một coin.</p>
+<div class="market-foot"><span class="lbl" id="market-count"></span><label class="lbl" for="market-colors">Màu tăng và giảm</label><select class="in" id="market-colors"><option value="green">Tăng xanh, giảm đỏ</option><option value="red">Tăng đỏ, giảm xanh</option></select></div>
+</div>
+<p class="lbl" id="market-problem" role="status" hidden></p>
+<p class="lbl">Giá có thể chậm hoặc sai. Chỉ dùng để tham khảo, không phải lời khuyên đầu tư.</p>
+</section>
 <section style="display: flex; flex-direction: column; gap: 12px;">
 <div style="display: flex; align-items: baseline; gap: 10px;"><h2 style="margin: 0px; font-size: 16px; font-weight: 600;">Tiện ích khác</h2><span class="lbl">Thời tiết, lịch, nhạc, CI</span></div>
 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;">

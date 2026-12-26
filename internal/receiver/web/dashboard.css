@@ -70,7 +70,7 @@ html[data-phone-dashboard="true"] body {
 }
 html[data-phone-dashboard="true"] #phone-header,
 html[data-phone-dashboard="true"] #connection-card { display: none; }
-html[data-phone-dashboard="true"] body > main:not(.dashboard, .calendar) { display: contents; }
+html[data-phone-dashboard="true"] body > main:not(.dashboard, .calendar, .market) { display: contents; }
 
 .dashboard {
   --dash-text: var(--c-ink);

@@ -10,7 +10,7 @@ import (
 	ui "syncvoice/internal/receiver/web"
 )
 
-//go:embed web/studio.css web/composer.css web/workspace.css web/dashboard.css web/dashboard.js web/calendar.css web/calendar.js web/pomodoro-bell.wav web/dashboard-fonts/*
+//go:embed web/studio.css web/composer.css web/workspace.css web/dashboard.css web/dashboard.js web/calendar.css web/calendar.js web/market.css web/market.js web/pomodoro-bell.wav web/dashboard-fonts/*
 //go:embed web/dashboard-logos/*.png
 //go:embed web/layout-preview.js
 //go:embed web/syncvoice.webmanifest web/syncvoice-icon-*.png web/phone-presentation.js
@@ -34,6 +34,8 @@ func (s *Server) registerDashboard() {
 	register("dashboard.js", "text/javascript; charset=utf-8")
 	register("calendar.css", "text/css; charset=utf-8")
 	register("calendar.js", "text/javascript; charset=utf-8")
+	register("market.css", "text/css; charset=utf-8")
+	register("market.js", "text/javascript; charset=utf-8")
 	register("phone-presentation.js", "text/javascript; charset=utf-8")
 	register("syncvoice.webmanifest", "application/manifest+json")
 	s.mux.HandleFunc("GET /stathop-icon-64.png", asset("image/png", ui.AppIconPNG()))
@@ -64,6 +66,7 @@ func (s *Server) registerDashboard() {
 	register("dashboard-fonts/LICENSE.txt", "text/plain; charset=utf-8")
 	s.mux.HandleFunc("GET /api/dashboard", s.dashboard)
 	s.registerCalendar()
+	s.registerMarket()
 	s.mux.HandleFunc("POST /api/dashboard/layout-receipt", s.dashboardLayoutReceipt)
 }
 
@@ -90,6 +93,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		snapshot := s.options.Dashboard()
 		snapshot.Layout = phone.layout
 		snapshot.Style = s.appearance().Version()
+		snapshot.Market = s.options.Market.Enabled()
 		if snapshot.Agenda != "" {
 			snapshot.Agenda = agendaRevision(snapshot.Agenda, s.canOpenMeetings(phone))
 		}

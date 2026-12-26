@@ -3,9 +3,11 @@
 (() => {
   const root = document.documentElement;
   const byID = id => document.getElementById(id);
-  let relabel = () => {};
-  const language = { english: true, onChange(handler) { relabel = handler; } };
-  const dashboard = phoneDashboard({ preview: true, language });
+  const relabel = [];
+  const language = { english: true, onChange(handler) { relabel.push(handler); } };
+  let market;
+  const dashboard = phoneDashboard({ preview: true, language, prices: { want: (on, text) => market?.want(on, text), has: () => Boolean(market?.has()) } });
+  market = phoneMarket({ preview: true, language, clock: dashboard.clock, changed: () => dashboard.showSlot() });
   function size() {
     root.style.setProperty("--sv-height", innerHeight + "px");
     root.dataset.modeRail = innerWidth > innerHeight ? "side" : "bottom";
@@ -30,7 +32,7 @@
     if (source !== parent || data?.type !== "stathop-layout-preview") return;
     if (typeof data.english === "boolean" && data.english !== language.english) {
       language.english = data.english;
-      relabel();
+      for (const handler of relabel) handler();
     }
     const overview = data.screen !== "control";
     root.dataset.workspace = String(!overview);
@@ -44,6 +46,7 @@
     if (typeof data.style === "string" && data.style !== appearance.textContent) appearance.textContent = data.style;
     if (data.draft) previewDraft = data.draft;
     if (data.snapshot || !previewData) previewData = data.snapshot;
+    if (data.snapshot) market.preview(data.market);
     if (overview) dashboard.preview(previewData, previewDraft);
   });
   parent.postMessage({ type: "stathop-layout-preview-ready" }, "*");
