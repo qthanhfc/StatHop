@@ -477,6 +477,7 @@ const studioEnglishLabels = {
   "Lưu khu vực": "Save location",
   "Dùng Hà Nội": "Use Hanoi",
   "Đang tìm khu vực…": "Searching for locations…",
+  "Đang tìm…": "Searching…",
   "Không tìm được khu vực. Hãy thử lại.": "Location search failed. Try again.",
   "Không có kết quả phù hợp.": "No matching locations.",
   "Nhập ít nhất 2 ký tự.": "Enter at least 2 characters.",
