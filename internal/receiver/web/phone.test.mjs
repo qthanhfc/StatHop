@@ -160,7 +160,8 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
   const ready = runInNewContext(scripts, {
     document,
     window,
-    location: { origin: "http://192.168.1.90:32145", hash: browser.hash ?? "", search: browser.search ?? "" },
+    location: { origin: browser.origin ?? "http://192.168.1.90:32145", hash: browser.hash ?? "", search: browser.search ?? "",
+      replace(url) { browser.moved?.push(url); } },
     history,
     navigator: { userAgent: "", platform: "", maxTouchPoints: 0, ...browser },
     sessionStorage: {
@@ -184,6 +185,8 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     URLSearchParams,
     crypto: webcrypto,
     btoa,
+    atob,
+    nacl: browser.nacl,
     setTimeout: browser.setTimeout ?? (() => {}),
     clearTimeout() {},
     clearInterval() {},
@@ -3342,6 +3345,75 @@ test("installed iPhone web app offers the browser address in portrait and can pa
   phone.window.dispatch("resize");
   assert.equal(phone["phone-browser-address"].hidden, false);
   assert.equal(phone["phone-address"].value, "http://192.168.1.90:32145/");
+});
+
+const addresses = { name: "http://syncvoice-0123456789abcdef.local:32145", direct: "http://192.168.1.90:32145" };
+
+test("a phone that can look up the PC's name moves there with its unused pairing code", async () => {
+  const code = "M".repeat(22), calls = [], moved = [];
+  const phone = loadPhone(path => {
+    calls.push(path);
+    return response(addresses);
+  }, new Map(), new Map(), { userAgent: "iPhone", hash: "#" + code, search: "?view=features", moved });
+  await phone.ready;
+  assert.deepEqual(moved, [addresses.name + "/?view=features#" + code]);
+  assert.deepEqual(calls, ["/api/address", addresses.name + "/api/address"]);
+  // A check that starts while the browser leaves must not use the code here.
+  phone.document.dispatch("visibilitychange");
+  await settle();
+  assert.equal(calls.length, 2);
+});
+
+test("a phone that cannot use the PC's name pairs at the IP address", async () => {
+  for (const [atName, about] of [
+    [() => { throw new Error("name not resolved"); }, "Android 11 and older"],
+    [() => response({ name: addresses.name, direct: "http://192.168.1.77:32145" }), "another PC answers"],
+    [() => response(null), "a page that is not StatHop"],
+  ]) {
+    const code = "N".repeat(22), pairs = [], moved = [];
+    const phone = loadPhone((path, request) => {
+      if (path === "/api/address") return response(addresses);
+      if (path.startsWith(addresses.name)) return atName();
+      if (path === "/api/pair") pairs.push(JSON.parse(request.body).code);
+      return response({ name: "PC", device: "Android", next: 1, remembered: true });
+    }, new Map(), new Map(), { userAgent: "Android", hash: "#" + code, moved });
+    await phone.ready;
+    assert.deepEqual(pairs, [code], about);
+    assert.deepEqual(moved, [], about);
+    assert.equal(phone.connection.dataset.state, "ready", about);
+  }
+});
+
+test("a phone remembered at the IP address stays there when it scans a new code", async () => {
+  const nacl = { sign: { keyPair: { fromSeed: () => ({ publicKey: new Uint8Array(32), secretKey: new Uint8Array(64) }) } } };
+  const calls = [], moved = [];
+  const phone = loadPhone(path => {
+    calls.push(path);
+    return response({ name: "PC", device: "Android", next: 1, remembered: true });
+  }, new Map(), new Map([["syncvoice-remembered-key-v1", "A".repeat(43)]]), { userAgent: "Android", hash: "#" + "R".repeat(22), moved, nacl });
+  await phone.ready;
+  assert.ok(calls.includes("/api/pair"));
+  assert.ok(!calls.includes("/api/address"));
+  assert.deepEqual(moved, []);
+});
+
+test("Home Screen opened at the PC's name accepts a link with the IP address of the same PC", async () => {
+  const code = "K".repeat(22), pairs = [];
+  let known = { ...addresses, direct: "http://192.168.1.12:32145" };
+  const phone = loadPhone((path, request) => {
+    if (path === "/api/address") return response(known);
+    if (path === "/api/pair") pairs.push(JSON.parse(request.body).code);
+    return response({ name: "PC", next: 1, remembered: true });
+  }, new Map(), new Map(), { userAgent: "iPhone", standalone: true, origin: addresses.name });
+  await phone.ready;
+  phone["app-pair-link"].value = addresses.direct + "/#" + code;
+  await phone["app-pair"].dispatch("submit");
+  assert.deepEqual(pairs, []);
+  assert.match(phone["app-pair-error"].textContent, /địa chỉ khác/);
+  known = addresses;
+  await phone["app-pair"].dispatch("submit");
+  assert.deepEqual(pairs, [code]);
+  assert.equal(phone["app-pair"].hidden, true);
 });
 
 test("Home Screen can retry a copied QR after a lost response without replacing its pairing attempt", async () => {

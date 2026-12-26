@@ -78,7 +78,8 @@ func (d *desktop) manageRememberedPhones(owner walk.Form) {
 				"IP address · bookmarks depend on this PC’s current IP."))
 			mode.SetText(d.text("Dùng tên .local", "Use the .local name"))
 		} else {
-			modeText.SetText(d.text("Tên máy · ", "Computer name · ") + host)
+			modeText.SetText(d.text("Tên máy · ", "Computer name · ") + host +
+				d.text(" · điện thoại không đọc được tên này sẽ dùng địa chỉ IP.", " · phones that cannot look up this name use the IP address."))
 			mode.SetText(d.text("Dùng địa chỉ IP", "Use an IP address"))
 		}
 		origin := d.text("PC chưa mở kết nối LAN.", "The PC is not listening on the local network.")

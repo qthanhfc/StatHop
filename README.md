@@ -68,6 +68,8 @@ For an extra check, turn on **Settings → Confirm a 6-digit code when pairing**
 
 StatHop remembers a phone paired with full access. Bookmark the page in your phone's browser and open the bookmark when both devices are on the same network.
 
+The QR code opens the computer's IP address, so it works on every phone. iPhones and most phones with Android 12 or later then move to the computer's `.local` name, and their bookmark keeps working when the router gives the computer another IP address. Other phones stay on the IP address. If their bookmark stops opening, scan a new QR code.
+
 <details>
 <summary>Use a Home Screen icon on iPhone</summary>
 

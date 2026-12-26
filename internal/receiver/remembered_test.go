@@ -131,6 +131,52 @@ func TestRememberedPhoneReusesItsIdentityAfterRestart(t *testing.T) {
 	}
 }
 
+// Android 11 and older cannot look up a .local name.
+func TestQRCodeOpensTheIPAddressAndOffersTheName(t *testing.T) {
+	const name, direct = "http://syncvoice-example.local:47745", "http://192.168.1.12:47745"
+	s := newServer("syncvoice-example.local:47745", "PC", nil, nil)
+	defer s.Close()
+	if address, _ := s.NewPairing(); !strings.HasPrefix(address, name+"/#") {
+		t.Fatalf("QR code without a separate IP address = %q", address)
+	}
+	s.numeric = "192.168.1.12:47745"
+	if address, _ := s.NewPairing(); !strings.HasPrefix(address, direct+"/#") {
+		t.Fatalf("QR code = %q", address)
+	}
+	get := func(base, route, origin string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest("GET", base+route, nil)
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		out := httptest.NewRecorder()
+		s.ServeHTTP(out, req)
+		return out
+	}
+	for _, base := range []string{name, direct} {
+		res := get(base, "/api/address", "")
+		assertStatus(t, res, http.StatusOK)
+		if got := decodeJSON[map[string]string](t, res); got["name"] != name || got["direct"] != direct {
+			t.Fatalf("addresses at %s = %v", base, got)
+		}
+	}
+	if policy := get(direct, "/", "").Header().Get("Content-Security-Policy"); !strings.Contains(policy, "connect-src 'self' "+name+";") {
+		t.Fatalf("the page cannot try the name: %s", policy)
+	}
+	if policy := get(name, "/", "").Header().Get("Content-Security-Policy"); !strings.Contains(policy, "connect-src 'self';") {
+		t.Fatalf("the page at the name has more access than it needs: %s", policy)
+	}
+	res := get(name, "/api/address", direct)
+	assertStatus(t, res, http.StatusOK)
+	if got := res.Header().Get("Access-Control-Allow-Origin"); got != direct {
+		t.Fatalf("allowed origin = %q", got)
+	}
+	// Only the page at this PC's own IP address may read, and only the addresses.
+	assertStatus(t, get(name, "/api/address", "http://192.168.1.66:47745"), http.StatusForbidden)
+	assertStatus(t, get(name, "/api/session", direct), http.StatusForbidden)
+	assertStatus(t, get(direct, "/api/address", name), http.StatusForbidden)
+}
+
 func TestLANHostnameKeepsTheNumericAndroidShareLink(t *testing.T) {
 	s := newServer("syncvoice-example.local:47745", "PC", nil, nil)
 	s.numeric = "192.168.1.12:47745"
