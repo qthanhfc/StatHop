@@ -1,7 +1,8 @@
 // StatHop Pro: the wording of stathop.cc/pro and stathop.cc/vi/pro, and their layout.
 // The price also stands in the app and in the mails of the licence server.
 const mail = "support@stathop.cc";
-const order = (subject, body) => `mailto:${mail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+// The page to pay, on the licence server.
+const pay = "https://pay.stathop.cc/";
 
 export const pro = {
   en: {
@@ -16,7 +17,7 @@ export const pro = {
     points: ["Up to 3 computers, with all your phones", "It does not renew by itself", "Try it for 14 days first, without a card"],
     trial: "Try it for 14 days",
     buy: "Buy Pro",
-    buyLink: order("Buy StatHop Pro", "Email for StatHop Pro: \nCountry: \n"),
+    buyLink: pay + "?lang=en",
     features: {
       h2: "What Pro adds",
       items: [
@@ -51,8 +52,8 @@ export const pro = {
     terms: {
       h2: "Before you buy",
       items: [
-        ["How to buy", `Write to <a href="${order("Buy StatHop Pro", "Email for StatHop Pro: \nCountry: \n")}">${mail}</a> with the email that you want to use for Pro. We send you the payment details, and Pro opens for that email once the payment arrives. The days that are left of your trial are added.`],
-        ["No refunds", "We do not give money back after a purchase. That is why you can try everything for 14 days first. Rights that the law of your country gives to buyers stay as they are."],
+        ["How to buy", `At <a href="${pay}?lang=en">pay.stathop.cc</a>, enter the email that you want to use for Pro and pay by card. Polar sells StatHop Pro outside Vietnam, takes the payment, and may add the sales tax of your country. In Vietnam you can also scan a QR code and pay by bank transfer. Pro opens by itself when the payment arrives, and the days that are left of your trial are added. If something is wrong, write to <a href="mailto:${mail}">${mail}</a>.`],
+        ["No refunds", "We do not give money back after a purchase. That is why you can try everything for 14 days first. Rights that the law of your country gives to buyers stay as they are, and Polar can refund a card payment under its own rules. Pro ends when a payment is refunded."],
         ["When the year ends", "Pro works for 7 more days, then the Pro features stop. The free part, your settings and your linked computers stay. Nothing is charged again."],
         ["Fair use", "From other networks, each computer can move 60 GB a month. In the same Wi-Fi there is no limit."],
       ],
@@ -61,7 +62,7 @@ export const pro = {
       h2: "Questions about Pro",
       items: [
         ["Can StatHop see my screen or my files?", "No. The phone and the computer encrypt everything between them, and our server only passes it on. It cannot read the screen, files, text or your PIN."],
-        ["What do you store about me?", "Your email, your orders, the names and systems of your computers, the names of the phones that signed in, and when they were last used."],
+        ["What do you store about me?", "Your email, your orders and payments, the names and systems of your computers, the names of the phones that signed in, and when they were last used. We never see your card number."],
         ["What happens after the 14 days?", "The Pro features stop on that day and StatHop goes on working for free. Each email and each computer can have one trial."],
         ["Can I use it on a new computer?", "Yes. Sign in there with the same email. If all 3 places are taken, choose the computer that it replaces."],
         ["Does the computer have to be on?", "Yes. It must be on, connected to the Internet, and StatHop must be running. Pro cannot wake a sleeping computer yet."],
@@ -82,7 +83,7 @@ export const pro = {
     points: ["Tối đa 3 máy tính, dùng trên mọi điện thoại của bạn", "Không tự động gia hạn", "Dùng thử trước 14 ngày, không cần thẻ"],
     trial: "Dùng thử 14 ngày",
     buy: "Mua Pro",
-    buyLink: order("Mua StatHop Pro", "Email dùng cho StatHop Pro: \n"),
+    buyLink: pay + "?lang=vi",
     features: {
       h2: "Pro có thêm những gì",
       items: [
@@ -117,8 +118,8 @@ export const pro = {
     terms: {
       h2: "Trước khi mua",
       items: [
-        ["Cách mua", `Viết tới <a href="${order("Mua StatHop Pro", "Email dùng cho StatHop Pro: \n")}">${mail}</a>, ghi rõ email bạn muốn dùng cho Pro. Chúng tôi gửi lại thông tin thanh toán và mở Pro cho email đó khi nhận được tiền. Những ngày dùng thử còn lại được cộng thêm.`],
-        ["Không hoàn tiền", "Chúng tôi không hoàn tiền sau khi mua. Vì vậy bạn được dùng thử đủ mọi tính năng trong 14 ngày trước khi quyết định. Các quyền mà pháp luật dành cho người mua vẫn giữ nguyên."],
+        ["Cách mua", `Vào <a href="${pay}?lang=vi">pay.stathop.cc</a>, nhập email muốn dùng cho Pro rồi quét mã QR bằng ứng dụng ngân hàng. Tiền vào là Pro tự mở, thường trong vòng một phút, và những ngày dùng thử còn lại được cộng thêm. Ở nước ngoài, bạn trả bằng thẻ qua Polar, giá 19,9 USD, có thể cộng thêm thuế của nước bạn. Có trục trặc thì viết tới <a href="mailto:${mail}">${mail}</a>.`],
+        ["Không hoàn tiền", "Chúng tôi không hoàn tiền sau khi mua. Vì vậy bạn được dùng thử đủ mọi tính năng trong 14 ngày trước khi quyết định. Các quyền mà pháp luật dành cho người mua vẫn giữ nguyên, và Polar có thể hoàn tiền thẻ theo quy định riêng của họ. Khoản nào đã hoàn thì phần Pro của khoản đó dừng."],
         ["Khi hết một năm", "Pro chạy thêm 7 ngày rồi các tính năng Pro tắt. Phần miễn phí, cài đặt và máy đã liên kết vẫn còn. Bạn không bị trừ tiền thêm."],
         ["Mức dùng hợp lý", "Khi khác mạng, mỗi máy tính truyền được 60 GB mỗi tháng. Khi cùng Wi-Fi thì không giới hạn."],
       ],
@@ -127,7 +128,7 @@ export const pro = {
       h2: "Hỏi đáp về Pro",
       items: [
         ["StatHop có xem được màn hình hay tệp của tôi không?", "Không. Điện thoại và máy tính mã hóa mọi thứ gửi cho nhau, máy chủ của chúng tôi chỉ chuyển tiếp. Máy chủ không đọc được màn hình, tệp, chữ bạn gõ hay mã PIN."],
-        ["Các bạn lưu gì về tôi?", "Email, đơn hàng, tên và hệ điều hành của máy tính, tên điện thoại đã đăng nhập và thời điểm dùng gần nhất."],
+        ["Các bạn lưu gì về tôi?", "Email, đơn hàng và các khoản chuyển tiền cho StatHop, tên và hệ điều hành của máy tính, tên điện thoại đã đăng nhập và thời điểm dùng gần nhất. Chúng tôi không bao giờ thấy số thẻ của bạn."],
         ["Hết 14 ngày thì sao?", "Các tính năng Pro tắt đúng ngày đó, StatHop vẫn chạy miễn phí. Mỗi email và mỗi máy tính được dùng thử một lần."],
         ["Tôi đổi máy tính mới thì sao?", "Bạn đăng nhập trên máy mới bằng cùng email. Nếu đã đủ 3 máy, bạn chọn máy cũ để thay."],
         ["Máy tính có phải bật không?", "Có. Máy phải đang bật, có Internet và StatHop đang chạy. Pro chưa đánh thức được máy đang ngủ."],
