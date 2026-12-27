@@ -48,15 +48,22 @@ func TestInstalledPhoneSensorReaderRestoresRPMAfterRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(userConfig, "SyncVoice"), now.Add(-time.Hour), 400)
+	write(filepath.Join(userConfig, "StatHop"), now.Add(-time.Hour), 400)
 	sensors := applyPhoneSensorSnapshots(PhoneSensors{}, userConfig, programFiles, now)
 	if sensors.FanRPM != nil {
 		t.Fatal("stale RPM should not be shown")
 	}
-	write(filepath.Join(programFiles, "SyncVoice Hardware Monitor"), now, 780)
+	write(filepath.Join(programFiles, "StatHop Hardware Monitor"), now, 780)
 	sensors = applyPhoneSensorSnapshots(PhoneSensors{}, userConfig, programFiles, now)
 	if sensors.FanRPM == nil || *sensors.FanRPM != 780 || sensors.FanSource != "board" || sensors.FanReader != "hardware-monitor" {
 		t.Fatalf("expected a fresh motherboard fan reading: %+v", sensors)
+	}
+	// A reader installed before the app had its name still works.
+	programFiles = t.TempDir()
+	write(filepath.Join(programFiles, "SyncVoice Hardware Monitor"), now, 910)
+	sensors = applyPhoneSensorSnapshots(PhoneSensors{}, userConfig, programFiles, now)
+	if sensors.FanRPM == nil || *sensors.FanRPM != 910 || sensors.FanReader != "hardware-monitor" {
+		t.Fatalf("expected the reading of the old reader: %+v", sensors)
 	}
 }
 

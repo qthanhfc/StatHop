@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"syncvoice/internal/updates"
+	"stathop/internal/updates"
 )
 
 func TestUpdateStatusUsesTheAuthorizedDesktopState(t *testing.T) {

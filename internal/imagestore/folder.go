@@ -13,9 +13,11 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"stathop/internal/userdata"
 )
 
-const stagingPrefix = ".syncvoice-image-"
+const stagingPrefix = ".stathop-image-"
 
 type Folder struct {
 	Path     string
@@ -56,21 +58,14 @@ func DefaultFolder() string {
 	return ReceivingFolder(filepath.Join(home, "Pictures"))
 }
 
-// ReceivingFolder keeps using the folder created before the app was renamed.
-func ReceivingFolder(pictures string) string {
-	previous := filepath.Join(pictures, "SyncVoice")
-	if info, err := os.Stat(previous); err == nil && info.IsDir() {
-		return previous
-	}
-	return filepath.Join(pictures, "StatHop")
-}
+func ReceivingFolder(pictures string) string { return filepath.Join(pictures, "StatHop") }
 
 func OpenSettings(defaultFolder string) *Settings {
-	config, err := os.UserConfigDir()
+	config, err := userdata.Settings()
 	if err != nil {
 		config = ""
 	} else {
-		config = filepath.Join(config, "SyncVoice", "image-folder")
+		config = filepath.Join(config, "image-folder")
 	}
 	settings := loadSettings(config, defaultFolder)
 	if path, err := uploadDirectory(); err == nil {
@@ -143,11 +138,11 @@ func (s *Settings) Select(path string) error {
 }
 
 func uploadDirectory() (string, error) {
-	cache, err := os.UserCacheDir()
+	cache, err := userdata.Cache()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(cache, "SyncVoice", "uploads"), nil
+	return filepath.Join(cache, "uploads"), nil
 }
 
 func NewUpload() (*os.File, error) { return NewUploadFor(0, DefaultPolicy().ReserveMiB) }

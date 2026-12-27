@@ -12,7 +12,7 @@ import (
 	"os"
 	"strings"
 
-	"syncvoice/internal/updates"
+	"stathop/internal/updates"
 )
 
 const maxArchive = 200 << 20

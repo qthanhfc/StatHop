@@ -104,7 +104,7 @@ function phoneDashboard({ request, recheckSession, language, showAppearance, the
   }
 
   let focusTime = 25 * 60 * 1000;
-  const timerKey = "syncvoice-pomodoro";
+  const timerKey = "stathop-pomodoro";
   const bell = node("pomodoro-bell");
   // The clip starts with silence so a tap can enable playback without ringing.
   const bellStart = 0.45;

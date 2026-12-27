@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"syncvoice/internal/translation"
+	"stathop/internal/translation"
 )
 
 func setupShare(t *testing.T, server *Server, browserToken string) string {

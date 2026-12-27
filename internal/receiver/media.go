@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"syncvoice/internal/running"
+	"stathop/internal/running"
 )
 
 type MediaAction string

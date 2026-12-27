@@ -136,7 +136,7 @@ func launchGuard(owner uintptr, plan dnsPlan) (*guard, error) {
 }
 
 func launchNetworkGuard(owner uintptr, scope, script string) (*guard, error) {
-	name := `Local\SyncVoice.` + scope + "." + rand.Text()
+	name := `Local\StatHop.` + scope + "." + rand.Text()
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
 		return nil, err

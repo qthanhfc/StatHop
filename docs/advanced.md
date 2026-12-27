@@ -9,8 +9,8 @@ Choose the Linux **x64** or **ARM64** archive for your processor and extract it.
 On **X11**, install `xdotool` from your distribution's package manager. On **Wayland**, install `wtype` and use a compositor with the virtual keyboard protocol. If your Wayland session lacks that protocol, use an X11 session if your distribution provides one. Install `xdg-utils` if you want StatHop to open your browser automatically. [xdotool](https://github.com/jordansissel/xdotool) · [wtype](https://github.com/atx/wtype)
 
 ```sh
-chmod +x ./syncvoice
-./syncvoice
+chmod +x ./stathop
+./stathop
 ```
 
 StatHop opens a control panel in your desktop browser. If the browser did not open, paste the full `127.0.0.1` address from Terminal into your browser, including the part after `#`. The control panel shows whether the keyboard helper is ready. Choose **Create QR code** to pair a phone or **Quit** to end the current sessions.
@@ -26,7 +26,7 @@ On your phone, open **Settings → Vietnamese–English vocabulary**. Enter one 
 By default, **Output language** is set to **Original**. To add output languages, run LibreTranslate on the same computer at `127.0.0.1:5700`. This Docker example loads English and Vietnamese.
 
 ```sh
-docker run --rm -p 127.0.0.1:5700:5000 -e LT_LOAD_ONLY=en,vi -v syncvoice-libretranslate-models:/home/libretranslate/.local libretranslate/libretranslate:v1.9.6
+docker run --rm -p 127.0.0.1:5700:5000 -e LT_LOAD_ONLY=en,vi -v stathop-libretranslate-models:/home/libretranslate/.local libretranslate/libretranslate:v1.9.6
 ```
 
 When the models are ready, choose a language under **Output language** in the Windows window or desktop control panel. To load Japanese as well, stop the existing container, use `LT_LOAD_ONLY=en,vi,ja` with the same volume, and set `LT_UPDATE_MODELS=true` for the model update. If the typing target changes while translating, click the intended field again and use **Retry** on your phone. [LibreTranslate setup](https://docs.libretranslate.com/guides/installation/)
@@ -79,8 +79,8 @@ The script prints the path to `dist/v1.0.0-dev/StatHop.exe` and builds `StatHop-
 ### Build on macOS or Linux
 
 ```sh
-CGO_ENABLED=0 go build -trimpath -o syncvoice ./cmd/syncvoice
-./syncvoice
+CGO_ENABLED=0 go build -trimpath -o stathop ./cmd/stathop
+./stathop
 ```
 
 On macOS, grant Accessibility access to the app the system lists. On Linux, use the [desktop setup](#linux-desktop-setup) for your display server. To verify typing, put the caret in a local text editor, pair your phone, and send a test sentence.

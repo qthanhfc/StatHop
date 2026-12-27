@@ -12,7 +12,7 @@ targets:
     sources: [Sources]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.qthanhfc.syncvoice.mic
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.qthanhfc.stathop.mic
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_FILE: Info.plist

@@ -17,12 +17,15 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
     throw 'Run this installer in Windows PowerShell.'
 }
 
-$taskName = 'SyncVoice Hardware Monitor'
+$taskName = 'StatHop Hardware Monitor'
 $installPath = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) $taskName
 $snapshot = Join-Path $installPath 'hardware-sensors.json'
 $reader = Join-Path $installPath 'read-windows-hardware-sensors.ps1'
 $library = Join-Path $installPath 'LibreHardwareMonitorLib.dll'
-if ((Test-Path -LiteralPath $installPath) -or (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
+$oldTaskName = 'SyncVoice Hardware Monitor' # Installed by a version up to 1.0. StatHop reads it too.
+$oldInstallPath = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) $oldTaskName
+if ((Test-Path -LiteralPath $installPath, $oldInstallPath) -contains $true -or
+    (Get-ScheduledTask -TaskName $taskName, $oldTaskName -ErrorAction SilentlyContinue)) {
     throw 'The StatHop hardware reader is already installed or its installation path is occupied.'
 }
 

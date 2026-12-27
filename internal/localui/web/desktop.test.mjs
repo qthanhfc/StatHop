@@ -66,7 +66,7 @@ function loadDesktop(update, authorized = true, savedLanguage = "vi") {
     },
     location, history: { replaceState() { location.hash = ""; } },
     sessionStorage: { getItem() { return null; }, setItem() {} },
-    localStorage: { getItem: (key) => key === "syncvoice-language" ? savedLanguage : null, setItem() {} },
+    localStorage: { getItem: (key) => key === "stathop-language" ? savedLanguage : null, setItem() {} },
     Option: function (text, value) { return { text, value }; },
     AbortController,
     setInterval(callback) { poll = callback; },

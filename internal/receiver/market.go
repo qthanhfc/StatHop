@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"syncvoice/internal/market"
+	"stathop/internal/market"
 )
 
 func (s *Server) registerMarket() {

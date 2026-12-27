@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"syncvoice/internal/updates"
+	"stathop/internal/updates"
 )
 
 const usage = `StatHop – ký bản phát hành

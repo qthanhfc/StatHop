@@ -10,7 +10,7 @@
   var apple = /(iPhone|iPad|iPod).* OS (\d+)_(\d+)/.exec(agent);
   var android = /Android/.test(agent);
   var saved = null;
-  try { saved = localStorage.getItem("syncvoice-language"); } catch (error) { saved = null; }
+  try { saved = localStorage.getItem("stathop-language") || localStorage.getItem("syncvoice-language"); } catch (error) { saved = null; }
   var vietnamese = (saved || navigator.language || "").toLowerCase().indexOf("vi") === 0;
   function text(vi, en) { return vietnamese ? vi : en; }
 

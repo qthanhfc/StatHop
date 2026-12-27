@@ -1,8 +1,19 @@
 "use strict";
 
+// Until version 1.0 the app kept its settings in the browser under its old
+// name. This file runs before all others that read them.
+for (const area of ["localStorage", "sessionStorage"]) try {
+  const storage = window[area];
+  for (const old of Object.keys(storage).filter(key => key.startsWith("syncvoice-"))) {
+    const key = old.replace("syncvoice-", "stathop-"), value = storage.getItem(old);
+    storage.removeItem(old); // First, because the storage may be full.
+    if (storage.getItem(key) === null) storage.setItem(key, value);
+  }
+} catch { /* A browser that stores nothing has nothing to bring along. */ }
+
 function pageLanguage(words) {
   const button = document.querySelector("#language");
-  const key = "syncvoice-language";
+  const key = "stathop-language";
   // English unless this browser was switched to Vietnamese.
   let english = true;
   try {

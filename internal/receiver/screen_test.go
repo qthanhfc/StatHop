@@ -20,7 +20,7 @@ import (
 	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
 
-	"syncvoice/internal/screenview"
+	"stathop/internal/screenview"
 )
 
 // testScreen stands in for Windows.

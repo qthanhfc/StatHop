@@ -1,4 +1,4 @@
-module syncvoice
+module stathop
 
 go 1.26.0
 

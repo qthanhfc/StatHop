@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"syncvoice/internal/overview"
+	"stathop/internal/overview"
 )
 
 // CalendarOptions is the calendar page of the phone. The functions run on

@@ -24,7 +24,7 @@ import (
 	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
 
-	"syncvoice/internal/screenview"
+	"stathop/internal/screenview"
 )
 
 // Viewing the PC screen from a phone. The phone asks for one update at a time,

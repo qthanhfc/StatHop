@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"syncvoice/internal/applog"
+	"stathop/internal/applog"
 )
 
 func TestLogRecordsResultsWithoutContent(t *testing.T) {

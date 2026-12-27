@@ -212,7 +212,7 @@ function phoneInbox({ language, unauthorized, received }) {
     }
   }
 
-  document.addEventListener("syncvoice-inbox-visible",visibleReceipts);
+  document.addEventListener("stathop-inbox-visible",visibleReceipts);
 
   function fileRow(file) {
     const row = document.createElement("li");

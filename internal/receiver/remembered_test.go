@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -132,7 +133,7 @@ func TestRememberedPhoneReusesItsIdentityAfterRestart(t *testing.T) {
 }
 
 func TestLANHostnameKeepsTheNumericAndroidShareLink(t *testing.T) {
-	s := newServer("syncvoice-example.local:47745", "PC", nil, nil)
+	s := newServer("stathop-example.local:47745", "PC", nil, nil)
 	s.numeric = "192.168.1.12:47745"
 	defer s.Close()
 	address, _ := s.NewPairing()
@@ -158,5 +159,48 @@ func TestLANHostnameKeepsTheNumericAndroidShareLink(t *testing.T) {
 	shared := decodeJSON[map[string]string](t, res)
 	if shared["url"] != s.origin+"/api/share" || !strings.HasPrefix(shared["link"], "http://"+s.numeric+"/#svs_") {
 		t.Fatal("the Android link should use an address the existing Android app accepts")
+	}
+}
+
+func TestRememberedAddressOutlivesTheOldName(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "remembered.json")
+	const old = "syncvoice-0123456789abcdef.local"
+	pub, secret, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := base64.RawURLEncoding.EncodeToString(pub)
+	open := func(phones string) *RememberedPhones {
+		t.Helper()
+		if err := os.WriteFile(path, fmt.Appendf(nil, `{"host":%q,"phones":[%s]}`, old, phones), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		store, err := openRememberedPhones(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return store
+	}
+	if host, _ := open("").Endpoint(); !localHost.MatchString(host) || strings.HasPrefix(host, "syncvoice") {
+		t.Fatal("without phones the address can change:", host)
+	}
+	store := open(fmt.Sprintf(`{"key":%q,"label":"iPhone","access":%d,"lifetime":%d}`, key, FullAccess, time.Hour))
+	if host, _ := store.Endpoint(); host != old {
+		t.Fatal("the home screen of the phone has the old address:", host)
+	}
+	// The page that was open during the update signs with the old words.
+	server := newServer(testAddress, "PC", nil, nil)
+	defer server.Close()
+	server.options.Remembered = store
+	for _, words := range []string{rememberContext, "SyncVoice reconnect v1\n", "Other reconnect v1\n"} {
+		response := request(server, "POST", "/api/remember/challenge", "", fmt.Sprintf(`{"key":%q,"interactive":true}`, key))
+		assertStatus(t, response, http.StatusOK)
+		nonce := decodeJSON[map[string]string](t, response)["challenge"]
+		signature := base64.RawURLEncoding.EncodeToString(ed25519.Sign(secret, []byte(words+nonce)))
+		want := http.StatusOK
+		if strings.HasPrefix(words, "Other") {
+			want = http.StatusUnauthorized
+		}
+		assertStatus(t, request(server, "POST", "/api/remember/connect", "", fmt.Sprintf(`{"challenge":%q,"signature":%q}`, nonce, signature), "Mobile iPhone Safari"), want)
 	}
 }

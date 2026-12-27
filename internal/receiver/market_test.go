@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"syncvoice/internal/market"
-	"syncvoice/internal/overview"
+	"stathop/internal/market"
+	"stathop/internal/overview"
 )
 
 func TestMarketFollowsTheRightsOfThePhone(t *testing.T) {

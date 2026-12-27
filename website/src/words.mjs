@@ -1,5 +1,5 @@
 // The words inside the moving pictures. Labels of StatHop are copied from the app (internal/receiver/web and
-// cmd/syncvoice/studio), so the pictures say what the product says. The sample names and documents are invented.
+// cmd/stathop/studio), so the pictures say what the product says. The sample names and documents are invented.
 export const words = {
   en: {
     tabs: ["Board", "Control", "Screen", "Text", "OCR", "Files"],

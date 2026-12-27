@@ -11,7 +11,7 @@ const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").re
 const token = "q".repeat(32);
 
 function pairedStorage() {
-  return new Map([["syncvoice-session", token]]);
+  return new Map([["stathop-session", token]]);
 }
 
 function element() {
@@ -172,7 +172,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     localStorage: {
       // Most cases check the Vietnamese copy. savedLanguage null is a first visit.
       getItem: (key) => preferences.get(key) ??
-        (key === "syncvoice-language" && browser.savedLanguage === undefined ? "vi" : null),
+        (key === "stathop-language" && browser.savedLanguage === undefined ? "vi" : null),
       setItem: (key, value) => preferences.set(key, value),
       removeItem: (key) => preferences.delete(key),
     },
@@ -381,7 +381,7 @@ test("dashboard and Control use one screen-awake preference and keep the same lo
   phone["screen-awake"].checked = false;
   phone["screen-awake"].dispatch("change");
   assert.equal(locks[0].released, true);
-  assert.equal(preferences.get("syncvoice-screen-awake"), "off");
+  assert.equal(preferences.get("stathop-screen-awake"), "off");
 });
 
 test("a tap between the board's cards changes nothing", async () => {
@@ -561,14 +561,14 @@ test("a phone repeats the number from the PC to finish pairing", async () => {
   assert.equal(claims[3].confirm, "654 321");
   assert.ok(claims.every(claim => claim.token === claims[0].token && claim.code === "c".repeat(22)));
   assert.equal(phone["pair-confirm"].hidden, true);
-  assert.equal(storage.get("syncvoice-session"), claims[0].token);
+  assert.equal(storage.get("stathop-session"), claims[0].token);
 });
 
 test("Pomodoro rings once at completion and stays silent while paused", async () => {
   let now = 100000;
   const playPositions = [];
   class PhoneDate extends Date { static now() { return now; } }
-  const preferences = new Map([["syncvoice-pomodoro", JSON.stringify({ completed: 0, remaining: 2000, ends: 0 })]]);
+  const preferences = new Map([["stathop-pomodoro", JSON.stringify({ completed: 0, remaining: 2000, ends: 0 })]]);
   const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({}) :
     response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage(), preferences, { Date: PhoneDate });
   await phone.ready;
@@ -604,7 +604,7 @@ test("Pomodoro rings once at completion and stays silent while paused", async ()
   now += 1000;
   phone.document.dispatch("visibilitychange");
   assert.deepEqual(playPositions, [0, 0.45]);
-  assert.equal(JSON.parse(preferences.get("syncvoice-pomodoro")).ends, 0);
+  assert.equal(JSON.parse(preferences.get("stathop-pomodoro")).ends, 0);
 });
 
 test("dashboard reports low Windows network throughput without rounding it to zero", async () => {
@@ -1041,7 +1041,7 @@ test("switching tabs cancels deferred connection focus before returning to the f
 });
 
 test("hidden speech tools stay hidden and cannot produce cleanup suggestions from a saved setting", async () => {
-  const preferences = new Map([["syncvoice-cleanup", "on"]]);
+  const preferences = new Map([["stathop-cleanup", "on"]]);
   const sent = [];
   const phone = loadPhone((path, options) => {
     if (path === "/api/session") return session(1);
@@ -1063,7 +1063,7 @@ test("hidden speech tools stay hidden and cannot produce cleanup suggestions fro
   assert.equal(sent[0].text, text);
   phone.type("Ừm, dùng api");
   assert.equal(phone["vocabulary-preview"].textContent, "Ừm, dùng API");
-  assert.equal(preferences.get("syncvoice-cleanup"), "on");
+  assert.equal(preferences.get("stathop-cleanup"), "on");
 });
 
 test("the editing tools can be enabled in settings and stay enabled after reload", async () => {
@@ -1236,12 +1236,12 @@ test("a folder batch keeps uploading once per image while another tab and settin
   phone["image-file"].dispatch("change");
   const sending = phone["image-save"].dispatch("click");
   await settle();
-  const receipt = storage.get("syncvoice-pending-image");
+  const receipt = storage.get("stathop-pending-image");
   phone["tab-text"].dispatch("click");
   phone["settings-open"].dispatch("click");
   assert.equal(phone["image-file"].disabled, true);
   assert.equal(phone["image-stop"].hidden, false);
-  assert.equal(storage.get("syncvoice-pending-image"), receipt);
+  assert.equal(storage.get("stathop-pending-image"), receipt);
   assert.equal(uploads[0].signal.aborted, false);
   finishFirst(response({ result: "saved", next: 2, filename: "một.png" }));
   await sending;
@@ -1255,7 +1255,7 @@ test("a folder batch keeps uploading once per image while another tab and settin
   phone["tab-images"].dispatch("click");
   assert.match(phone["image-status"].textContent, /2\/2/);
   assert.equal(phone["image-file"].disabled, false);
-  assert.equal(storage.has("syncvoice-pending-image"), false);
+  assert.equal(storage.has("stathop-pending-image"), false);
 });
 
 test("an in-flight text send keeps its draft and progress through every tab until confirmation", async () => {
@@ -1682,7 +1682,7 @@ test("after lost confirmation a reload checks the same image operation without r
   assert.equal(second["image-settings"].hidden, false);
   assert.equal(second["image-check"].hidden, true);
   assert.match(second["image-status"].textContent, /Đã yêu cầu dán/);
-  assert.equal(storage.has("syncvoice-pending-image"), false);
+  assert.equal(storage.has("stathop-pending-image"), false);
 });
 
 function setCleanup(phone, enabled) {
@@ -2485,7 +2485,7 @@ test("an invalid dictionary leaves the last valid corrections in use", async () 
   assert.equal(phone["vocabulary-status"].dataset.state, "error");
   phone.type("Dùng từ bị sai");
   assert.equal(phone["vocabulary-preview"].textContent, "Dùng CorrectTerm");
-  assert.equal(preferences.get("syncvoice-vocabulary"), "từ bị sai => CorrectTerm");
+  assert.equal(preferences.get("stathop-vocabulary"), "từ bị sai => CorrectTerm");
 });
 
 test("an unconfirmed send remains immutable after the dictionary changes and the page reloads", async () => {
@@ -3632,7 +3632,7 @@ test("the transfer panel exposes both directions and respects receive-only sessi
 
 test("closing draft tools and re-opening Text preserves the draft and PC output choice", async () => {
   const phone = loadPhone(async () => response({name:"PC", next:1, output:"en", input:true}),
-    pairedStorage(), new Map([["syncvoice-speech-tools", "on"]]));
+    pairedStorage(), new Map([["stathop-speech-tools", "on"]]));
   await phone.ready;
   phone.type("Văn bản để kiểm tra");
   assert.equal(phone["sv-toggle"].checked, true);

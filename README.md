@@ -89,7 +89,9 @@ If the app reports a different address, open the current QR code in Safari, add 
 1. Right-click the SyncVoice icon near the clock and choose **Quit**. The new version does not start while the old one is running.
 2. Extract the new ZIP to its own folder and open **StatHop.exe**.
 
-Settings, remembered phones and received files stay in place.
+Settings and remembered phones come along. New files go to **Pictures → StatHop**; the ones you received earlier stay in **Pictures → SyncVoice**.
+
+Versions up to 1.0 kept their settings in `%APPDATA%\SyncVoice`. StatHop copies them to `%APPDATA%\StatHop` once and leaves the old folder alone, so that you can still go back. Delete it when you no longer need the old version. On macOS, allow Accessibility once more, because the app has a new identifier.
 
 ### Update StatHop
 
@@ -199,7 +201,7 @@ On Windows you can also send the text to the clipboard or save it in the inbox. 
 
 ### Files
 
-**Phone to PC.** Open **Files**, choose photos or documents and tap **Send to computer**. Files go to **Pictures → StatHop**, or to the existing **SyncVoice** folder if you used an earlier version. On Windows, tap the destination to attach a file to a Codex draft or fill in an open file picker instead.
+**Phone to PC.** Open **Files**, choose photos or documents and tap **Send to computer**. Files go to **Pictures → StatHop**, unless you choose another folder. On Windows, tap the destination to attach a file to a Codex draft or fill in an open file picker instead.
 
 **PC to phone.** Drop files on **Inbox & sharing**, or choose **Choose files**. They appear under **Files from PC** on the phone, ready to download.
 
@@ -309,7 +311,7 @@ Download the archive for your computer from the [latest release](https://github.
 | The phone cannot open the page | Check that StatHop is running and both devices are on the same network. Guest Wi-Fi often blocks devices from reaching each other. |
 | The bookmark no longer connects | Open **Settings → Remembered phones** and switch the QR address to IP. Scan a new code and replace the bookmark. |
 | The window only says that StatHop couldn't open | Install the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), then quit StatHop from the tray and open it again. |
-| StatHop closes by itself | [Report it](https://github.com/qthanhfc/StatHop/issues) with your Windows version and the end of `%APPDATA%\SyncVoice\logs\stathop-crash.log`. |
+| StatHop closes by itself | [Report it](https://github.com/qthanhfc/StatHop/issues) with your Windows version and the end of `%APPDATA%\StatHop\logs\stathop-crash.log`. |
 | Text does not appear | Click the destination field again, release any held keys and tap **Retry**. |
 | A file is missing from a chat draft | Right-click the tray icon and choose **Show most recent file in Explorer**, then attach it yourself. |
 | **Recognize text** fails on the phone | Try again closer to the Wi-Fi router: the first use loads about 3 MB from the PC. In Lockdown Mode, turn it off for this page. If it still fails, [report](https://github.com/qthanhfc/StatHop/issues) the words in brackets. |
@@ -331,8 +333,8 @@ The script writes `dist/v1.0.0-dev/StatHop.exe` and a ZIP with its checksum.
 On macOS or Linux:
 
 ```sh
-CGO_ENABLED=0 go build -trimpath -o syncvoice ./cmd/syncvoice
-./syncvoice
+CGO_ENABLED=0 go build -trimpath -o stathop ./cmd/stathop
+./stathop
 ```
 
 [More build options, the Android companion and tests](docs/advanced.md#build-from-source)

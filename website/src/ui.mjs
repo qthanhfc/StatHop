@@ -1,5 +1,5 @@
 // StatHop rebuilt in HTML: the phone app and the window on the PC. Sizes, colors, icons and labels follow the app
-// (internal/receiver/web, cmd/syncvoice/studio), so a scene looks like the product. ui.css holds the styles.
+// (internal/receiver/web, cmd/stathop/studio), so a scene looks like the product. ui.css holds the styles.
 // Inside a phone or a window one "p" is one CSS pixel of the app; build.mjs turns 14p into calc(14*var(--p)).
 import { words } from "./words.mjs";
 

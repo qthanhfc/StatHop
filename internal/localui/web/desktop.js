@@ -189,7 +189,7 @@ function showPage(settings) {
 document.querySelector("#settings-tab").addEventListener("click", () => showPage(true));
 document.querySelector("#devices-tab").addEventListener("click", () => showPage(false));
 
-const storageKey = "syncvoice-desktop";
+const storageKey = "stathop-desktop";
 const fragment = location.hash.slice(1);
 let token = fragment;
 try {

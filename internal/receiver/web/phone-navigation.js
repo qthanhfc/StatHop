@@ -229,7 +229,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     if (state.documents && available()) select("ocr", false);
   });
   document.querySelector("#scan-close").addEventListener("click", () => select("images", false));
-  document.addEventListener("syncvoice-scan-queued", () => {
+  document.addEventListener("stathop-scan-queued", () => {
     if (current === "ocr" && available()) {
       select("images", false);
     }
@@ -273,7 +273,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
     document.querySelector("#panel-images").dataset.receiveOnly = String(!canSend && canReceive);
     inbox.hidden = !canReceive;
     if (canReceive && current === "images" && available() && !settings.open) {
-      document.dispatchEvent?.(new Event("syncvoice-inbox-visible"));
+      document.dispatchEvent?.(new Event("stathop-inbox-visible"));
     }
   }
 
@@ -509,7 +509,7 @@ function trackpadFullscreen({ language, trackpad }) {
   const pad = document.querySelector("#trackpad-area");
   const panel = document.querySelector("#panel-mouse");
   const root = document.documentElement;
-  const historyKey = "syncvoiceTrackpadFullscreen";
+  const historyKey = "stathopTrackpadFullscreen";
   const touches = new Set();
   const touchOrigins = new Map();
   let threeFingerTap, threeFingerMoved = false;

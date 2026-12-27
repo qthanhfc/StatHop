@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"stathop/internal/userdata"
 )
 
 type WindowsFilter struct {
@@ -50,12 +52,11 @@ type WindowsState struct {
 
 func OpenWindowsFilter() *WindowsFilter {
 	filter := new(WindowsFilter)
-	root, err := os.UserConfigDir()
+	dir, err := userdata.Settings()
 	if err != nil {
 		filter.configErr, filter.problem = err, err
 		return filter
 	}
-	dir := filepath.Join(root, "SyncVoice")
 	filter.path = filepath.Join(dir, "dns-allowlist.txt")
 	filter.automaticPath = filepath.Join(dir, "dns-automatic.txt")
 	filter.allowed, filter.loadErr = readAllowlist(filter.path)

@@ -61,7 +61,7 @@ func TestAutomaticDNSRetriesNetworkButNotElevation(t *testing.T) {
 
 	f.problem = errDNSNetwork
 	if !f.State().WaitingForNetwork {
-		t.Fatal("a missing DNS server should show that SyncVoice is waiting for the network")
+		t.Fatal("a missing DNS server should show that StatHop is waiting for the network")
 	}
 	if err := f.enable(context.Background(), 0, false); err == nil {
 		t.Fatal("automatic startup did not retry after a network problem")
@@ -74,7 +74,7 @@ func openWithInvalidAllowlist(t *testing.T) *WindowsFilter {
 	t.Setenv("APPDATA", root)
 	// A bad saved allowlist lets tests observe an activation attempt before
 	// it can inspect or modify this machine's DNS configuration.
-	path := filepath.Join(root, "SyncVoice", "dns-allowlist.txt")
+	path := filepath.Join(root, "StatHop", "dns-allowlist.txt")
 	if err := saveDNSSetting(path, "https://example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func openWithInvalidAllowlist(t *testing.T) *WindowsFilter {
 func TestUnreadableDNSPreferenceRequiresManualEnable(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("APPDATA", root)
-	path := filepath.Join(root, "SyncVoice", "dns-automatic.txt")
+	path := filepath.Join(root, "StatHop", "dns-automatic.txt")
 	if err := saveDNSSetting(path, "invalid"); err != nil {
 		t.Fatal(err)
 	}

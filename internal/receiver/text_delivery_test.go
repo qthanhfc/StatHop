@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"syncvoice/internal/imagestore"
+	"stathop/internal/imagestore"
 )
 
 func TestTextDestinationsPreserveTextAndRequireTheirOwnPermissions(t *testing.T) {

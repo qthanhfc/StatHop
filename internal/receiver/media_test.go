@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"syncvoice/internal/running"
+	"stathop/internal/running"
 )
 
 func TestMediaShortcutRequiresConfiguredConfirmation(t *testing.T) {

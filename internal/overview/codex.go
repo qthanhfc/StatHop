@@ -87,7 +87,7 @@ func ReadCodex(ctx context.Context, executable string) (Codex, error) {
 	scan := bufio.NewScanner(stdout)
 	scan.Buffer(make([]byte, 8192), 1<<20)
 	var initialized any
-	if err = rpc(in, scan, 1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "syncvoice", "version": "0.1.0"}}, &initialized); err != nil {
+	if err = rpc(in, scan, 1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "stathop", "version": "0.1.0"}}, &initialized); err != nil {
 		return out, err
 	}
 	if err = json.NewEncoder(in).Encode(map[string]string{"method": "initialized"}); err != nil {

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"stathop/internal/userdata"
 )
 
 func (x HostSnapshot) PhoneHost(name, system string, sensors PhoneSensors, diskName, adapterID string) PhoneHost {
@@ -102,8 +104,10 @@ func ReadPhoneSensors(ctx context.Context) PhoneSensors {
 
 func applyPhoneSensorSnapshots(out PhoneSensors, userConfig, programFiles string, now time.Time) PhoneSensors {
 	for _, location := range []struct{ root, folder, reader string }{
-		{userConfig, "SyncVoice", "file"},
+		{userConfig, "SyncVoice", "file"}, // Readers set up before the app had its name.
+		{userConfig, "StatHop", "file"},
 		{programFiles, "SyncVoice Hardware Monitor", "hardware-monitor"},
+		{programFiles, "StatHop Hardware Monitor", "hardware-monitor"},
 	} {
 		if location.root == "" {
 			continue
@@ -227,10 +231,4 @@ func validSensor(value *float64, maximum float64) bool {
 	return value != nil && !math.IsNaN(*value) && *value >= 0 && *value <= maximum
 }
 
-func PhoneAIPath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(dir, "SyncVoice", "phone-ai-usage.json")
-}
+func PhoneAIPath() string { return userdata.FromOthers("phone-ai-usage.json") }

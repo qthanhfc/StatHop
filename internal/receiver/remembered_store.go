@@ -9,12 +9,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	"syncvoice/internal/overview"
+	"stathop/internal/overview"
+	"stathop/internal/userdata"
 )
 
 // RememberedPhone holds the device's public key. The browser keeps the
@@ -54,20 +56,28 @@ type RememberedPhones struct {
 }
 
 func OpenRememberedPhones() (*RememberedPhones, error) {
-	dir, err := os.UserConfigDir()
+	dir, err := userdata.Settings()
 	if err != nil {
 		return nil, err
 	}
-	return openRememberedPhones(filepath.Join(dir, "SyncVoice", "remembered-phones.json"))
+	return openRememberedPhones(filepath.Join(dir, "remembered-phones.json"))
+}
+
+// A computer keeps its address for good, because phones have it on their home
+// screen. The ones paired before the app had its name know a syncvoice- address.
+var localHost = regexp.MustCompile(`^(stathop|syncvoice)-[0-9a-f]{16}\.local$`)
+
+func newLocalHost() string {
+	var random [8]byte
+	rand.Read(random[:])
+	return "stathop-" + hex.EncodeToString(random[:]) + ".local"
 }
 
 func openRememberedPhones(path string) (*RememberedPhones, error) {
 	store := &RememberedPhones{path: path}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		var random [8]byte
-		rand.Read(random[:])
-		store.state.Host = "syncvoice-" + hex.EncodeToString(random[:]) + ".local"
+		store.state.Host = newLocalHost()
 		store.state.DashboardAccessMigrated = true
 		return store, nil
 	}
@@ -77,10 +87,11 @@ func openRememberedPhones(path string) (*RememberedPhones, error) {
 	if err = json.Unmarshal(data, &store.state); err != nil {
 		return nil, err
 	}
-	id := strings.TrimSuffix(strings.TrimPrefix(store.state.Host, "syncvoice-"), ".local")
-	unique, err := hex.DecodeString(id)
-	if err != nil || len(unique) != 8 || store.state.Host != "syncvoice-"+hex.EncodeToString(unique)+".local" {
-		return nil, errors.New("invalid remembered SyncVoice hostname")
+	if !localHost.MatchString(store.state.Host) {
+		return nil, errors.New("invalid remembered StatHop hostname")
+	}
+	if len(store.state.Phones) == 0 && strings.HasPrefix(store.state.Host, "syncvoice-") {
+		store.state.Host = newLocalHost() // No phone has this address on its home screen.
 	}
 	keys := make(map[string]bool)
 	for i, phone := range store.state.Phones {

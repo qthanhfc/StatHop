@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"syncvoice/internal/imagestore"
+	"stathop/internal/imagestore"
 )
 
 const (

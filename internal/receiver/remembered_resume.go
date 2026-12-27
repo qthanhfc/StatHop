@@ -9,7 +9,8 @@ import (
 )
 
 const (
-	rememberContext   = "SyncVoice reconnect v1\n"
+	rememberContext   = "StatHop reconnect v1\n"
+	oldContext        = "SyncVoice reconnect v1\n" // Pages that were open during an update.
 	rememberProofTTL  = 30 * time.Second
 	maxRememberProofs = 256
 )
@@ -102,7 +103,8 @@ func (s *Server) redeemRememberProof(nonce string, signature []byte, userAgent s
 	}
 	phone, trusted := s.options.Remembered.phone(proof.key)
 	key, valid := rememberedPublicKey(proof.key)
-	if !trusted || !valid || !ed25519.Verify(key, []byte(rememberContext+nonce), signature) {
+	if !trusted || !valid ||
+		!ed25519.Verify(key, []byte(rememberContext+nonce), signature) && !ed25519.Verify(key, []byte(oldContext+nonce), signature) {
 		return "", false, http.StatusUnauthorized
 	}
 	delete(s.pausedPhones, proof.key)

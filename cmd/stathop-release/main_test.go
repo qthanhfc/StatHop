@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"syncvoice/internal/updates"
+	"stathop/internal/updates"
 )
 
 func answers(values ...string) passwordReader {

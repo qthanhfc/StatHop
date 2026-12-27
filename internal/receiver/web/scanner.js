@@ -475,7 +475,7 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
 
   function publishText(value) {
     textField.value = value;
-    document.dispatchEvent?.(new Event("syncvoice-ocr-result"));
+    document.dispatchEvent?.(new Event("stathop-ocr-result"));
   }
 
   function clearScanOutput(keepText = false) {
@@ -856,14 +856,14 @@ function documentScanner({ language, addDocument, request, copyFieldSelection, u
       selected = -1;
       clearScanOutput(true);
       active = false;
-      document.dispatchEvent?.(new Event("syncvoice-scan-queued"));
+      document.dispatchEvent?.(new Event("stathop-scan-queued"));
       setMessage("");
       document.querySelector("#image-queue").scrollIntoView?.({ block: "nearest" });
     }
     render();
   });
   textField.addEventListener("input", () => {
-    document.dispatchEvent?.(new Event("syncvoice-ocr-result"));
+    document.dispatchEvent?.(new Event("stathop-ocr-result"));
     if (pendingText === null) setTextMessage("");
     renderText();
   });

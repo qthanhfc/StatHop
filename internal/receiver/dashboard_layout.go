@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"syncvoice/internal/overview"
+	"stathop/internal/overview"
 )
 
 type DashboardTarget struct {

@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"stathop/internal/userdata"
 )
 
 const (
@@ -213,11 +215,11 @@ func (s *Server) reserveOutboundCache(size int64, recipients []*phoneSession) (s
 	}
 	if s.outbound.files == nil {
 		if s.outbound.directory == "" {
-			cache, err := os.UserCacheDir()
+			cache, err := userdata.Cache()
 			if err != nil {
 				return "", ErrOutboundFile
 			}
-			s.outbound.directory = filepath.Join(cache, "SyncVoice", "outgoing")
+			s.outbound.directory = filepath.Join(cache, "outgoing")
 		}
 		if err := os.MkdirAll(s.outbound.directory, 0o700); err != nil {
 			return "", ErrOutboundFile
