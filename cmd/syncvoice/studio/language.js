@@ -30,6 +30,7 @@ const studioEnglishLabels = {
   "Bỏ theo dõi": "Stop watching",
   "Theo dõi": "Watch",
   "Đang theo dõi": "Watched",
+  "Đang tìm…": "Searching…",
   "Không có mã phù hợp.": "No matching symbol.",
   "Máy tính chưa kết nối được nguồn giá.": "The computer cannot reach the price source.",
   "Nguồn giá từ chối mạng này.": "The price source refuses this network.",
