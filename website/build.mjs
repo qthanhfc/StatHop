@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { site, en, vi } from "./src/content.mjs";
+import { body as proBody, pro } from "./src/pro.mjs";
 import { compile, scenes } from "./src/scenes.mjs";
 import { sprite } from "./src/ui.mjs";
 
@@ -272,15 +273,84 @@ ${scene("market")}
 `;
 }
 
+// stathop.cc/pro. It has the header, the colors and the footer of the home page, and no script.
+function proPage(t) {
+  const p = pro[t.lang], base = t.lang === "en" ? "../" : "../../", home = "../";
+  const other = t.lang === "en" ? "../vi/pro/" : "../../pro/", canonical = site.url + p.path;
+  const css = fonts(t, base) + minify(readFileSync(join(src, "style.css"), "utf8") + readFileSync(join(src, "pro.css"), "utf8"));
+  const mark = `<svg viewBox="238 298 786 656" aria-hidden="true" fill="currentColor"><path d="${upper}"/><path d="${lower}"/></svg>`;
+  const get = `<a class="button get" href="${releases}/latest">${t.hero.download}</a>`;
+  const block = ([title, text]) => `<h3>${title}</h3><p>${text}</p>`;
+  const graph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebPage", "@id": `${canonical}#page`, url: canonical, name: p.title, description: p.description, inLanguage: t.lang, dateModified: site.updated, isPartOf: { "@id": `${site.url}/#website` } },
+      { "@type": "FAQPage", "@id": `${canonical}#faq`, inLanguage: t.lang, mainEntity: p.faq.items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: plain(a) } })) },
+    ],
+  };
+  return `<!DOCTYPE html>
+<html lang="${t.lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${p.title}</title>
+<meta name="description" content="${attr(p.description)}">
+<link rel="canonical" href="${canonical}">
+<link rel="alternate" hreflang="en" href="${site.url}${pro.en.path}">
+<link rel="alternate" hreflang="vi" href="${site.url}${pro.vi.path}">
+<link rel="alternate" hreflang="x-default" href="${site.url}${pro.en.path}">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#6fd0ff">
+${["saira", "bvp-400", "bvp-600"].map((f) => `<link rel="preload" href="${base}${assets[`${f}-${t.lang}.woff2`]}" as="font" type="font/woff2" crossorigin>`).join("\n")}
+<link rel="icon" href="${base}favicon.ico" sizes="48x48">
+<link rel="icon" href="${base}favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${base}apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="StatHop">
+<meta property="og:title" content="${attr(p.title)}">
+<meta property="og:description" content="${attr(p.description)}">
+<meta property="og:url" content="${canonical}">
+<meta property="og:image" content="${site.url}/og-${t.lang}.jpg">
+<meta property="og:locale" content="${t.locale}">
+<meta name="twitter:card" content="summary_large_image">
+<style>${css}</style>
+<script type="application/ld+json">${JSON.stringify(graph).replace(/</g, "\\u003c")}</script>
+</head>
+<body>
+<a class="skip" href="#main">${t.skip}</a>
+<div class="hero">
+<header class="wrap top">
+<a class="brand" href="${home}" aria-label="${p.home}">${mark}StatHop</a>
+<nav aria-label="${t.navLabel}"><ul>${p.nav.map(([href, name]) => `<li><a href="${href}">${name}</a></li>`).join("")}</ul></nav>
+<a class="lang" href="${other}" hreflang="${t.other.code}" lang="${t.other.code}" aria-label="${t.lang.toUpperCase()}: ${t.other.aria}" title="${t.other.aria}">${flags[t.lang]}${t.lang.toUpperCase()}</a>
+</header>
+<div class="wrap offerings" id="main">
+<div><h1>${p.h1}</h1><p class="lead">${p.lead}</p></div>
+<div class="price" id="price"><p class="sum">${p.price}</p><p>${p.per}</p><ul>${p.points.map((x) => `<li>${x}</li>`).join("")}</ul><div class="actions"><a class="button" href="#start">${p.trial}</a><a class="button plain" href="${attr(p.buyLink)}">${p.buy}</a></div></div>
+</div>
+</div>
+${proBody(p, t, { get, block })}
+<footer class="foot"><div class="wrap">
+<nav aria-label="${t.footer.label}"><ul><li><a href="${home}">${p.home}</a></li>${t.footer.links.filter(([href]) => /^https/.test(href)).map(([href, name]) => `<li><a href="${href}">${name}</a></li>`).join("")}</ul></nav>
+<p>${t.footer.marks}</p>
+</div></footer>
+</body>
+</html>
+`;
+}
+
 // Keep "Wi-Fi" on one line everywhere, and Vietnamese compounds on one line in headings.
 const compounds = /(điện thoại|máy tính|điều khiển|giấy tờ|cửa sổ|cuộc họp|làm việc|ngăn kéo|bàn phím|con trỏ|ba bước)/gi;
 const polish = (html) => {
-  const [head, body, tail] = html.split(/(?<=<body>)|(?=<script>\(\(\))/);
+  const [head, body, tail = ""] = html.split(/(?<=<body>)|(?=<script>\(\(\))/);
   return head + body
     .replace(/<(h[123])>.*?<\/\1>/gs, (h) => h.replace(compounds, (w) => w.replace(" ", "\u00a0")))
     .replace(/Wi-Fi(?=[^<>]*<)/g, '<span class="nb">Wi-Fi</span>') + tail;
 };
-for (const t of [en, vi]) write(join(t.path.slice(1), "index.html"), polish(page(t)));
+for (const t of [en, vi]) {
+  write(join(t.path.slice(1), "index.html"), polish(page(t)));
+  write(join(pro[t.lang].path.slice(1), "index.html"), polish(proPage(t)));
+}
 
 write("404.html", `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${en.notFound[0]} | StatHop</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><style>body{margin:0;min-height:100vh;display:grid;align-content:center;gap:40px;padding:8vw;box-sizing:border-box;background:#6fd0ff;color:#0c131f;font:400 1.125rem/1.6 system-ui,sans-serif}h1{margin:0 0 6px;font-size:clamp(1.8rem,5vw,3rem);line-height:1.15}p{margin:0 0 12px}a{color:inherit;font-weight:600}svg{width:96px}</style></head><body><svg viewBox="238 298 786 656" aria-hidden="true"><path d="${upper}"/><path d="${lower}"/></svg>${[en, vi]
   .map((t) => `<div lang="${t.lang}"><h1>${t.notFound[0]}</h1><p>${t.notFound[1]}</p><a href="${t.path}">${t.notFound[2]}</a></div>`)
@@ -290,6 +360,7 @@ const links = `<xhtml:link rel="alternate" hreflang="en" href="${site.url}/"/><x
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${[en, vi].map((t) => `<url><loc>${site.url}${t.path}</loc><lastmod>${site.updated}</lastmod>${links}</url>`).join("\n")}
+${[en, vi].map((t) => `<url><loc>${site.url}${pro[t.lang].path}</loc><lastmod>${site.updated}</lastmod>${links.replaceAll(`href="${site.url}/vi/"`, `href="${site.url}${pro.vi.path}"`).replaceAll(`href="${site.url}/"`, `href="${site.url}${pro.en.path}"`)}</url>`).join("\n")}
 </urlset>
 `);
 
@@ -329,8 +400,13 @@ ${en.privacy.items.map(([k, v]) => `- **${k}.** ${v}`).join("\n")}
 
 ${en.faq.items.map(([q, a]) => `### ${q}\n\n${a}`).join("\n\n")}
 
+## StatHop Pro
+
+${pro.en.lead} ${pro.en.price} ${pro.en.per}. ${pro.en.points.join(". ")}.
+
 ## Links
 
+- [StatHop Pro](${site.url}${pro.en.path}): price, trial and terms
 - [Website](${site.url}/): English home page
 - [Trang tiếng Việt](${site.url}/vi/): the same page in Vietnamese
 - [Downloads](${releases}): Windows, macOS and Linux builds

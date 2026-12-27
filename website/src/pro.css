@@ -1,0 +1,27 @@
+/* Only for stathop.cc/pro. Colors, headings and the step of the logo come from style.css. */
+.offerings { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 36px clamp(32px, 6vw, 88px); align-items: end; padding-block: clamp(26px, 4.4vw, 60px) 0; }
+.offerings h1 { max-width: 14ch; font-size: clamp(2.35rem, 1.3rem + 3.9vw, 4.4rem); }
+.offerings .lead { margin-top: clamp(18px, 2.2vw, 28px); }
+.price { padding: clamp(24px, 3vw, 36px); border-radius: 34px 8px 34px 8px; background: var(--navy); color: #b9c8d9; }
+.price .sum { color: #fff; font: 700 clamp(2.6rem, 2rem + 2.2vw, 3.8rem)/1.1 Head, "Head Fallback", system-ui, sans-serif; letter-spacing: -.015em; }
+.price ul { display: grid; gap: 10px; margin-block: 22px 26px; padding-top: 22px; border-top: 1px solid #2a3a50; color: #fff; }
+.price li { padding-inline-start: 26px; background: linear-gradient(var(--sky), var(--sky)) 0 .8em / 14px 3px no-repeat; }
+.price .button { flex: 1 1 auto; border-color: var(--sky); background: var(--sky); color: var(--navy); }
+.price .button:hover { border-color: #a9e2fd; background: #a9e2fd; }
+.price .plain { background: none; color: #fff; }
+.price .plain:hover { background: #ffffff1a; border-color: var(--sky); }
+.price :focus-visible { outline-color: #fff; }
+.head { max-width: 21ch; }
+.gains { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px clamp(32px, 6vw, 88px); margin-top: clamp(28px, 3vw, 44px); }
+.gains li { padding-top: 20px; border-top: 2px solid var(--ink); }
+.gains h3 { margin-bottom: 8px; }
+.two { margin-top: clamp(28px, 3vw, 40px); }
+.two td { width: 22%; }
+#start .steps { margin-top: clamp(28px, 3vw, 44px); }
+.privacy a { color: var(--sky); }
+.last { padding-bottom: var(--gap); }
+@media (max-width: 960px) { .offerings { grid-template-columns: minmax(0, 1fr); } .offerings h1 { max-width: 18ch; } }
+@media (max-width: 760px) { .gains { grid-template-columns: minmax(0, 1fr); gap: 28px; } .two th, .two td { padding-inline: 10px 0; } .two th:first-child { padding-inline-start: 0; } }
+/* Here the sky field holds the whole price card, and its step comes after it. */
+.hero { --step: clamp(48px, 8vw, 110px); padding-bottom: calc(var(--step) + 40px + clamp(36px, 4vw, 56px)); }
+.hero + main > .section:first-child { padding-top: clamp(28px, 4vw, 56px); }

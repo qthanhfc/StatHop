@@ -24,6 +24,7 @@ export const en = {
   nav: [
     ["#features", "Features"],
     ["#install", "Install"],
+    ["pro/", "Pro"],
     ["#privacy", "Privacy"],
     ["#faq", "Questions"],
   ],
@@ -172,7 +173,7 @@ export const en = {
     bottom: "Computer",
     diagram: "Diagram: the two halves of the StatHop logo stand for the phone and the computer, with nothing between them",
     items: [
-      ["No StatHop server in between", "Text and files travel inside your own network."],
+      ["No StatHop server in between", "Text and files travel inside your own network. Only StatHop Pro on another network uses our server, which passes on encrypted data that it cannot read."],
       ["Made for networks you trust", "The default QR code uses HTTP, so pair only on a private network. The PC screen, your taps and your typing in screen view are encrypted. You can set up HTTPS with your own certificate."],
       ["You decide what each phone may do", "Give a guest phone file access only, ask for a 6-digit code when pairing, or revoke every phone at once."],
       ["When StatHop goes online", "It fetches weather from Open-Meteo, gets coin prices from Binance while someone looks at them, checks GitHub for updates, loads icons for websites you pin, and reads the AI, calendar and CI sources you connect."],
@@ -181,12 +182,12 @@ export const en = {
   faq: {
     h2: "Questions people ask",
     items: [
-      ["Is StatHop free?", "Yes. StatHop is free and open source under the MIT License. You do not create an account."],
+      ["Is StatHop free?", "Yes. StatHop is free and open source under the MIT License, without an account. StatHop Pro is a paid addition for using your PC from other networks, AI approvals on the phone, several computers and stocks. You can try it for 14 days."],
       ["Do I need to install an app on my phone?", "No. The phone opens StatHop in its browser: Safari on iPhone (iOS 15.4 or later) or a current browser on Android. Only the experimental phone microphone needs a companion app, which you build yourself."],
       ["Which AI limits can StatHop show?", "StatHop shows the remaining 5-hour and weekly limits of Claude, Codex and Antigravity when their app or command-line tool is signed in on your PC. You can add up to 12 more sources with an OpenRouter key, a JSON API or a local JSON file."],
       ["Does StatHop work on Mac and Linux?", "Partly. On macOS 13 or later and on Linux you can type text from the phone and receive photos and documents. The dashboard, calendar, alerts, trackpad and screen view need Windows 10 or 11."],
-      ["Do the phone and the computer have to be on the same Wi-Fi?", "Yes, unless you use Tailscale. Both must be on the same Wi-Fi or router, and guest Wi-Fi often stops devices from reaching each other. With Tailscale on the phone and on a Windows or Linux computer, StatHop also works from another network and on a rented server."],
-      ["Do my text and files pass through a server?", "No. They go directly from the phone to your computer over the local network. The default connection uses HTTP, so use StatHop on a private network that you trust."],
+      ["Do the phone and the computer have to be on the same Wi-Fi?", "Yes, unless you use StatHop Pro or Tailscale. Both must be on the same Wi-Fi or router, and guest Wi-Fi often stops devices from reaching each other. With Tailscale on the phone and on a Windows or Linux computer, StatHop also works from another network and on a rented server."],
+      ["Do my text and files pass through a server?", "No, not in the free version. They go directly from the phone to your computer over the local network. The default connection uses HTTP, so use StatHop on a private network that you trust."],
       ["Why does Windows warn me when I open StatHop?", "StatHop has no digital signature yet, so Windows SmartScreen may show “Windows protected your PC”. If you downloaded it from the StatHop releases page on GitHub, choose More info and then Run anyway."],
       ["How do I update StatHop?", "On Windows, StatHop looks for a new version once a day and shows it at the bottom of the sidebar. Choose Update now, and StatHop checks the download, closes and opens again. If the new version does not start, the old one comes back. Nothing is installed without your click. On macOS and Linux, and from versions before 1.0.0, download the new version yourself."],
       ["Does StatHop change my DNS settings?", "Only if you turn on its ad filter on Windows. The filter blocks known advertising domains through DNS and is off on a new computer. You find it under Settings, Ad filtering. When you turn it off, StatHop restores your previous DNS settings. A computer that used StatHop before v1.0.3 keeps its setting."],
@@ -201,6 +202,7 @@ export const en = {
     label: "Footer",
     links: [
       [repo, "GitHub"],
+      ["pro/", "StatHop Pro"],
       [`${repo}/releases`, "All downloads"],
       [`${repo}/issues`, "Report a problem"],
       [`${repo}/blob/main/docs/advanced.md`, "Advanced setup"],
@@ -229,6 +231,7 @@ export const vi = {
   nav: [
     ["#features", "Tính năng"],
     ["#install", "Cài đặt"],
+    ["pro/", "Pro"],
     ["#privacy", "Riêng tư"],
     ["#faq", "Hỏi đáp"],
   ],
@@ -377,7 +380,7 @@ export const vi = {
     bottom: "Máy tính",
     diagram: "Sơ đồ: hai nửa logo StatHop là điện thoại và máy tính, không có gì ở giữa",
     items: [
-      ["Không có máy chủ StatHop ở giữa", "Chữ và tệp chỉ đi trong mạng nội bộ của bạn."],
+      ["Không có máy chủ StatHop ở giữa", "Chữ và tệp chỉ đi trong mạng nội bộ của bạn. Chỉ khi dùng StatHop Pro ở mạng khác, dữ liệu mới qua máy chủ của chúng tôi. Dữ liệu đã được mã hóa và máy chủ không đọc được."],
       ["Dùng trong mạng bạn tin tưởng", "Mã QR mặc định dùng HTTP, nên chỉ ghép đôi trong mạng riêng. Khi xem màn hình, hình ảnh, thao tác chạm và chữ gõ đều được mã hóa. Bạn bật được HTTPS nếu có chứng chỉ riêng."],
       ["Bạn quyết định mỗi điện thoại được làm gì", "Cho điện thoại của khách chỉ gửi nhận tệp, yêu cầu mã 6 số khi ghép đôi, hoặc thu hồi mọi điện thoại cùng lúc."],
       ["Khi nào StatHop ra Internet", "Khi lấy thời tiết từ Open-Meteo, lấy giá coin từ Binance lúc có người xem, kiểm tra bản mới trên GitHub, tải biểu tượng trang web bạn ghim, và đọc các nguồn AI, lịch, CI mà bạn kết nối."],
@@ -386,12 +389,12 @@ export const vi = {
   faq: {
     h2: "Câu hỏi thường gặp",
     items: [
-      ["StatHop có miễn phí không?", "Có. StatHop miễn phí và là phần mềm mã nguồn mở theo giấy phép MIT. Bạn không cần tạo tài khoản."],
+      ["StatHop có miễn phí không?", "Có. StatHop miễn phí và là phần mềm mã nguồn mở theo giấy phép MIT. Bạn không cần tạo tài khoản. StatHop Pro là phần trả phí thêm, để dùng máy tính khi khác mạng, duyệt AI trên điện thoại, dùng nhiều máy tính và xem chứng khoán. Bạn được dùng thử 14 ngày."],
       ["Có phải cài ứng dụng trên điện thoại không?", "Không. Điện thoại mở StatHop bằng trình duyệt: Safari trên iPhone (iOS 15.4 trở lên) hoặc trình duyệt mới trên Android. Chỉ tính năng dùng điện thoại làm mic, đang thử nghiệm, mới cần ứng dụng riêng và bạn phải tự build."],
       ["StatHop xem được hạn mức của AI nào?", "StatHop hiển thị hạn mức 5 giờ và hạn mức tuần còn lại của Claude, Codex và Antigravity khi ứng dụng hoặc công cụ dòng lệnh của chúng đã đăng nhập trên máy tính. Bạn thêm được tối đa 12 nguồn khác bằng khóa OpenRouter, API JSON hoặc tệp JSON trên máy."],
       ["StatHop có chạy trên Mac và Linux không?", "Có, nhưng chỉ một phần. Trên macOS 13 trở lên và Linux, bạn gõ chữ từ điện thoại và nhận ảnh, tài liệu. Bảng tổng quan, lịch, cảnh báo, trackpad và xem màn hình cần Windows 10 hoặc 11."],
-      ["Điện thoại và máy tính có phải dùng chung Wi-Fi không?", "Có, trừ khi bạn dùng Tailscale. Cả hai phải ở cùng Wi-Fi hoặc cùng router, và Wi-Fi khách thường chặn các thiết bị kết nối với nhau. Nếu cài Tailscale trên điện thoại và trên máy tính Windows hoặc Linux, bạn dùng được StatHop từ mạng khác và cả với máy chủ thuê."],
-      ["Chữ và tệp của tôi có đi qua máy chủ nào không?", "Không. Dữ liệu đi thẳng từ điện thoại tới máy tính trong mạng nội bộ. Kết nối mặc định dùng HTTP, vì vậy hãy dùng StatHop trong mạng riêng mà bạn tin tưởng."],
+      ["Điện thoại và máy tính có phải dùng chung Wi-Fi không?", "Có, trừ khi bạn dùng StatHop Pro hoặc Tailscale. Cả hai phải ở cùng Wi-Fi hoặc cùng router, và Wi-Fi khách thường chặn các thiết bị kết nối với nhau. Nếu cài Tailscale trên điện thoại và trên máy tính Windows hoặc Linux, bạn dùng được StatHop từ mạng khác và cả với máy chủ thuê."],
+      ["Chữ và tệp của tôi có đi qua máy chủ nào không?", "Với bản miễn phí thì không. Dữ liệu đi thẳng từ điện thoại tới máy tính trong mạng nội bộ. Kết nối mặc định dùng HTTP, vì vậy hãy dùng StatHop trong mạng riêng mà bạn tin tưởng."],
       ["Vì sao Windows cảnh báo khi mở StatHop?", "StatHop chưa có chữ ký số nên Windows SmartScreen có thể hiện “Windows đã bảo vệ PC của bạn”. Nếu bạn tải từ trang phát hành StatHop trên GitHub, chọn Thông tin thêm rồi Vẫn chạy."],
       ["Cập nhật StatHop thế nào?", "Trên Windows, StatHop tìm bản mới mỗi ngày một lần và báo ở cuối thanh bên trái. Bấm Cập nhật ngay, StatHop kiểm tra tệp tải về, tự đóng rồi mở lại. Nếu bản mới không chạy được, bản cũ sẽ trở lại. StatHop không tự cài gì khi bạn chưa bấm. Trên macOS, Linux hoặc khi dùng bản trước 1.0.0, bạn tự tải bản mới."],
       ["StatHop có thay đổi cài đặt DNS không?", "Chỉ khi bạn bật bộ lọc quảng cáo trên Windows. Bộ lọc này chặn các tên miền quảng cáo qua DNS và tắt sẵn trên máy mới. Bạn bật trong Cài đặt, mục Lọc quảng cáo. Khi bạn tắt, StatHop trả lại cài đặt DNS cũ. Máy đã dùng StatHop trước v1.0.3 giữ nguyên cài đặt."],
@@ -406,6 +409,7 @@ export const vi = {
     label: "Chân trang",
     links: [
       [repo, "GitHub"],
+      ["pro/", "StatHop Pro"],
       [`${repo}/releases`, "Mọi bản tải về"],
       [`${repo}/issues`, "Báo lỗi"],
       [`${repo}/blob/main/docs/advanced.md`, "Thiết lập nâng cao"],
