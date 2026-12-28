@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	ui "syncvoice/internal/receiver/web"
+	ui "stathop/internal/receiver/web"
 )
 
 // Letters outside Vietnamese and Latin-1 fall back to a system font in the

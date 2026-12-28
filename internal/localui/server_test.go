@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"syncvoice/internal/receiver"
-	"syncvoice/internal/translation"
+	"stathop/internal/receiver"
+	"stathop/internal/translation"
 )
 
 func TestDesktopControlsRequireTheLocalOriginAndToken(t *testing.T) {

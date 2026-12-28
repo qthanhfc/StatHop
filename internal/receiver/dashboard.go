@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	ui "syncvoice/internal/receiver/web"
+	ui "stathop/internal/receiver/web"
 )
 
 //go:embed web/studio.css web/composer.css web/workspace.css web/dashboard.css web/dashboard.js web/calendar.css web/calendar.js web/market.css web/market.js web/pomodoro-bell.wav web/dashboard-fonts/*
 //go:embed web/dashboard-logos/*.png
 //go:embed web/layout-preview.js
-//go:embed web/syncvoice.webmanifest web/syncvoice-icon-*.png web/phone-presentation.js
+//go:embed web/stathop.webmanifest web/stathop-icon-*.png web/phone-presentation.js
 var dashboardAssets embed.FS
 
 // DashboardProviderIcon supplies the same embedded logo to the phone and desktop.
@@ -37,14 +37,16 @@ func (s *Server) registerDashboard() {
 	register("market.css", "text/css; charset=utf-8")
 	register("market.js", "text/javascript; charset=utf-8")
 	register("phone-presentation.js", "text/javascript; charset=utf-8")
-	register("syncvoice.webmanifest", "application/manifest+json")
+	register("stathop.webmanifest", "application/manifest+json")
+	// Phones that installed the page before the app had its name ask for these.
+	manifest, _ := dashboardAssets.ReadFile("web/stathop.webmanifest")
+	s.mux.HandleFunc("GET /syncvoice.webmanifest", asset("application/manifest+json", manifest))
 	s.mux.HandleFunc("GET /stathop-icon-64.png", asset("image/png", ui.AppIconPNG()))
 	for _, size := range []string{"192", "512"} {
-		legacyName := "syncvoice-icon-" + size + ".png"
-		content, _ := dashboardAssets.ReadFile("web/" + legacyName)
+		content, _ := dashboardAssets.ReadFile("web/stathop-icon-" + size + ".png")
 		icon := asset("image/png", content)
 		s.mux.HandleFunc("GET /stathop-icon-"+size+".png", icon)
-		s.mux.HandleFunc("GET /"+legacyName, icon)
+		s.mux.HandleFunc("GET /syncvoice-icon-"+size+".png", icon)
 	}
 	for _, provider := range []string{"claude", "codex", "antigravity"} {
 		s.mux.HandleFunc("GET /dashboard-logos/"+provider+".png", asset("image/png", DashboardProviderIcon(provider)))

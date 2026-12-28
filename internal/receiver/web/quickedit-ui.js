@@ -17,8 +17,8 @@ function quickEditController(options) {
   const update = byID("recent-update");
   const retry = byID("recent-retry");
   const recovery = byID("recent-recovery");
-  const storageKey = "syncvoice-recent";
-  const operationKey = "syncvoice-recent-operation";
+  const storageKey = "stathop-recent";
+  const operationKey = "stathop-recent-operation";
   const words = {
     title: ["Sửa nhanh bản nháp", "Quick edit draft"],
     help: ["Đọc hoặc gõ lệnh vào ô bên dưới, ví dụ: đổi hai giây thành năm giây. Lệnh chỉ tạo bản xem trước.", "Dictate or type a command below, for example: replace two seconds with five seconds. The command only creates a preview."],

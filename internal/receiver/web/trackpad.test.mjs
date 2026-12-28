@@ -117,13 +117,13 @@ test("the default sensitivity is 2x while a saved choice is preserved", async ()
   const page = loadTrackpad();
   assert.equal(page["trackpad-speed"].value, "2");
   assert.equal(page["trackpad-speed-value"].textContent, "2.0×");
-  const preferences = new Map([["syncvoice-trackpad-speed", "2.5"]]);
+  const preferences = new Map([["stathop-trackpad-speed", "2.5"]]);
   const saved = loadTrackpad({ preferences });
   assert.equal(saved["trackpad-speed"].value, "2.5");
   await saved.start();
   saved.wheelDown(1); saved.wheelUp(1, 10, 30); await saved.tick(24);
   assert.deepEqual(saved.events(), [{ kind: "scroll", dx: 0, dy: 50 }]);
-  assert.equal(loadTrackpad({ preferences: new Map([["syncvoice-trackpad-speed", "invalid"]]) })["trackpad-speed"].value, "2");
+  assert.equal(loadTrackpad({ preferences: new Map([["stathop-trackpad-speed", "invalid"]]) })["trackpad-speed"].value, "2");
 });
 
 test("tapping the wheel toggles hold once despite the following browser click", async () => {
@@ -159,7 +159,7 @@ test("vertical wheel swipes scroll both ways at 2x without toggling hold", async
 });
 
 test("wheel scrolling retains fractional movement at low sensitivity", async () => {
-  const page = loadTrackpad({ preferences: new Map([["syncvoice-trackpad-speed", "0.5"]]) });
+  const page = loadTrackpad({ preferences: new Map([["stathop-trackpad-speed", "0.5"]]) });
   await page.start(); page.wheelDown(1, 10, 100);
   for (const y of [86.5, 86, 85.5, 85]) page.wheelMove(1, 10, y);
   page.wheelUp(1, 10, 85); await page.tick(24);
@@ -429,7 +429,7 @@ test("sensitivity and language changes preserve active control", async () => {
   page["trackpad-speed"].value = "2"; page["trackpad-speed"].dispatch("input"); page.flipLanguage();
   assert.equal(page["trackpad-status"].textContent, "Trackpad is active.");
   assert.equal(page["trackpad-speed-value"].textContent, "2.0×");
-  assert.equal(page.preferences.get("syncvoice-trackpad-speed"), "2");
+  assert.equal(page.preferences.get("stathop-trackpad-speed"), "2");
   page.down(1, 0, 0); page.move(1, 10, 0); page.up(1, 10, 0); await page.tick(24);
   assert.equal(page.events()[0].dx, 20);
 });

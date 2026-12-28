@@ -1,8 +1,8 @@
 "use strict";
 
 const rememberedPhone = (() => {
-  const storageKey = "syncvoice-remembered-key-v1";
-  const proofContext = "SyncVoice reconnect v1\n";
+  const storageKey = "stathop-remembered-key-v1";
+  const proofContext = "StatHop reconnect v1\n";
   let keys;
 
   function encode(bytes) {

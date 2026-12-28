@@ -26,14 +26,14 @@ import (
 	"unicode"
 	"unicode/utf16"
 
-	"syncvoice/internal/applog"
-	"syncvoice/internal/imagestore"
-	"syncvoice/internal/locale"
-	"syncvoice/internal/localnet"
-	"syncvoice/internal/market"
-	"syncvoice/internal/overview"
-	ui "syncvoice/internal/receiver/web"
-	"syncvoice/internal/translation"
+	"stathop/internal/applog"
+	"stathop/internal/imagestore"
+	"stathop/internal/locale"
+	"stathop/internal/localnet"
+	"stathop/internal/market"
+	"stathop/internal/overview"
+	ui "stathop/internal/receiver/web"
+	"stathop/internal/translation"
 )
 
 const (

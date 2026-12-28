@@ -13,10 +13,10 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $platforms = @{
     'windows-x64' = @('windows', 'amd64', 'StatHop.exe')
-    'macos-x64'   = @('darwin', 'amd64', 'syncvoice')
-    'macos-arm64' = @('darwin', 'arm64', 'syncvoice')
-    'linux-x64'   = @('linux', 'amd64', 'syncvoice')
-    'linux-arm64' = @('linux', 'arm64', 'syncvoice')
+    'macos-x64'   = @('darwin', 'amd64', 'stathop')
+    'macos-arm64' = @('darwin', 'arm64', 'stathop')
+    'linux-x64'   = @('linux', 'amd64', 'stathop')
+    'linux-arm64' = @('linux', 'arm64', 'stathop')
 }
 $goOS, $goArch, $fileName = $platforms[$Target]
 $buildEnvironment = @{
@@ -43,13 +43,13 @@ try {
 
     $buildDir = "dist/$Version"
     if ($goOS -eq 'windows') {
-        & $Go generate ./cmd/syncvoice
+        & $Go generate ./cmd/stathop
         $linkFlags = '-H=windowsgui -s -w'
     } else {
         $buildDir = "$buildDir/$Target"
         $linkFlags = '-s -w'
     }
-    $linkFlags += " -X syncvoice/internal/updates.Version=$Version"
+    $linkFlags += " -X stathop/internal/updates.Version=$Version"
     New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
     $executable = "$buildDir/$fileName"
     $package = $executable
@@ -63,7 +63,7 @@ try {
         $resources = (New-Item -ItemType Directory -Path "$package/Contents/Resources" -Force).FullName
         Copy-Item -LiteralPath 'scripts/macos/StatHop.icns' -Destination $resources
     }
-    & $Go build -trimpath -buildvcs=false -ldflags $linkFlags -o $executable ./cmd/syncvoice
+    & $Go build -trimpath -buildvcs=false -ldflags $linkFlags -o $executable ./cmd/stathop
 
     if ($SigningThumbprint -and $goOS -eq 'windows') {
         $certificate = Get-Item -LiteralPath "Cert:\CurrentUser\My\$SigningThumbprint" -ErrorAction Stop

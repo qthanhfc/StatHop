@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	ui "syncvoice/internal/receiver/web"
+	ui "stathop/internal/receiver/web"
 )
 
 // The preview on the PC leaves out calendar.css, so every part of the board

@@ -350,7 +350,7 @@ test("lost confirmation stops the batch and checking resumes without reposting t
   await page["image-check"].dispatch("click");
   assert.deepEqual(posts, ["a.png", "b.png", "c.png"]);
   assert.match(page["image-count"].textContent, /3\/3/);
-  assert.equal(page.storage.has("syncvoice-pending-image"), false);
+  assert.equal(page.storage.has("stathop-pending-image"), false);
 });
 
 test("a local HTTP page hashes the file and resumes at the confirmed byte offset", async () => {
@@ -384,7 +384,7 @@ test("a local HTTP page hashes the file and resumes at the confirmed byte offset
   await page["image-check"].dispatch("click");
   assert.equal(confirmed, 10);
   assert.equal(page.calls.filter(({ path }) => path.endsWith("offset=0")).length, 1);
-  assert.equal(page.storage.has("syncvoice-pending-image"), false);
+  assert.equal(page.storage.has("stathop-pending-image"), false);
 });
 
 test("reloading checks the pending image and explains that remaining files need reselecting", async () => {

@@ -315,6 +315,9 @@ html[data-control=true] #panel-media { display:flex; flex-direction:column; gap:
 #panel-media .work-system button { height:44px; flex:1; padding:0; font-size:11.5px; color:var(--sv-detail); }
 #panel-media .work-system {flex-wrap:wrap}
 #panel-media #sys-shutdown[data-cancel=true] { flex-basis:100%; background:var(--c-red); color:var(--c-on-accent); font-weight:650; font-size:13px; }
+#panel-media #sys-shutdown span, #panel-media #sys-shutdown small { display:block; }
+#panel-media #sys-shutdown small[hidden] { display:none; }
+#panel-media #sys-shutdown small { padding:2px 12px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; font-weight:500; }
 /* Four and three buttons, so the shortcuts above keep their room on small phones. */
 #panel-media .work-system button { min-width:0; flex:1 0 calc(25% - 6px); line-height:1.15; white-space:normal; }
 #panel-media #mic-mute[data-muted=true] { background:var(--c-red-tint); border-color:var(--c-red-line); color:var(--c-red); font-weight:650; }
@@ -423,9 +426,18 @@ html[data-control=true] #panel-media { display:flex; flex-direction:column; gap:
 .run-sheet li strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
 .run-sheet li small { color: var(--c-muted); font-size: 12.5px; }
 .run-sheet .run-unsaved { flex: none; padding: 3px 9px; border-radius: 9px; background: var(--c-control-raised); color: var(--c-amber); font-size: 12.5px; font-weight: 600; }
+.run-sheet li label { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; }
+.run-sheet li label > span { flex: 1; min-width: 0; display: grid; }
+.run-sheet li input { position: relative; flex: none; width: 24px; height: 24px; padding: 0; border: 2px solid var(--c-muted); border-radius: 7px; background: transparent; }
+.run-sheet li input:checked { border-color: var(--c-accent); background: var(--c-accent); }
+.run-sheet li input:checked::after { content: ""; position: absolute; top: 2px; left: 6px; width: 5px; height: 10px; border: solid var(--c-on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#run-hint { margin: 4px 0 0; }
 .run-sheet .run-more { color: var(--c-muted); font-size: 13px; }
 #run-lead { margin-top: 6px; color: var(--c-soft); }
 #run-lead[data-state="warning"] { color: var(--c-amber); }
-.run-actions { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 14px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); background: var(--c-control); }
+.run-actions { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 14px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); background: var(--c-control); flex-wrap: wrap; }
 .run-sheet .run-actions button { flex: 1; min-height: 50px; padding: 0 10px; border: 1px solid var(--c-line-strong); border-radius: 14px; background: var(--c-control-raised); font-weight: 600; line-height: 1.25; }
+.run-sheet .run-actions #run-later { flex: 1 0 100%; border-color: transparent; background: var(--c-accent); color: var(--c-on-accent); }
+.run-sheet .run-actions #run-later:disabled { opacity: .45; }
+@media (orientation: landscape) and (max-height: 500px) { .run-sheet .run-actions { flex-wrap: nowrap; } .run-sheet .run-actions #run-later { order: 3; flex: 1.4; } }
 .run-sheet .run-actions #run-go[data-danger="true"] { border-color: transparent; background: var(--c-red-tint); color: var(--c-rose); }

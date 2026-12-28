@@ -7,7 +7,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$singleReader = [System.Threading.Mutex]::new($false, 'Local\SyncVoice.HardwareSensors')
+$singleReader = [System.Threading.Mutex]::new($false, 'Local\StatHop.HardwareSensors')
 $ownsMutex = $false
 $computer = $null
 $temporary = "$SnapshotPath.$PID.tmp"

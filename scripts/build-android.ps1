@@ -57,7 +57,7 @@ try {
 
     if (-not (Test-Path -LiteralPath $key)) {
         & $keytool -genkeypair -keystore $key -storetype PKCS12 -storepass android -keypass android `
-            -alias androiddebugkey -dname 'CN=SyncVoice Android Debug' -keyalg RSA -keysize 2048 -validity 10000
+            -alias androiddebugkey -dname 'CN=StatHop Android Debug' -keyalg RSA -keysize 2048 -validity 10000
     }
     & $java -jar $apksigner sign --ks $key --ks-key-alias androiddebugkey --ks-pass pass:android `
         --key-pass pass:android --v4-signing-enabled false --out $apk $aligned

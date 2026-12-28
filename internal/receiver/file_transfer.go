@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"time"
 
-	"syncvoice/internal/imagestore"
+	"stathop/internal/imagestore"
 )
 
 const (

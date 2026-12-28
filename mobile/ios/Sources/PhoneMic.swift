@@ -47,7 +47,7 @@ final class PhoneMic {
     /// The PC keeps the link this long after a drop (phonemic.ResumeWindow).
     static let resumeWindow: TimeInterval = 120
     private let connection: NWConnection
-    private let network = DispatchQueue(label:"SyncVoice.PhoneMic")
+    private let network = DispatchQueue(label:"StatHop.PhoneMic")
     private let engine = AVAudioEngine()
     private let slots = DispatchSemaphore(value: 6)
     private var installed = false

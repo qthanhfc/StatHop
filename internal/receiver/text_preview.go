@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"syncvoice/internal/translation"
+	"stathop/internal/translation"
 )
 
 type translationCatalog struct {

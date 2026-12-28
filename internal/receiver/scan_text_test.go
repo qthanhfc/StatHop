@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"syncvoice/internal/translation"
+	"stathop/internal/translation"
 )
 
 func uploadScanTextForTest(server *Server, token, text string) *httptest.ResponseRecorder {

@@ -39,17 +39,24 @@ var vmassQueries = [][2]string{
 	{"load15", `node_load15` + vmassJob},
 	{"host", `node_uname_info` + vmassJob},
 	{"os", `node_os_info` + vmassJob},
-	{"probeAge", `time() - syncvoice_vps_probe_timestamp_seconds` + vmassJob},
-	{"ping", `syncvoice_vps_ping_seconds` + vmassJob},
-	{"nginx", `syncvoice_vps_nginx_up` + vmassJob},
-	{"docker", `syncvoice_vps_docker_up` + vmassJob},
-	{"containers", `syncvoice_vps_docker_running_containers` + vmassJob},
-	{"postgres", `syncvoice_vps_postgres_up` + vmassJob},
-	{"redis", `syncvoice_vps_redis_up` + vmassJob},
-	{"redisPercent", `syncvoice_vps_redis_memory_percent` + vmassJob},
-	{"ssl", `syncvoice_vps_ssl_valid` + vmassJob},
-	{"sslExpiry", `syncvoice_vps_ssl_expiry_timestamp_seconds` + vmassJob},
+	{"probeAge", `time() - ` + vmassProbe("probe_timestamp_seconds")},
+	{"ping", vmassProbe("ping_seconds")},
+	{"nginx", vmassProbe("nginx_up")},
+	{"docker", vmassProbe("docker_up")},
+	{"containers", vmassProbe("docker_running_containers")},
+	{"postgres", vmassProbe("postgres_up")},
+	{"redis", vmassProbe("redis_up")},
+	{"redisPercent", vmassProbe("redis_memory_percent")},
+	{"ssl", vmassProbe("ssl_valid")},
+	{"sslExpiry", vmassProbe("ssl_expiry_timestamp_seconds")},
 }
+
+// vmassProbe reads a metric of the probe on a server. Probes set up before the
+// app had its name still write syncvoice_.
+func vmassProbe(metric string) string {
+	return "(stathop_vps_" + metric + vmassJob + " or syncvoice_vps_" + metric + vmassJob + ")"
+}
+
 var vmassHTTP = &http.Client{
 	Timeout: 6 * time.Second,
 	Transport: &http.Transport{

@@ -167,7 +167,7 @@ function imageTransfer({ language, token, unauthorized, refreshSession }) {
   const viewer = get("preview");
   let choosingTarget = false;
   let bytesPerSecond = 0;
-  const storageKey = "syncvoice-pending-image";
+  const storageKey = "stathop-pending-image";
   const maxFiles = 20;
   // The Windows paste adapter reserves the clipboard for two seconds.
   const pasteInterval = 2200;

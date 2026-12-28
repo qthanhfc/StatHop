@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 
-	"syncvoice/internal/imagestore"
+	"stathop/internal/imagestore"
 )
 
 const (

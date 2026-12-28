@@ -7,9 +7,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>StatHop</string>
 	<key>CFBundleExecutable</key>
-	<string>syncvoice</string>
+	<string>stathop</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.qthanhfc.syncvoice</string>
+	<string>io.github.qthanhfc.stathop</string>
 	<key>CFBundleIconFile</key>
 	<string>StatHop.icns</string>
 	<key>CFBundleInfoDictionaryVersion</key>

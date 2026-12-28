@@ -24,6 +24,7 @@ type App struct {
 
 // Script is a script, or a command that was started in a terminal.
 type Script struct {
+	ID      string `json:"id,omitempty"` // the same until the script ends
 	Name    string `json:"name,omitempty"`
 	Kind    string `json:"kind,omitempty"` // the interpreter, such as Python
 	Seconds int64  `json:"seconds,omitempty"`
@@ -35,9 +36,13 @@ type Report struct {
 	// MoreApps and MoreScripts count what the lists leave out.
 	MoreApps    int `json:"moreApps,omitempty"`
 	MoreScripts int `json:"moreScripts,omitempty"`
+	rest        []Script
 }
 
 const most = 30
+
+// whole returns every script. The list of a report ends after some.
+func (r Report) whole() []Script { return append(slices.Clone(r.Scripts), r.rest...) }
 
 // Private returns the report without the names of scripts.
 func (r Report) Private() Report {
@@ -323,7 +328,7 @@ func analyze(processes []process, windows []window, self uint32, now time.Time) 
 	covered, shown := make(map[uint32]bool), make(map[uint32]bool)
 	add := func(p process, name string) {
 		shown[p.id] = true
-		s := Script{Name: name, Kind: kinds[program(p.name)]}
+		s := Script{ID: p.key(), Name: name, Kind: kinds[program(p.name)]}
 		if !p.started.IsZero() {
 			s.Seconds = max(0, int64(now.Sub(p.started)/time.Second))
 		}
@@ -402,7 +407,7 @@ func analyze(processes []process, windows []window, self uint32, now time.Time) 
 		report.Apps, report.MoreApps = report.Apps[:most], extra
 	}
 	if extra := len(report.Scripts) - most; extra > 0 {
-		report.Scripts, report.MoreScripts = report.Scripts[:most], extra
+		report.Scripts, report.rest, report.MoreScripts = report.Scripts[:most:most], report.Scripts[most:], extra
 	}
 	return report
 }

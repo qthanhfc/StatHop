@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"syncvoice/internal/overview"
-	"syncvoice/internal/translation"
+	"stathop/internal/overview"
+	"stathop/internal/translation"
 )
 
 func TestRememberedPhoneGetsPendingLayoutAfterRestart(t *testing.T) {
@@ -107,7 +107,7 @@ func TestPhoneHomeScreenManifest(t *testing.T) {
 	page := request(server, http.MethodGet, "/", "", "")
 	assertStatus(t, page, http.StatusOK)
 	if !strings.Contains(page.Header().Get("Content-Security-Policy"), "manifest-src 'self'") ||
-		!strings.Contains(page.Body.String(), `rel="manifest" href="/syncvoice.webmanifest"`) {
+		!strings.Contains(page.Body.String(), `rel="manifest" href="/stathop.webmanifest"`) {
 		t.Fatal("phone page does not allow its local manifest")
 	}
 	if !strings.Contains(page.Body.String(), "<title>StatHop</title>") ||
@@ -117,7 +117,11 @@ func TestPhoneHomeScreenManifest(t *testing.T) {
 	if !strings.Contains(page.Body.String(), `rel="apple-touch-icon" href="/stathop-icon-192.png"`) {
 		t.Fatal("iOS home screen does not use the StatHop icon")
 	}
-	result := request(server, http.MethodGet, "/syncvoice.webmanifest", "", "")
+	// A page installed before the app had its name asks for its own files.
+	for _, path := range []string{"/syncvoice.webmanifest", "/syncvoice-icon-192.png", "/syncvoice-icon-512.png"} {
+		assertStatus(t, request(server, http.MethodGet, path, "", ""), http.StatusOK)
+	}
+	result := request(server, http.MethodGet, "/stathop.webmanifest", "", "")
 	assertStatus(t, result, http.StatusOK)
 	if result.Header().Get("Content-Type") != "application/manifest+json" {
 		t.Fatal("manifest has the wrong content type")

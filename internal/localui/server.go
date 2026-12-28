@@ -21,13 +21,13 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
-	"syncvoice/internal/imagestore"
-	"syncvoice/internal/locale"
-	"syncvoice/internal/localnet"
-	"syncvoice/internal/receiver"
-	"syncvoice/internal/receiver/web"
-	"syncvoice/internal/translation"
-	"syncvoice/internal/updates"
+	"stathop/internal/imagestore"
+	"stathop/internal/locale"
+	"stathop/internal/localnet"
+	"stathop/internal/receiver"
+	"stathop/internal/receiver/web"
+	"stathop/internal/translation"
+	"stathop/internal/updates"
 )
 
 type Keyboard struct {

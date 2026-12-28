@@ -9,14 +9,14 @@
     <color name="field">#0D1014</color>
     <color name="success">#4ADE80</color>
     <color name="warning">#FBBF24</color>
-    <style name="SyncVoiceTheme" parent="android:style/Theme.Material.NoActionBar">
+    <style name="StatHopTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowBackground">@color/canvas</item>
         <item name="android:navigationBarColor">@color/canvas</item>
         <item name="android:statusBarColor">@color/canvas</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
-    <style name="SyncVoiceShareTheme" parent="android:style/Theme.Material.Dialog.NoActionBar">
+    <style name="StatHopShareTheme" parent="android:style/Theme.Material.Dialog.NoActionBar">
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimAmount">0.45</item>

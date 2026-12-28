@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"syncvoice/internal/translation"
+	"stathop/internal/translation"
 )
 
 const translationBody = `{"sequence":1,"text":" Tôi sẽ gửi tài liệu. "}`

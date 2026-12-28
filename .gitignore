@@ -1,5 +1,5 @@
 /.build/
 /dist/
-/syncvoice
-/cmd/syncvoice/*.syso
+/stathop
+/cmd/stathop/*.syso
 /extensions/chrome/youtube-filter/_metadata/

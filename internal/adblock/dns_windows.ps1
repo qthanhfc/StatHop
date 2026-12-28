@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $env:PSModulePath = Join-Path $PSHOME 'Modules'
-$taskName = 'SyncVoice DNS Restore'
+$taskName = 'StatHop DNS Restore'
+$oldTaskName = 'SyncVoice DNS Restore' # Left by a version up to 1.0 that did not close properly.
 
 function Get-ManualServers($adapter, $family) {
     $stack = if ($family -eq 'IPv6') { 'Tcpip6' } else { 'Tcpip' }
@@ -86,14 +87,14 @@ function Remove-RecoveryTask {
 }
 
 function Invoke-Guard {
-    $mutex = [Threading.Mutex]::new($false, 'Global\SyncVoice.DNS.Guard')
+    $mutex = [Threading.Mutex]::new($false, 'Global\StatHop.DNS.Guard')
     $locked = $false
     $registered = $false
     $code = 22
     try {
         try { $locked = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked = $true }
         if (!$locked) { return 20 }
-        if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { return 21 }
+        if (Get-ScheduledTask -TaskName $taskName, $oldTaskName -ErrorAction SilentlyContinue) { return 21 }
         $parent = [Diagnostics.Process]::GetProcessById($processId)
         if ($parent.StartTime.ToUniversalTime().ToFileTimeUtc() -ne $processCreated) { return 22 }
         $stop = [Threading.EventWaitHandle]::OpenExisting("$eventName.Stop")
@@ -153,7 +154,7 @@ try {
         }
         'guard' { exit (Invoke-Guard) }
         'restore' {
-            $mutex = [Threading.Mutex]::new($false, 'Global\SyncVoice.DNS.Guard')
+            $mutex = [Threading.Mutex]::new($false, 'Global\StatHop.DNS.Guard')
             $locked = $false
             try {
                 try { $locked = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked = $true }
@@ -168,12 +169,12 @@ try {
             }
         }
         'recover' {
-            $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-            if (!$task) { exit 0 }
-            Start-ScheduledTask -InputObject $task
+            $tasks = @(Get-ScheduledTask -TaskName $taskName, $oldTaskName -ErrorAction SilentlyContinue)
+            if (!$tasks.Count) { exit 0 }
+            foreach ($task in $tasks) { Start-ScheduledTask -InputObject $task }
             for ($i = 0; $i -lt 38; $i++) {
                 Start-Sleep -Milliseconds 500
-                if (!(Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) { exit 0 }
+                if (!(Get-ScheduledTask -TaskName $taskName, $oldTaskName -ErrorAction SilentlyContinue)) { exit 0 }
             }
             exit 23
         }

@@ -10,7 +10,7 @@ import (
 )
 
 // Announce publishes the stable name only on the interface selected in
-// SyncVoice, with the exact IPv4 address on which the receiver is listening.
+// StatHop, with the exact IPv4 address on which the receiver is listening.
 func Announce(network Candidate, hostname string, port uint16, failed func(error)) (context.CancelFunc, error) {
 	nic, err := net.InterfaceByName(network.Name)
 	if err != nil {

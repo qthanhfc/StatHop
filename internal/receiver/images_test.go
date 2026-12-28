@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"syncvoice/internal/imagestore"
+	"stathop/internal/imagestore"
 )
 
 func imageTestSettings(t *testing.T) *imagestore.Settings {
@@ -31,7 +31,7 @@ func imageTestSettings(t *testing.T) *imagestore.Settings {
 	for _, key := range []string{"LOCALAPPDATA", "APPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "HOME"} {
 		t.Setenv(key, dir)
 	}
-	return imagestore.OpenSettings(filepath.Join(dir, "Ảnh", "SyncVoice"))
+	return imagestore.OpenSettings(filepath.Join(dir, "Ảnh", "StatHop"))
 }
 
 func testPNG(t *testing.T, value uint8) []byte {
@@ -92,7 +92,7 @@ func TestImageFolderUploadKeepsBytesAndDoesNotOverwriteOrReplay(t *testing.T) {
 	pair := decodeJSON[struct {
 		Images fileCapabilities `json:"images"`
 	}](t, first)
-	if pair.Images.Chat || pair.Images.Folder != "SyncVoice" || pair.Images.FolderRevision != 1 ||
+	if pair.Images.Chat || pair.Images.Folder != "StatHop" || pair.Images.FolderRevision != 1 ||
 		pair.Images.MaxBytes != 20<<20 || pair.Images.Next != 1 {
 		t.Fatalf("image capabilities: %+v", pair.Images)
 	}

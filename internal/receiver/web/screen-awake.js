@@ -5,7 +5,7 @@ function keepPhoneScreenAwake({ language, appleMobile }) {
   const status = document.querySelector("#screen-awake-status");
   const pageStatus = document.querySelector("#page-screen-awake");
   const video = document.querySelector("#screen-awake-video");
-  const preference = "syncvoice-screen-awake", noticePreference = "syncvoice-screen-awake-notice";
+  const preference = "stathop-screen-awake", noticePreference = "stathop-screen-awake-notice";
   const wakeLock = navigator.wakeLock;
   const audioSession = appleMobile && !wakeLock ? navigator.audioSession : null;
   let lock = null, starting = false, pageHidden = false, revision = 0;

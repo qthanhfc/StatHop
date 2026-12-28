@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"syncvoice/internal/imagestore"
-	"syncvoice/internal/overview"
+	"stathop/internal/imagestore"
+	"stathop/internal/overview"
 )
 
 func pairWithKey(t *testing.T, s *Server, rights Access, token, key string) sessionInfo {

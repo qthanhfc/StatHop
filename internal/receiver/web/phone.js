@@ -59,11 +59,11 @@ const shareStatus = document.querySelector("#share-status");
 const shareLink = document.querySelector("#share-link");
 const shareURL = document.querySelector("#share-url");
 const shareAuth = document.querySelector("#share-auth");
-const storageKey = "syncvoice-session";
-const draftKey = "syncvoice-draft";
-const vocabularyStorageKey = "syncvoice-vocabulary";
-const cleanupStorageKey = "syncvoice-cleanup";
-const speechToolsStorageKey = "syncvoice-speech-tools";
+const storageKey = "stathop-session";
+const draftKey = "stathop-draft";
+const vocabularyStorageKey = "stathop-vocabulary";
+const cleanupStorageKey = "stathop-cleanup";
+const speechToolsStorageKey = "stathop-speech-tools";
 const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 shareAndroid.hidden = appleMobile;
@@ -852,7 +852,7 @@ document.querySelector("#media-mute-shortcut").addEventListener("click", () => {
   const control = document.querySelector("#media-mute");
   if (connected && connectionKey === "connected" && !control.disabled) control.click();
 });
-document.addEventListener("syncvoice-ocr-result", () => renderComposer(connected && connectionKey === "connected"));
+document.addEventListener("stathop-ocr-result", () => renderComposer(connected && connectionKey === "connected"));
 document.querySelector("#scan-edit").addEventListener("click", () => document.querySelector("#ocr-to-text").click());
 document.querySelector("#ocr-to-text").addEventListener("click", () => {
   if (document.querySelector("#ocr-to-text").disabled || !canCorrectDraft()) return;

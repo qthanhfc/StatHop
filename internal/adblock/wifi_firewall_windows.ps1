@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $env:PSModulePath = Join-Path $PSHOME 'Modules'
-$ruleNames = @('SyncVoice.WiFiDNS.UDP', 'SyncVoice.WiFiDNS.TCP')
+# A version up to 1.0 may have left the last two.
+$ruleNames = @('StatHop.WiFiDNS.UDP', 'StatHop.WiFiDNS.TCP', 'SyncVoice.WiFiDNS.UDP', 'SyncVoice.WiFiDNS.TCP')
 
 function Get-ShareInterface {
     Get-NetIPAddress -InterfaceIndex $ifIndex -AddressFamily IPv4 -IPAddress $localAddress `
@@ -21,7 +22,7 @@ function Remove-ShareRules {
 }
 
 function Invoke-WiFiGuard {
-    $mutex = [Threading.Mutex]::new($false, 'Global\SyncVoice.WiFiDNS.Guard')
+    $mutex = [Threading.Mutex]::new($false, 'Global\StatHop.WiFiDNS.Guard')
     $locked = $false
     $manageRules = $false
     $code = 31
@@ -53,7 +54,7 @@ function Invoke-WiFiGuard {
         }
         foreach ($protocol in @('UDP', 'TCP')) {
             if ($stop.WaitOne(0) -or $parent.HasExited) { throw 'Wi-Fi DNS activation cancelled' }
-            $name = "SyncVoice.WiFiDNS.$protocol"
+            $name = "StatHop.WiFiDNS.$protocol"
             New-NetFirewallRule @scope -Name $name -DisplayName "StatHop Wi-Fi DNS ($protocol)" -Protocol $protocol | Out-Null
         }
 

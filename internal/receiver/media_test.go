@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"syncvoice/internal/running"
+	"stathop/internal/running"
 )
 
 func TestMediaShortcutRequiresConfiguredConfirmation(t *testing.T) {
@@ -160,6 +160,52 @@ func TestShutdownCanBeCancelledOnlyWhileItCountsDown(t *testing.T) {
 	info(`"system_cancel_shutdown":false`)
 	if len(actions) != 2 || actions[1] != MediaSystemCancelShutdown {
 		t.Fatal(actions)
+	}
+}
+
+func TestShutdownAfterScripts(t *testing.T) {
+	s := newServer(testAddress, "PC", nil, nil)
+	defer s.Close()
+	var wait *running.Wait
+	var except []string
+	s.options.Media = MediaOptions{
+		Playback:        func(MediaAction) bool { return true },
+		SystemAvailable: func(MediaAction) bool { return true },
+		System:          func(MediaAction) bool { wait = nil; return true },
+		ShutdownIn:      func() time.Duration { return 0 },
+		ShutdownLater: func(ids []string) bool {
+			except, wait = ids, &running.Wait{Count: 1, Scripts: []running.Script{{Name: "job.py"}}}
+			return true
+		},
+		ShutdownWait: func() *running.Wait { return wait },
+	}
+	assertStatus(t, pairRequest(s, qrCode(t, s), phoneToken), http.StatusOK)
+	if err := s.SetDeviceAccess(s.Devices()[0].ID, UseMedia|UseInput); err != nil {
+		t.Fatal(err)
+	}
+	act := func(body string, status int) {
+		t.Helper()
+		assertStatus(t, request(s, "POST", "/api/media/actions", phoneToken, body), status)
+	}
+	if body := request(s, "GET", "/api/media", phoneToken, "").Body.String(); !strings.Contains(body, `"system_shutdown_later":true`) || strings.Contains(body, "shutdownWait") {
+		t.Fatal(body)
+	}
+	act(`{"sequence":1,"action":"system_shutdown_later"}`, http.StatusForbidden) // not confirmed
+	act(`{"sequence":1,"action":"system_shutdown_later","confirmed":true,"except":"x y"}`, http.StatusBadRequest)
+	act(`{"sequence":1,"action":"system_shutdown","confirmed":true,"except":"a1-2"}`, http.StatusBadRequest)
+	if wait != nil {
+		t.Fatal("a refused request was planned")
+	}
+	act(`{"sequence":1,"action":"system_shutdown_later","confirmed":true,"except":"a1-2,b3-4"}`, http.StatusOK)
+	if len(except) != 2 || except[1] != "b3-4" {
+		t.Fatal(except)
+	}
+	if body := request(s, "GET", "/api/media", phoneToken, "").Body.String(); !strings.Contains(body, `"shutdownWait":{"count":1,"scripts":[{"name":"job.py"}]}`) || !strings.Contains(body, `"system_cancel_shutdown":true`) {
+		t.Fatal(body)
+	}
+	act(`{"sequence":2,"action":"system_cancel_shutdown"}`, http.StatusOK)
+	if wait != nil {
+		t.Fatal("the plan was not cancelled")
 	}
 }
 

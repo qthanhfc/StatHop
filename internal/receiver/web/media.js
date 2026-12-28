@@ -28,6 +28,7 @@ const mediaWords = {
   mediaCaptured: ["Đã chụp màn hình. Chạm Lưu ảnh chụp.", "Screenshot captured. Tap Save screenshot."],
   mediaCaptureFailed: ["Chưa tải được ảnh chụp. Hãy thử chụp lại.", "Could not load the screenshot. Try capturing again."],
   mediaShutdownCancelled: ["Đã hủy tắt máy.", "Shutdown cancelled."],
+  mediaShutdownLater: ["Đã hẹn tắt máy.", "Shutdown planned."],
   mediaRequested: ["Đã gửi lệnh media tới PC.", "Media command sent to your PC."],
   mediaAppsTitle: ["Mở nhanh", "Quick launch"],
   mediaGuide: ["Sửa trong StatHop", "Edit in StatHop"],
@@ -79,6 +80,8 @@ function phoneMedia({ language, request, token, unauthorized }) {
   // was locked, because everything goes on running behind the lock screen.
   const run = name => document.querySelector("#run-" + name), sheet = run("sheet");
   let open = null, openProblem = false, asked = "", askTimer = null, reading = 0;
+  // Scripts that a planned shutdown does not wait for, and the rows on show.
+  const ignored = new Set(), scriptRows = new Map();
   const say = (vi, en) => language.english ? en : vi;
 
   async function readOpen() {
@@ -104,6 +107,8 @@ function phoneMedia({ language, request, token, unauthorized }) {
     asked = action;
     open = null;
     openProblem = false;
+    ignored.clear();
+    scriptRows.clear();
     renderAsk();
     sheet.showModal();
     void readOpen();
@@ -134,6 +139,32 @@ function phoneMedia({ language, request, token, unauthorized }) {
     }
     return row;
   }
+  // Rows are kept, so an update never takes a box away under a finger.
+  function scriptRow(item) {
+    const detail = [item.name ? item.kind || say("Lệnh trong terminal", "Terminal command") : "", ran(item.seconds)].filter(Boolean).join(" · ");
+    if (!laterOffered() || !item.id) return openRow(scriptTitle(item), detail);
+    let row = scriptRows.get(item.id);
+    if (!row) {
+      row = document.createElement("li");
+      const label = document.createElement("label"), text = document.createElement("span"), name = document.createElement("strong"), small = document.createElement("small"), box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !ignored.has(item.id);
+      box.addEventListener("change", () => {
+        ignored[box.checked ? "delete" : "add"](item.id);
+        renderAsk();
+      });
+      text.append(name, small);
+      label.append(box, text);
+      row.append(label);
+      row.name = name;
+      row.small = small;
+      scriptRows.set(item.id, row);
+    }
+    row.name.textContent = scriptTitle(item);
+    row.small.textContent = detail;
+    return row;
+  }
+  const laterOffered = () => asked === "system_shutdown" && Boolean(info?.system?.system_shutdown_later);
   function moreRow(count) {
     if (!(count > 0)) return [];
     const row = document.createElement("li");
@@ -157,15 +188,22 @@ function phoneMedia({ language, request, token, unauthorized }) {
     run("lead").dataset.state = openProblem || off && some ? "warning" : "";
     run("scripts-title").hidden = !scripts.length;
     run("scripts-title").textContent = say("Script và lệnh đang chạy", "Running scripts and commands") + " (" + (scripts.length + (open?.moreScripts || 0)) + ")";
-    run("scripts").replaceChildren(...scripts.map(item => openRow(scriptTitle(item),
-      [item.name ? item.kind || say("Lệnh trong terminal", "Terminal command") : "", ran(item.seconds)].filter(Boolean).join(" · "))), ...moreRow(open?.moreScripts));
+    const rows = [...scripts.map(scriptRow), ...moreRow(open?.moreScripts)], shown = [...run("scripts").children];
+    if (rows.length !== shown.length || rows.some((row, at) => row !== shown[at])) run("scripts").replaceChildren(...rows);
+    const later = laterOffered() && scripts.length > 0, waits = scripts.filter(item => !ignored.has(item.id)).length + (open?.moreScripts || 0);
+    run("hint").hidden = !later;
+    run("hint").textContent = say("Bỏ chọn những thứ chạy mãi, như máy chủ thử. Script bắt đầu sau đó cũng được chờ.",
+      "Clear what never ends, such as a test server. Scripts that start later are waited for too.");
+    run("later").hidden = !later;
+    run("later").disabled = !waits;
+    run("later").textContent = say("Tắt sau khi chạy xong", "Shut down when finished") + (later && ignored.size && waits ? " (" + waits + ")" : "");
     run("apps-title").hidden = !apps.length;
     run("apps-title").textContent = say("Ứng dụng đang mở", "Open apps") + " (" + (apps.length + (open?.moreApps || 0)) + ")";
     run("apps").replaceChildren(...apps.map(item => openRow(item.name, item.windows > 1 ? item.windows + say(" cửa sổ", " windows") : "", item.unsaved)), ...moreRow(open?.moreApps));
     run("note").hidden = !open;
     run("note").textContent = say("Danh sách không gồm dịch vụ nền của Windows. Không phải ứng dụng nào cũng báo tệp chưa lưu.",
       "Windows background services are not listed. Not every app reports unsaved files.");
-    run("go").textContent = off ? say("Tắt máy sau 30 giây", "Shut down in 30 s") : say("Cho máy ngủ", "Sleep");
+    run("go").textContent = off ? later ? say("Tắt luôn", "Shut down now") : say("Tắt máy sau 30 giây", "Shut down in 30 s") : say("Cho máy ngủ", "Sleep");
     run("go").dataset.danger = String(off);
     run("go").disabled = !open && !openProblem;
     run("lock").textContent = say("Chỉ khóa máy", "Only lock");
@@ -174,11 +212,14 @@ function phoneMedia({ language, request, token, unauthorized }) {
   // answer closes the sheet and does what was chosen.
   function answer(action) {
     if (!asked) return;
+    const running = new Set((open?.scripts ?? []).map(item => item.id));
+    const except = action === "system_shutdown_later" ? [...ignored].filter(id => running.has(id)).join(",") : undefined;
     sheet.close();
-    return send(action, undefined, action !== "system_lock");
+    return send(action, undefined, action !== "system_lock", 0, except);
   }
   run("go").addEventListener("click", () => { if (!run("go").disabled) return answer(asked); });
   run("lock").addEventListener("click", () => answer("system_lock"));
+  run("later").addEventListener("click", () => { if (!run("later").disabled) return answer("system_shutdown_later"); });
   run("close").addEventListener("click", () => sheet.close());
   sheet.addEventListener("click", event => { if (event.target === sheet) sheet.close(); });
   sheet.addEventListener("close", () => {
@@ -251,12 +292,20 @@ function phoneMedia({ language, request, token, unauthorized }) {
     clearTimeout(shutdownTick);
     shutdownTick = null;
     const left = Math.ceil((shutdownEnds - Date.now()) / 1000);
-    const cancel = connected && left > 0;
+    const plan = connected && left <= 0 ? info?.shutdownWait : null, cancel = connected && left > 0 || Boolean(plan);
+    renderPlan(plan);
     shutdown.dataset.cancel = String(cancel);
-    shutdown.textContent = cancel ? (language.english ? "Cancel shutdown · " : "Hủy tắt máy · ") + left + (language.english ? " s" : " giây") :
+    document.querySelector("#sys-shutdown-text").textContent = plan ? say("Hủy hẹn tắt máy", "Cancel planned shutdown") : cancel ? (language.english ? "Cancel shutdown · " : "Hủy tắt máy · ") + left + (language.english ? " s" : " giây") :
       language.english ? "Shut down" : "Tắt máy";
-    if (cancel) shutdownTick = setTimeout(render, 1000);
+    if (cancel && !plan) shutdownTick = setTimeout(render, 1000);
     return cancel;
+  }
+  function renderPlan(plan) {
+    const line = document.querySelector("#sys-wait"), scripts = plan?.scripts ?? [], more = (plan?.count ?? 0) - scripts.length;
+    line.hidden = !plan;
+    const names = scripts.map(scriptTitle).join(", ") + (more > 0 ? say(" và " + more + " mục khác", " and " + more + " more") : "");
+    const text = !plan ? "" : plan.count ? say("Khi chạy xong: ", "After: ") + names : say("Đã chạy xong, máy sắp tắt", "Finished, about to shut down");
+    if (line.textContent !== text) line.textContent = text;
   }
 
   function render() {
@@ -462,7 +511,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
     }
   }
 
-  async function send(action, appId, confirmed = false, position = 0) {
+  async function send(action, appId, confirmed = false, position = 0, except) {
     if (!connected || !supported || !visible || document.hidden || busy || (action && (pending !== null || info?.paused))) return;
     const version = generation;
     const sequence = pending ?? next;
@@ -472,7 +521,7 @@ function phoneMedia({ language, request, token, unauthorized }) {
     message = messageState = "";
     render();
     try {
-      const { status, data } = action ? await request("/api/media/actions", { sequence, action, appId, confirmed, position }) :
+      const { status, data } = action ? await request("/api/media/actions", { sequence, action, appId, confirmed, position, except }) :
         await request("/api/media/actions/" + sequence);
       if (version !== generation) return;
       if (status === 401) { unauthorized(); return; }
@@ -519,12 +568,19 @@ function phoneMedia({ language, request, token, unauthorized }) {
         catch { message = "mediaCaptureFailed"; messageState = "error"; return; }
       }
       if (data.result === "requested" && action === "system_shutdown") shutdownEnds = Date.now() + 30000;
-      if (data.result === "requested" && action === "system_cancel_shutdown") shutdownEnds = 0;
+      if (data.result === "requested" && action === "system_shutdown_later" && info) {
+        const waited = (open?.scripts ?? []).filter(item => !ignored.has(item.id));
+        info.shutdownWait = { count: waited.length + (open?.moreScripts || 0), scripts: waited.slice(0, 3) };
+      }
+      if (data.result === "requested" && action === "system_cancel_shutdown") {
+        shutdownEnds = 0;
+        if (info) delete info.shutdownWait;
+      }
       if (info && Number.isInteger(data.volume)) info.volume = data.volume;
       if (info && typeof data.muted === "boolean") info.muted = data.muted;
       if (info && typeof data.micMuted === "boolean") info.micMuted = data.micMuted;
       message = data.result !== "requested" ? outcomes[data.result] :
-        { system_cancel_shutdown: "mediaShutdownCancelled", system_lock: "mediaLocked" }[action] || outcomes.requested;
+        { system_cancel_shutdown: "mediaShutdownCancelled", system_shutdown_later: "mediaShutdownLater", system_lock: "mediaLocked" }[action] || outcomes.requested;
       if (message === "mediaLocked") {
         stopReading();
         open = null;

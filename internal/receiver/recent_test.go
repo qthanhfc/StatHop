@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"syncvoice/internal/translation"
+	"stathop/internal/translation"
 )
 
 func editingServer(t *testing.T, editor *InsertionEditor) *Server {

@@ -8,7 +8,7 @@ import (
 	"os"
 
 	"github.com/skip2/go-qrcode"
-	"syncvoice/internal/phonemic"
+	"stathop/internal/phonemic"
 )
 
 func main() {

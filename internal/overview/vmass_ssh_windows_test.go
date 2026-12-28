@@ -97,7 +97,7 @@ func TestVPSQuickConnectExchange(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestVPSQuickConnectFixture$")
-			cmd.Env = append(os.Environ(), "SYNCVOICE_TEST_VPS_EXCHANGE="+entry.scenario)
+			cmd.Env = append(os.Environ(), "STATHOP_TEST_VPS_EXCHANGE="+entry.scenario)
 			got, err := runVPSExchange(req, cmd)
 			if !errors.Is(err, entry.want) {
 				t.Fatalf("read error = %v, want %v", err, entry.want)
@@ -110,7 +110,7 @@ func TestVPSQuickConnectExchange(t *testing.T) {
 }
 
 func TestVPSQuickConnectFixture(t *testing.T) {
-	scenario := os.Getenv("SYNCVOICE_TEST_VPS_EXCHANGE")
+	scenario := os.Getenv("STATHOP_TEST_VPS_EXCHANGE")
 	if scenario == "" {
 		return
 	}

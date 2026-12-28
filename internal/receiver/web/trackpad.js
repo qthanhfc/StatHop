@@ -42,7 +42,7 @@ function trackpadController({ language, token, unauthorized }) {
   const speedValue = document.querySelector("#trackpad-speed-value");
   const status = document.querySelector("#trackpad-status");
   const points = new Map();
-  const speedKey = "syncvoice-trackpad-speed";
+  const speedKey = "stathop-trackpad-speed";
   let supported = false;
   let visible = true;
   let pairedToken = "";
@@ -70,7 +70,7 @@ function trackpadController({ language, token, unauthorized }) {
   let messageKey = "trackpadOff";
   let sensitivity = 2;
   let settings = { acceleration:false, naturalScroll:true, vibrate:false, twoFinger:"right", swipeHorizontal:"off", swipeUp:"off", holdDrag:true };
-  const speedRevisionKey = "syncvoice-trackpad-speed-revision:" + (typeof location === "undefined" ? "" : location.origin);
+  const speedRevisionKey = "stathop-trackpad-speed-revision:" + (typeof location === "undefined" ? "" : location.origin);
   function applyPreferences(next) {
     if (!next || typeof next !== "object") return;
     settings = {...settings, ...next};

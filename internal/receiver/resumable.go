@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"syncvoice/internal/imagestore"
+	"stathop/internal/imagestore"
 )
 
 const partSize = 1 << 20

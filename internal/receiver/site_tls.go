@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"stathop/internal/userdata"
 )
 
 // The certificate and its key stay in their original files on the PC.
@@ -20,11 +22,11 @@ type SiteTLS struct {
 func (site SiteTLS) Enabled() bool { return site.Host != "" && !site.Disabled }
 
 func siteTLSPath() (string, error) {
-	root, err := os.UserConfigDir()
+	root, err := userdata.Settings()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(root, "SyncVoice", "https-site.json"), nil
+	return filepath.Join(root, "https-site.json"), nil
 }
 
 func ReadSiteTLS() (SiteTLS, error) {

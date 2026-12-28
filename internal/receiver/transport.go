@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"stathop/internal/userdata"
 )
 
 // Only the server key is retained. Even someone who obtains the identity file
@@ -44,11 +46,11 @@ func newLANIdentity(ip netip.Addr, now time.Time) (lanIdentity, error) {
 	}
 	addr := net.IP(ip.AsSlice())
 	root := &x509.Certificate{
-		SerialNumber: serial(), Subject: pkix.Name{CommonName: "SyncVoice " + ip.String() + " Local CA"},
+		SerialNumber: serial(), Subject: pkix.Name{CommonName: "StatHop " + ip.String() + " Local CA"},
 		NotBefore: now.Add(-24 * time.Hour), NotAfter: now.Add(365 * 24 * time.Hour),
 		IsCA: true, BasicConstraintsValid: true, MaxPathLenZero: true,
 		KeyUsage: x509.KeyUsageCertSign, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-		PermittedDNSDomainsCritical: true, PermittedDNSDomains: []string{"syncvoice.invalid"},
+		PermittedDNSDomainsCritical: true, PermittedDNSDomains: []string{"stathop.invalid"},
 		PermittedIPRanges: []*net.IPNet{{IP: addr, Mask: net.CIDRMask(32, 32)}},
 	}
 	rootDER, err := x509.CreateCertificate(rand.Reader, root, root, &rootKey.PublicKey, rootKey)
@@ -56,7 +58,7 @@ func newLANIdentity(ip netip.Addr, now time.Time) (lanIdentity, error) {
 		return lanIdentity{}, err
 	}
 	leaf := &x509.Certificate{
-		SerialNumber: serial(), Subject: pkix.Name{CommonName: "SyncVoice " + ip.String()},
+		SerialNumber: serial(), Subject: pkix.Name{CommonName: "StatHop " + ip.String()},
 		NotBefore: root.NotBefore, NotAfter: root.NotAfter, IPAddresses: []net.IP{addr},
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
@@ -106,11 +108,11 @@ func (id lanIdentity) certificate(ip netip.Addr, now time.Time) (tls.Certificate
 func loadLANIdentity(ip netip.Addr) (tls.Certificate, []byte, error) {
 	identityMu.Lock()
 	defer identityMu.Unlock()
-	dir, err := os.UserConfigDir()
+	dir, err := userdata.Settings()
 	if err != nil {
 		return tls.Certificate{}, nil, err
 	}
-	dir = filepath.Join(dir, "SyncVoice", "https")
+	dir = filepath.Join(dir, "https")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return tls.Certificate{}, nil, err
 	}

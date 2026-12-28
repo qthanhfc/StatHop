@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07090c">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="manifest" href="/syncvoice.webmanifest">
+  <link rel="manifest" href="/stathop.webmanifest">
   <link rel="icon" type="image/png" sizes="64x64" href="/stathop-icon-64.png">
   <link rel="apple-touch-icon" href="/stathop-icon-192.png">
   <meta name="apple-mobile-web-app-title" content="StatHop">
@@ -463,7 +463,7 @@
         <template id="media-icon-undo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"></path><path d="M4 9h10a5.5 5.5 0 0 1 0 11h-3"></path></svg></template>
         <ul id="media-apps" class="media-apps">
         <li id="media-add" hidden><button type="button" class="media-app"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></span><span data-text="mediaAdd">Add</span></button></li></ul>
-        <div class="work-system"><button id="sys-lock" disabled>Lock PC</button><button id="sys-capture" disabled>Capture</button><button id="media-mute-shortcut" disabled>Mute</button><button id="mic-mute" data-muted="false" hidden disabled>Mute mic</button><button id="sys-desktop" disabled>Desktop</button><button id="sys-sleep" disabled>Sleep</button><button id="sys-shutdown" disabled>Shut down</button></div><a id="sys-capture-save" hidden download="StatHop-screenshot.png">Save screenshot</a>
+        <div class="work-system"><button id="sys-lock" disabled>Lock PC</button><button id="sys-capture" disabled>Capture</button><button id="media-mute-shortcut" disabled>Mute</button><button id="mic-mute" data-muted="false" hidden disabled>Mute mic</button><button id="sys-desktop" disabled>Desktop</button><button id="sys-sleep" disabled>Sleep</button><button id="sys-shutdown" disabled><span id="sys-shutdown-text">Shut down</span><small id="sys-wait" hidden></small></button></div><a id="sys-capture-save" hidden download="StatHop-screenshot.png">Save screenshot</a>
       </section>
       <p id="media-status" class="message" role="status" hidden></p>
       <button id="media-check" class="reconnect" type="button" data-text="mediaCheck" hidden>Check last action</button>
@@ -801,10 +801,11 @@
       <p id="run-lead" role="status"></p>
       <h3 id="run-scripts-title" hidden></h3>
       <ul id="run-scripts"></ul>
+      <p class="cal-muted" id="run-hint" hidden></p>
       <h3 id="run-apps-title" hidden></h3>
       <ul id="run-apps"></ul>
       <p class="cal-muted" id="run-note" hidden></p>
-      <div class="run-actions"><button id="run-lock" type="button" hidden></button><button id="run-go" type="button"></button></div>
+      <div class="run-actions"><button id="run-later" type="button" hidden></button><button id="run-lock" type="button" hidden></button><button id="run-go" type="button"></button></div>
     </div>
   </dialog>
   <dialog class="cal-sheet mk-sheet" id="mk-sheet" aria-labelledby="mk-sheet-title">

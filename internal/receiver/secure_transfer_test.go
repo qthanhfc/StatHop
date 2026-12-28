@@ -28,7 +28,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"syncvoice/internal/imagestore"
+	"stathop/internal/imagestore"
 )
 
 func TestLANPairingOutOfBox(t *testing.T) {
@@ -293,7 +293,7 @@ func TestOfflineTrustedTLSAndScopedDelivery(t *testing.T) {
 }
 
 func TestSafariHostnameWithOfflineResolution(t *testing.T) {
-	const host = "syncvoice.example.test"
+	const host = "stathop.example.test"
 	now := time.Now()
 	rootKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

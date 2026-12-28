@@ -11,7 +11,7 @@ const markup = readFileSync(new URL("./index.html", import.meta.url), "utf8").re
 const token = "q".repeat(32);
 
 function pairedStorage() {
-  return new Map([["syncvoice-session", token]]);
+  return new Map([["stathop-session", token]]);
 }
 
 function element() {
@@ -173,7 +173,7 @@ function loadPhone(fetch, storage, preferences = new Map(), browser = {}) {
     localStorage: {
       // Most cases check the Vietnamese copy. savedLanguage null is a first visit.
       getItem: (key) => preferences.get(key) ??
-        (key === "syncvoice-language" && browser.savedLanguage === undefined ? "vi" : null),
+        (key === "stathop-language" && browser.savedLanguage === undefined ? "vi" : null),
       setItem: (key, value) => preferences.set(key, value),
       removeItem: (key) => preferences.delete(key),
     },
@@ -384,7 +384,7 @@ test("dashboard and Control use one screen-awake preference and keep the same lo
   phone["screen-awake"].checked = false;
   phone["screen-awake"].dispatch("change");
   assert.equal(locks[0].released, true);
-  assert.equal(preferences.get("syncvoice-screen-awake"), "off");
+  assert.equal(preferences.get("stathop-screen-awake"), "off");
 });
 
 test("a tap between the board's cards changes nothing", async () => {
@@ -564,14 +564,14 @@ test("a phone repeats the number from the PC to finish pairing", async () => {
   assert.equal(claims[3].confirm, "654321");
   assert.ok(claims.every(claim => claim.token === claims[0].token && claim.code === "c".repeat(22)));
   assert.equal(phone["pair-confirm"].hidden, true);
-  assert.equal(storage.get("syncvoice-session"), claims[0].token);
+  assert.equal(storage.get("stathop-session"), claims[0].token);
 });
 
 test("Pomodoro rings once at completion and stays silent while paused", async () => {
   let now = 100000;
   const playPositions = [];
   class PhoneDate extends Date { static now() { return now; } }
-  const preferences = new Map([["syncvoice-pomodoro", JSON.stringify({ completed: 0, remaining: 2000, ends: 0 })]]);
+  const preferences = new Map([["stathop-pomodoro", JSON.stringify({ completed: 0, remaining: 2000, ends: 0 })]]);
   const phone = loadPhone(async (path) => path === "/api/dashboard" ? response({}) :
     response({ name: "PC", device: "iPhone", next: 1, dashboard: true }), pairedStorage(), preferences, { Date: PhoneDate });
   await phone.ready;
@@ -607,7 +607,7 @@ test("Pomodoro rings once at completion and stays silent while paused", async ()
   now += 1000;
   phone.document.dispatch("visibilitychange");
   assert.deepEqual(playPositions, [0, 0.45]);
-  assert.equal(JSON.parse(preferences.get("syncvoice-pomodoro")).ends, 0);
+  assert.equal(JSON.parse(preferences.get("stathop-pomodoro")).ends, 0);
 });
 
 test("dashboard reports low Windows network throughput without rounding it to zero", async () => {
@@ -1044,7 +1044,7 @@ test("switching tabs cancels deferred connection focus before returning to the f
 });
 
 test("hidden speech tools stay hidden and cannot produce cleanup suggestions from a saved setting", async () => {
-  const preferences = new Map([["syncvoice-cleanup", "on"]]);
+  const preferences = new Map([["stathop-cleanup", "on"]]);
   const sent = [];
   const phone = loadPhone((path, options) => {
     if (path === "/api/session") return session(1);
@@ -1066,7 +1066,7 @@ test("hidden speech tools stay hidden and cannot produce cleanup suggestions fro
   assert.equal(sent[0].text, text);
   phone.type("Ừm, dùng api");
   assert.equal(phone["vocabulary-preview"].textContent, "Ừm, dùng API");
-  assert.equal(preferences.get("syncvoice-cleanup"), "on");
+  assert.equal(preferences.get("stathop-cleanup"), "on");
 });
 
 test("the editing tools can be enabled in settings and stay enabled after reload", async () => {
@@ -1239,12 +1239,12 @@ test("a folder batch keeps uploading once per image while another tab and settin
   phone["image-file"].dispatch("change");
   const sending = phone["image-save"].dispatch("click");
   await settle();
-  const receipt = storage.get("syncvoice-pending-image");
+  const receipt = storage.get("stathop-pending-image");
   phone["tab-text"].dispatch("click");
   phone["settings-open"].dispatch("click");
   assert.equal(phone["image-file"].disabled, true);
   assert.equal(phone["image-stop"].hidden, false);
-  assert.equal(storage.get("syncvoice-pending-image"), receipt);
+  assert.equal(storage.get("stathop-pending-image"), receipt);
   assert.equal(uploads[0].signal.aborted, false);
   finishFirst(response({ result: "saved", next: 2, filename: "một.png" }));
   await sending;
@@ -1258,7 +1258,7 @@ test("a folder batch keeps uploading once per image while another tab and settin
   phone["tab-images"].dispatch("click");
   assert.match(phone["image-status"].textContent, /2\/2/);
   assert.equal(phone["image-file"].disabled, false);
-  assert.equal(storage.has("syncvoice-pending-image"), false);
+  assert.equal(storage.has("stathop-pending-image"), false);
 });
 
 test("an in-flight text send keeps its draft and progress through every tab until confirmation", async () => {
@@ -1685,7 +1685,7 @@ test("after lost confirmation a reload checks the same image operation without r
   assert.equal(second["image-settings"].hidden, false);
   assert.equal(second["image-check"].hidden, true);
   assert.match(second["image-status"].textContent, /Đã yêu cầu dán/);
-  assert.equal(storage.has("syncvoice-pending-image"), false);
+  assert.equal(storage.has("stathop-pending-image"), false);
 });
 
 function setCleanup(phone, enabled) {
@@ -2488,7 +2488,7 @@ test("an invalid dictionary leaves the last valid corrections in use", async () 
   assert.equal(phone["vocabulary-status"].dataset.state, "error");
   phone.type("Dùng từ bị sai");
   assert.equal(phone["vocabulary-preview"].textContent, "Dùng CorrectTerm");
-  assert.equal(preferences.get("syncvoice-vocabulary"), "từ bị sai => CorrectTerm");
+  assert.equal(preferences.get("stathop-vocabulary"), "từ bị sai => CorrectTerm");
 });
 
 test("an unconfirmed send remains immutable after the dictionary changes and the page reloads", async () => {
@@ -3361,14 +3361,14 @@ test("a phone that opened the address by hand pairs with the six digits", async 
     assert.match(phone["pair-confirm-error"].textContent, problem);
     assert.equal(phone["pair-confirm"].hidden, false);
     // After a lost answer the phone keeps its token, because the PC may have accepted it.
-    assert.equal(Boolean(storage.get("syncvoice-session")), digits === "222222");
+    assert.equal(Boolean(storage.get("stathop-session")), digits === "222222");
   }
   await enter(phone, "482 913");
   assert.deepEqual(claims.map(claim => claim.code), ["111111", "222222", "333333", "482913"]);
   assert.equal(phone.connection.dataset.state, "ready");
   assert.equal(phone["pair-confirm"].hidden, true);
   assert.equal(phone["pair-confirm-error"].textContent, "");
-  assert.equal(storage.get("syncvoice-session"), claims[3].token);
+  assert.equal(storage.get("stathop-session"), claims[3].token);
 });
 
 test("typed digits still lead to the confirmation when the PC asks for it", async () => {
@@ -3397,7 +3397,7 @@ test("an address typed by hand moves to the PC's name before it asks for digits"
   assert.deepEqual(icon, [], "a Home Screen icon left its own address");
 });
 
-const addresses = { name: "http://syncvoice-0123456789abcdef.local:32145", direct: "http://192.168.1.90:32145" };
+const addresses = { name: "http://stathop-0123456789abcdef.local:32145", direct: "http://192.168.1.90:32145" };
 
 test("a phone that can look up the PC's name moves there with its unused pairing code", async () => {
   const code = "M".repeat(22), calls = [], moved = [];
@@ -3440,7 +3440,7 @@ test("a phone remembered at the IP address stays there when it scans a new code"
   const phone = loadPhone(path => {
     calls.push(path);
     return response({ name: "PC", device: "Android", next: 1, remembered: true });
-  }, new Map(), new Map([["syncvoice-remembered-key-v1", "A".repeat(43)]]), { userAgent: "Android", hash: "#" + "R".repeat(22), moved, nacl });
+  }, new Map(), new Map([["stathop-remembered-key-v1", "A".repeat(43)]]), { userAgent: "Android", hash: "#" + "R".repeat(22), moved, nacl });
   await phone.ready;
   assert.ok(calls.includes("/api/pair"));
   assert.ok(!calls.includes("/api/address"));
@@ -3771,7 +3771,7 @@ test("the transfer panel exposes both directions and respects receive-only sessi
 
 test("closing draft tools and re-opening Text preserves the draft and PC output choice", async () => {
   const phone = loadPhone(async () => response({name:"PC", next:1, output:"en", input:true}),
-    pairedStorage(), new Map([["syncvoice-speech-tools", "on"]]));
+    pairedStorage(), new Map([["stathop-speech-tools", "on"]]));
   await phone.ready;
   phone.type("Văn bản để kiểm tra");
   assert.equal(phone["sv-toggle"].checked, true);
@@ -3959,6 +3959,75 @@ test("a failed check still lets the PC sleep, and locking is offered instead", a
   assert.deepEqual([actions[1].action, actions[1].confirmed], ["system_sleep", true]);
 });
 
+test("a shutdown can wait for the running scripts", async () => {
+  const actions = [], polls = [], checks = [];
+  let wait = null, left = 0, later = true;
+  let scripts = [{id:"a1-1",name:"npm run dev",kind:"Node.js",seconds:7300},{id:"b2-2",name:"resize.py",kind:"Python",seconds:90}];
+  const phone = loadPhone(async (path, options) => {
+    if (path === "/api/session") return response({name:"PC",next:1,media:true});
+    if (path === "/api/media") return response({next:actions.length+1,playback:true,shutdownIn:left,shutdownWait:wait || undefined,system:{system_shutdown:true,system_shutdown_later:later,system_cancel_shutdown:Boolean(wait)}});
+    if (path === "/api/media/running") return response({apps:[],scripts});
+    if (path === "/api/media/actions") {
+      actions.push(JSON.parse(options.body));
+      return response({result:"requested",next:actions.length+1});
+    }
+    throw new Error(path);
+  }, pairedStorage(), new Map(), {setTimeout(fn,delay){ if (delay===0 || delay===3000) polls.push(fn); if (delay===4000) checks.push(fn); }});
+  await phone.ready;
+  phone["mode-control"].dispatch("click");
+  await polls.shift()();
+  const run = name => phone["run-" + name], button = phone["sys-shutdown"], text = phone["sys-shutdown-text"], line = phone["sys-wait"];
+  await button.dispatch("click");
+  await settle();
+  assert.equal(run("later").hidden, false);
+  assert.equal(run("later").textContent, "Tắt sau khi chạy xong");
+  assert.equal(run("go").textContent, "Tắt luôn");
+  const rows = [...run("scripts").children], box = row => row.children[0].children[0];
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every(row => box(row).checked), "Everything is waited for at first");
+  for (const row of rows) { box(row).checked = false; await box(row).dispatch("change"); }
+  assert.equal(run("later").disabled, true, "Nothing is left to wait for");
+  box(rows[1]).checked = true;
+  await box(rows[1]).dispatch("change");
+  assert.equal(run("later").textContent, "Tắt sau khi chạy xong (1)");
+  // An update keeps the rows and the choice.
+  scripts = [{...scripts[0],seconds:7400},{...scripts[1],seconds:180}];
+  await checks.shift()();
+  assert.ok([...run("scripts").children].every((row, at) => row === rows[at]));
+  assert.equal(box(rows[0]).checked, false);
+  await run("later").dispatch("click");
+  assert.equal(run("sheet").open, false);
+  assert.deepEqual([actions[0].action, actions[0].confirmed, actions[0].except], ["system_shutdown_later", true, "a1-1"]);
+  assert.equal(text.textContent, "Hủy hẹn tắt máy");
+  assert.equal(line.hidden, false);
+  assert.equal(line.textContent, "Khi chạy xong: resize.py");
+  assert.equal(phone["media-status"].textContent, "Đã hẹn tắt máy.");
+  // The PC knows best, also after a phone was away.
+  wait = {count:5,scripts:[{name:"resize.py",kind:"Python"},{kind:"PowerShell"}]};
+  await polls.shift()();
+  assert.equal(line.textContent, "Khi chạy xong: resize.py, Lệnh PowerShell và 3 mục khác");
+  wait = {count:0};
+  await polls.shift()();
+  assert.equal(line.textContent, "Đã chạy xong, máy sắp tắt");
+  wait = null; left = 60;
+  await polls.shift()();
+  assert.equal(line.hidden, true);
+  assert.match(text.textContent, /^Hủy tắt máy · 60 giây$/);
+  left = 0; wait = {count:1,scripts:[{name:"resize.py"}]};
+  await polls.shift()();
+  await button.dispatch("click");
+  assert.equal(actions[1].action, "system_cancel_shutdown");
+  assert.equal(line.hidden, true);
+  assert.equal(text.textContent, "Tắt máy");
+  // An older PC cannot wait.
+  later = false; wait = null;
+  await polls.shift()();
+  await button.dispatch("click");
+  await settle();
+  assert.equal(run("later").hidden, true);
+  assert.equal(run("go").textContent, "Tắt máy sau 30 giây");
+});
+
 test("a requested shutdown can be cancelled from the same button", async () => {
   const polls = [], actions = []; let left = 0;
   const phone = loadPhone(async (path, options) => {
@@ -3974,20 +4043,20 @@ test("a requested shutdown can be cancelled from the same button", async () => {
   await phone.ready;
   phone["mode-control"].dispatch("click");
   await polls.shift()();
-  const button = phone["sys-shutdown"];
-  assert.equal(button.textContent, "Tắt máy");
+  const button = phone["sys-shutdown"], text = phone["sys-shutdown-text"];
+  assert.equal(text.textContent, "Tắt máy");
   await button.dispatch("click");
   await settle();
   await phone["run-go"].dispatch("click");
-  assert.match(button.textContent, /^Hủy tắt máy · 30 giây$/);
+  assert.match(text.textContent, /^Hủy tắt máy · 30 giây$/);
   left = 12;
   await polls.shift()();
-  assert.match(button.textContent, /^Hủy tắt máy · 12 giây$/);
+  assert.match(text.textContent, /^Hủy tắt máy · 12 giây$/);
   assert.equal(button.disabled, false);
   await button.dispatch("click");
   assert.equal(phone["run-sheet"].open, false, "Cancelling should not ask");
   assert.deepEqual(actions.map(item => item.action), ["system_shutdown", "system_cancel_shutdown"]);
-  assert.equal(button.textContent, "Tắt máy");
+  assert.equal(text.textContent, "Tắt máy");
   assert.match(phone["media-status"].textContent, /Đã hủy tắt máy/);
   // Another phone or the PC can cancel as well.
   left = 8; await polls.shift()();

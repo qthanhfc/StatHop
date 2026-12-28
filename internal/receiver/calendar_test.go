@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"syncvoice/internal/overview"
+	"stathop/internal/overview"
 )
 
 func TestCalendarFollowsTheRightsOfThePhone(t *testing.T) {
