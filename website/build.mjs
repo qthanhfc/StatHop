@@ -33,6 +33,14 @@ for (const name of readdirSync(join(src, "fonts"))) {
 for (const name of readdirSync(join(out, "assets"))) {
   if (!Object.values(assets).includes(`assets/${name}`)) rmSync(join(out, "assets", name));
 }
+// The screenshots of stathop.cc/pro, under names of the same kind.
+const shots = {};
+for (const name of readdirSync(join(src, "shots"))) {
+  const data = readFileSync(join(src, "shots", name));
+  shots[name.replace(".webp", "")] = `img/${name.replace(".webp", "")}.${createHash("sha256").update(data).digest("hex").slice(0, 8)}.webp`;
+  write(shots[name.replace(".webp", "")], data);
+}
+for (const name of readdirSync(join(out, "img"))) if (!Object.values(shots).includes(`img/${name}`)) rmSync(join(out, "img", name));
 for (const name of readdirSync(join(src, "static"))) write(name, readFileSync(join(src, "static", name)));
 
 const plain = (html) => html.replace(/<[^>]+>/g, "");
@@ -275,7 +283,13 @@ ${scene("market")}
 
 // stathop.cc/pro. It has the header, the colors and the footer of the home page, and no script.
 function proPage(t) {
-  const p = pro[t.lang], base = t.lang === "en" ? "../" : "../../", home = "../";
+  const p = pro[t.lang];
+  const picture = (name, alt, now) => {
+    const wide = name.endsWith("-wide"), [w, h] = wide ? [1400, 647] : [640, 1385];
+    return `<figure class="device${wide ? " lying" : ""}"><img src="${base}${shots[`${t.lang}-${name}`]}" width="${w}" height="${h}" alt="${attr(alt)}"${now ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}></figure>`;
+  };
+  const base = t.lang === "en" ? "../" : "../../", home = "../";
+  const buy = `<a class="button plain" href="${attr(p.buyLink)}">${p.buy}</a>`;
   const other = t.lang === "en" ? "../vi/pro/" : "../../pro/", canonical = site.url + p.path;
   const css = fonts(t, base) + minify(readFileSync(join(src, "style.css"), "utf8") + readFileSync(join(src, "pro.css"), "utf8"));
   const mark = `<svg viewBox="238 298 786 656" aria-hidden="true" fill="currentColor"><path d="${upper}"/><path d="${lower}"/></svg>`;
@@ -285,6 +299,11 @@ function proPage(t) {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "WebPage", "@id": `${canonical}#page`, url: canonical, name: p.title, description: p.description, inLanguage: t.lang, dateModified: site.updated, isPartOf: { "@id": `${site.url}/#website` } },
+      {
+        "@type": "SoftwareApplication", "@id": `${canonical}#app`, name: "StatHop Pro", url: canonical, description: p.description, applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11", inLanguage: ["en", "vi"],
+        offers: [{ "@type": "Offer", price: "19.90", priceCurrency: "USD", url: "https://pay.stathop.cc/" }, { "@type": "Offer", price: "499000", priceCurrency: "VND", url: "https://pay.stathop.cc/" }],
+        featureList: [...p.only.items.map((i) => i.h3), ...p.all.groups.map((g) => g[0])],
+      },
       { "@type": "FAQPage", "@id": `${canonical}#faq`, inLanguage: t.lang, mainEntity: p.faq.items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: plain(a) } })) },
     ],
   };
@@ -326,10 +345,11 @@ ${["saira", "bvp-400", "bvp-600"].map((f) => `<link rel="preload" href="${base}$
 </header>
 <div class="wrap offerings" id="main">
 <div><h1>${p.h1}</h1><p class="lead">${p.lead}</p></div>
-<div class="price" id="price"><p class="sum">${p.price}</p><p>${p.per}</p><ul>${p.points.map((x) => `<li>${x}</li>`).join("")}</ul><div class="actions"><a class="button" href="#start">${p.trial}</a><a class="button plain" href="${attr(p.buyLink)}">${p.buy}</a></div></div>
+<div class="price" id="price"><p class="sum">${p.price}</p><p>${p.per}</p><ul>${p.points.map((x) => `<li>${x}</li>`).join("")}</ul><div class="actions"><a class="button" href="#start">${p.trial}</a>${buy}</div></div>
 </div>
+<div class="wrap show">${picture("screen-wide", p.screenAlt, true)}${picture("market", p.only.items[3].alt[0], true)}<p class="caption">${p.shots}</p></div>
 </div>
-${proBody(p, t, { get, block })}
+${proBody(p, t, { get, block, picture, buy })}
 <footer class="foot"><div class="wrap">
 <nav aria-label="${t.footer.label}"><ul><li><a href="${home}">${p.home}</a></li>${t.footer.links.filter(([href]) => /^https/.test(href)).map(([href, name]) => `<li><a href="${href}">${name}</a></li>`).join("")}</ul></nav>
 <p>${t.footer.marks}</p>
@@ -427,6 +447,9 @@ write("_headers", `/*
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
   Content-Type: font/woff2
+
+/img/*
+  Cache-Control: public, max-age=31536000, immutable
 
 /llms.txt
   Content-Type: text/markdown; charset=utf-8
