@@ -33,7 +33,7 @@ When the models are ready, choose a language under **Output language** in the Wi
 
 ### Share selected text from another app
 
-On a paired phone, open **Settings → Set up sending from other apps → Show connection details**. Use these values for the current session and keep the link and authorization value private.
+On a paired phone, open **Settings → Set up sending from other apps → Show connection details**. Keep the link and authorization value private. They end with the session, unless you switch on **Keep a lasting code**. That code still works after the session ends or StatHop restarts. Switch it off to end it, or on again for a new one. Over HTTP, someone who can watch the network could take the code, so use it only on a network you trust.
 
 **Android.** Install the [Android companion APK](#build-the-android-companion), copy the connection link from the paired page, and save it in the companion. Select text in an Android app and choose **Send to StatHop** from the selection or Share menu. Before sending, click the destination field on the computer.
 
@@ -44,7 +44,17 @@ On a paired phone, open **Settings → Set up sending from other apps → Show c
 3. Read `message` or `messageEn` from the result using **Get Dictionary Value** and display it with **Show Notification**.
 4. Read `receipt` from the same result. If it has a value, send a second `POST` to the same URL with the same header and the JSON text field `confirm` set to that receipt.
 
-To use the shortcut, click the destination field on your computer, then select text on the phone and choose **Share → Send to StatHop**. After the PC reconnects and issues a new session, update the two Text values using fresh connection details. [Share a shortcut from another app](https://support.apple.com/guide/shortcuts/run-a-shortcut-from-another-app-apd163eb9f95/ios) · [Make an API request in Shortcuts](https://support.apple.com/guide/shortcuts/apd58d46713f/ios)
+To use the shortcut, click the destination field on your computer, then select text on the phone and choose **Share → Send to StatHop**. Without a lasting code, update the two Text values with fresh connection details after the PC issues a new session. [Share a shortcut from another app](https://support.apple.com/guide/shortcuts/run-a-shortcut-from-another-app-apd163eb9f95/ios) · [Make an API request in Shortcuts](https://support.apple.com/guide/shortcuts/apd58d46713f/ios)
+
+### Dictate with an iPhone shortcut
+
+One press on the iPhone, speak, and the words appear at the cursor of the computer. The StatHop page does not have to be open, and it works over HTTP. Switch on **Keep a lasting code** as described above, then create a shortcut called **Dictate to StatHop** with these actions.
+
+1. **Dictate Text.** Choose the language and stop listening after a pause.
+2. **Get Contents of URL.** Paste the dictation URL, which ends in `/api/share/dictation`. Choose `POST` and set the `Authorization` header to the full authorization value, including `Bearer`. In the JSON body, set the text field `text` to **Dictated Text** and type a space after it, so that the next sentence does not touch this one.
+3. **Get Dictionary Value** for `message` or `messageEn`, then **Show Notification**. It tells you when no text field is active on the computer.
+
+Assign the shortcut to the Action button, to Back Tap or to the Home Screen. iOS turns your voice into text and StatHop only receives the words. There is no draft to check, so use **Text** on the page for text that has to be exact.
 
 ### Manage Windows connections and files
 

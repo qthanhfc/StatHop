@@ -162,6 +162,7 @@ func (s *Server) forgetPhoneLocked(key string) error {
 	}
 	delete(s.pausedPhones, key)
 	s.clearRememberProofs(key)
+	s.endLastingShareLocked(key)
 	for token, phone := range s.sessions {
 		if phone.rememberedKey == key {
 			s.revokeLocked(token, phone)

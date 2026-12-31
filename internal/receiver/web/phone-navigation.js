@@ -413,6 +413,7 @@ function phoneNavigation({ language, trackpad, media, scanner, orientation, shee
   render();
   syncViewport();
   return {
+    showSettings() { showSettings(mode("pc")); },
     beginText() {
       if (state.canType) select("text");
     },

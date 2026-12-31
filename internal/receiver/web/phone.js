@@ -59,11 +59,15 @@ const shareStatus = document.querySelector("#share-status");
 const shareLink = document.querySelector("#share-link");
 const shareURL = document.querySelector("#share-url");
 const shareAuth = document.querySelector("#share-auth");
+const shareDictation = document.querySelector("#share-dictation");
+const shareLasting = document.querySelector("#share-lasting");
+const speechOnline = document.querySelector("#speech-online");
 const storageKey = "stathop-session";
 const draftKey = "stathop-draft";
 const vocabularyStorageKey = "stathop-vocabulary";
 const cleanupStorageKey = "stathop-cleanup";
 const speechToolsStorageKey = "stathop-speech-tools";
+const speechOnlineStorageKey = "stathop-speech-online";
 const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 shareAndroid.hidden = appleMobile;
@@ -129,8 +133,20 @@ const language = pageLanguage({
   speechFinishing: ["Đang nhận phần lời cuối…", "Finishing the transcript…"],
   speechAdded: ["Đã thêm lời nói vào bản nháp.", "Dictation added to the draft."],
   speechEmpty: ["Chưa nhận được lời nói. Hãy thử lại.", "No speech was recognized. Try again."],
-  speechUnsupported: ["Trình duyệt chưa hỗ trợ nhận dạng tiếng Việt ngoại tuyến. Bạn có thể dùng micro của bàn phím hoặc mục Nhập bằng giọng nói trong ứng dụng điện thoại.", "This browser does not support offline English recognition. You can use your keyboard microphone or the phone app's dictation feature."],
-  speechLanguageMissing: ["Chưa có gói nhận dạng tiếng Việt ngoại tuyến. Bạn có thể dùng micro của bàn phím.", "Offline English is not installed. You can use your keyboard microphone."],
+  speechConsent: ["Trình duyệt sẽ gửi giọng nói tới dịch vụ của hãng (như Google hoặc Apple) để đổi thành chữ. StatHop không nhận âm thanh.", "The browser will send your voice to the service of its maker (such as Google or Apple) to turn it into text. StatHop does not receive the sound."],
+  speechAllow: ["Đồng ý và nói", "Agree and dictate"],
+  speechOnline: ["Nhận dạng giọng nói qua mạng", "Online speech recognition"],
+  speechOnlineHint: [
+    "Cho nút Nói dùng dịch vụ của trình duyệt (như Google hoặc Apple) khi điện thoại không có nhận dạng ngoại tuyến. StatHop không nhận âm thanh.",
+    "Let Dictate use the browser's service (such as Google or Apple) when the phone has no offline recognition. StatHop does not receive the sound.",
+  ],
+  speechInsecure: ["Trang HTTP không dùng được micro. Hãy dùng micro của bàn phím hoặc ứng dụng StatHop Mic.", "A page without HTTPS cannot use the microphone. Use your keyboard microphone or the StatHop Mic app."],
+  speechInsecureApple: ["Trang HTTP không dùng được micro. Trên iPhone, hãy nói bằng Phím tắt.", "A page without HTTPS cannot use the microphone. On an iPhone, dictate with a shortcut."],
+  speechShortcut: ["Cài Phím tắt để nói", "Set up a dictation shortcut"],
+  speechService: ["iPhone chưa cho trang này nhận dạng giọng nói. Mở trang bằng Safari, bật Đọc chính tả trong Cài đặt, hoặc nói bằng Phím tắt.", "The iPhone does not let this page recognize speech. Open it in Safari, turn on Dictation in Settings, or dictate with a shortcut."],
+  speechNetwork: ["Không kết nối được dịch vụ nhận dạng. Kiểm tra Internet trên điện thoại rồi thử lại.", "The recognition service could not be reached. Check the phone's internet connection and try again."],
+  speechUnsupported: ["Trình duyệt này không có nhận dạng giọng nói. Bạn có thể dùng micro của bàn phím, hoặc mở trang bằng Chrome hay Safari.", "This browser has no speech recognition. You can use your keyboard microphone, or open the page in Chrome or Safari."],
+  speechLanguageMissing: ["Trình duyệt chưa có nhận dạng tiếng Việt. Bạn có thể dùng micro của bàn phím.", "The browser has no English recognition. You can use your keyboard microphone."],
   speechPermission: ["Chưa được phép dùng micro. Kiểm tra quyền micro của trang này hoặc dùng bàn phím.", "Microphone access was denied. Check this site's microphone permission or use the keyboard."],
   speechMicError: ["Không mở được micro. Kiểm tra micro trên điện thoại rồi thử lại.", "The microphone could not be opened. Check the phone microphone and try again."],
   speechFailed: ["Nhận dạng lời nói bị gián đoạn. Hãy thử lại hoặc dùng bàn phím.", "Dictation was interrupted. Try again or use the keyboard."],
@@ -143,8 +159,8 @@ const language = pageLanguage({
   ],
   vocabularySave: ["Lưu từ điển", "Save dictionary"],
   vocabularyStorage: [
-    "Từ điển được lưu trong trình duyệt cho địa chỉ StatHop hiện tại. Việc nhận dạng giọng nói vẫn do bàn phím điện thoại thực hiện.",
-    "The dictionary is saved in this browser for the current StatHop address. Speech recognition is still handled by your phone's keyboard.",
+    "Từ điển được lưu trong trình duyệt cho địa chỉ StatHop hiện tại. Từ điển chỉ gợi ý sửa bản nháp, không đổi cách nhận dạng giọng nói.",
+    "The dictionary is saved in this browser for the current StatHop address. It suggests corrections to the draft and does not change speech recognition.",
   ],
   vocabularyReview: ["Bản gợi ý — xem trước khi áp dụng:", "Suggested draft — review before applying:"],
   vocabularyApply: ["Áp dụng gợi ý", "Apply suggestions"],
@@ -250,16 +266,39 @@ const language = pageLanguage({
     "Paste this link into the Android StatHop app and select Save connection. Select text in another app, then choose Share → Send to StatHop.",
   ],
   shareAppleGuide: [
-    "Giữ trang này mở khi chuyển sang Phím tắt. Sao chép lần lượt hai giá trị dưới đây vào bước 2.",
-    "Leave this page open when switching to Shortcuts. Copy the two values below one at a time for step 2.",
+    "Giữ trang này mở khi chuyển sang Phím tắt. Cả hai Phím tắt bên dưới dùng chung giá trị Authorization này.",
+    "Leave this page open when switching to Shortcuts. Both shortcuts below use this Authorization value.",
   ],
   shareAndroid: ["Android · Liên kết kết nối", "Android · Connection link"],
   shareURL: ["iPhone · URL cho Phím tắt", "iPhone · Shortcuts URL"],
   shareCopy: ["Sao chép", "Copy"],
   shareCopied: ["Đã sao chép.", "Copied."],
   shareSelect: ["Chạm giữ nội dung rồi chọn Sao chép.", "Touch and hold the value, then choose Copy."],
+  shareLasting: ["Giữ mã dùng lâu dài", "Keep a lasting code"],
+  shareLastingHint: [
+    "Mã vẫn dùng được sau khi phiên kết thúc hoặc StatHop khởi động lại. Mã chỉ chèn chữ trên một dòng, không nhấn Enter. Qua HTTP, người theo dõi được mạng Wi-Fi có thể lấy mã, nên chỉ bật trong mạng bạn tin cậy. Tắt mục này thì mã hết hiệu lực, bật lại sẽ có mã mới.",
+    "The code still works after the session ends or StatHop restarts. It only types text on one line and never presses Enter. Over HTTP, someone who can watch the Wi-Fi network could take the code, so use it only on a network you trust. Switch this off to end the code; switching it on again makes a new one.",
+  ],
+  shareDictation: ["iPhone · URL để nói", "iPhone · Dictation URL"],
+  talkTitle: ["Nói vào máy tính bằng một lần bấm", "Dictate to the computer with one press"],
+  talkCreate: [
+    "Mở ứng dụng Phím tắt, bấm + và đặt tên “Nói vào StatHop”. Thêm tác vụ Đọc chính tả văn bản (Dictate Text), chọn Tiếng Việt và dừng nghe sau khi ngừng nói.",
+    "Open Shortcuts, tap + and name the shortcut “Dictate to StatHop”. Add Dictate Text, choose your language and stop listening after a pause.",
+  ],
+  talkRequest: [
+    "Thêm Lấy nội dung của URL (Get Contents of URL) và dán URL để nói ở trên. Trong Hiển thị thêm, chọn phương thức POST và thêm header Authorization với toàn bộ giá trị Authorization ở trên, gồm cả Bearer. Chọn nội dung yêu cầu JSON, thêm trường văn bản text, chọn kết quả đọc chính tả rồi gõ thêm một dấu cách phía sau.",
+    "Add Get Contents of URL and paste the dictation URL above. Under Show More, set the method to POST and add an Authorization header with the full Authorization value above, including Bearer. Set the request body to JSON, add a text field named text, choose Dictated Text and type a space after it.",
+  ],
+  talkMessage: [
+    "Thêm Lấy giá trị từ từ điển để đọc khóa message, rồi đưa giá trị vào Hiển thị thông báo.",
+    "Add Get Dictionary Value to read messageEn, then pass it to Show Notification.",
+  ],
+  talkUse: [
+    "Đặt con trỏ vào ô đích trên máy tính, chạy Phím tắt rồi nói. Gán Phím tắt cho nút Tác vụ, Chạm vào mặt sau hoặc Màn hình chính để chỉ cần bấm một lần. Lần đầu, cho phép Phím tắt dùng micro và mạng cục bộ.",
+    "Place the cursor in the destination field on your computer, run the shortcut and speak. Assign it to the Action button, Back Tap or the Home Screen to need only one press. The first time, let Shortcuts use the microphone and the local network.",
+  ],
   shareFailed: ["Chưa lấy được thông tin kết nối. Hãy thử lại.", "Could not get the connection details. Try again."],
-  shortcutTitle: ["Tạo Phím tắt trên iPhone", "Create an iPhone shortcut"],
+  shortcutTitle: ["Gửi chữ từ ứng dụng khác", "Send text from other apps"],
   shortcutCreate: [
     "Mở ứng dụng Phím tắt, bấm + và đặt tên “Gửi tới StatHop”. Bật Hiển thị trong bảng chia sẻ và chỉ giữ loại đầu vào Văn bản.",
     "Open Shortcuts, tap + and name the shortcut “Send to StatHop”. Enable Show in Share Sheet and keep only Text as the input type.",
@@ -402,6 +441,7 @@ const inbox = phoneInbox({
 vocabularyEntries.value = storedVocabulary();
 let vocabularyRules = parseVocabulary(vocabularyEntries.value).rules;
 restoreSpeechTools();
+try { speechOnline.checked = localStorage.getItem(speechOnlineStorageKey) === "on"; } catch { /* It asks again on this visit. */ }
 quickEdit = quickEditController({
   english: () => language.english,
   token: () => token,
@@ -458,6 +498,16 @@ function setSpeechTools(enabled) {
   renderVocabulary();
 }
 speechTools.addEventListener("change", () => setSpeechTools(speechTools.checked));
+
+function setSpeechOnline(enabled) {
+  speechOnline.checked = enabled;
+  try {
+    localStorage.setItem(speechOnlineStorageKey, enabled ? "on" : "off");
+  } catch {
+    // The visible choice still applies to the current page.
+  }
+}
+speechOnline.addEventListener("change", () => setSpeechOnline(speechOnline.checked));
 
 function changeCleanup() {
   try {
@@ -920,7 +970,11 @@ let speechStatus = "";
 const speechVisible = () => !document.hidden && document.documentElement.dataset.composer === "true";
 const canDictate = () => speechVisible() && !toolsPanel.open && !document.querySelector("#phone-settings").open &&
   connected && connectionKey === "connected" && canComposeText() && canCorrectDraft();
-const speechFallbacks = ["speechUnsupported", "speechLanguageMissing", "speechPermission", "speechMicError", "speechFailed"];
+const speechAway = ["speechUnsupported", "speechLanguageMissing", "speechInsecure", "speechService"]; // The page cannot listen here.
+const speechFallbacks = [...speechAway, "speechConsent", "speechPermission", "speechMicError", "speechNetwork", "speechFailed"];
+const speechWords = composerNode("speech-words");
+const speechAllow = composerNode("speech-allow");
+const speechShortcut = composerNode("speech-shortcut");
 
 function renderSpeech() {
   const mayStop = Boolean(speechSession?.recognizer) && speechStatus !== "speechFinishing";
@@ -932,14 +986,25 @@ function renderSpeech() {
   talk.setAttribute("aria-label", language.text(label));
   talk.setAttribute("aria-pressed", String(speechStatus === "speechListening"));
   talk.querySelector("span").textContent = language.text(label);
-  const message = language.text(speechStatus);
+  const message = language.text(speechStatus === "speechInsecure" && appleMobile ? "speechInsecureApple" : speechStatus);
   if (status.textContent !== message) status.textContent = message;
-  composerNode("speech-feedback").hidden = !speechStatus;
+  // Screen readers skip these words, or the microphone would hear them again.
+  speechWords.textContent = speechSession?.transcript || "";
+  speechWords.hidden = !speechWords.textContent;
+  speechAllow.hidden = speechStatus !== "speechConsent";
+  speechAllow.disabled = !canDictate();
+  speechAllow.textContent = language.text("speechAllow");
+  const feedback = composerNode("speech-feedback");
+  const offered = keyboard.hidden && speechFallbacks.includes(speechStatus);
+  feedback.hidden = !speechStatus;
   keyboard.hidden = !speechFallbacks.includes(speechStatus);
   keyboard.disabled = !canDictate();
   keyboard.textContent = language.text("speechKeyboard");
-  app.hidden = !["speechUnsupported", "speechLanguageMissing"].includes(speechStatus);
+  app.hidden = appleMobile || !speechAway.includes(speechStatus);
   app.textContent = language.text("speechOpenApp");
+  speechShortcut.hidden = !appleMobile || shareSetup.hidden || !speechAway.includes(speechStatus);
+  speechShortcut.textContent = language.text("speechShortcut");
+  if (offered) feedback.scrollIntoView?.({ block: "nearest" }); // On a small screen, the card scrolls.
 }
 
 function cancelSpeech() {
@@ -964,7 +1029,11 @@ if (window.MutationObserver) {
 }
 
 function speechError(error) {
-  if (error === "not-allowed" || error === "service-not-allowed" || error === "NotAllowedError") return "speechPermission";
+  if (error === "not-allowed" || error === "service-not-allowed" || error === "NotAllowedError") {
+    if (window.isSecureContext === false) return "speechInsecure";
+    return error === "service-not-allowed" && appleMobile ? "speechService" : "speechPermission";
+  }
+  if (error === "network") return "speechNetwork";
   if (error === "audio-capture") return "speechMicError";
   if (error === "language-not-supported") return "speechLanguageMissing";
   if (error === "no-speech") return "speechEmpty";
@@ -998,43 +1067,71 @@ function finishSpeech(session, status = "") {
   renderForm();
 }
 
-talk.addEventListener("click", async () => {
-  if (talk.disabled || !canDictate()) return;
-  if (speechSession?.recognizer) {
-    const session = speechSession;
-    speechStatus = "speechFinishing";
-    renderForm();
-    try { session.recognizer.stop(); }
-    catch (error) { finishSpeech(session, speechError(error.name)); }
-    return;
+// Some versions of Chrome on Android repeat all the words so far in every result.
+function spokenText(results) {
+  const parts = [];
+  for (const result of Array.from(results)) {
+    const text = result[0].transcript.trim();
+    if (!text) continue;
+    if (parts.length && text.toLowerCase().startsWith(parts.at(-1).toLowerCase())) parts.pop();
+    parts.push(text);
   }
+  return parts.join(" ");
+}
+
+// This says whether the phone can recognize the language without the internet.
+async function offlineSpeech(Speech, lang) {
+  try {
+    return await Speech.available({ langs: [lang], processLocally: true }) === "available";
+  } catch {
+    return false;
+  }
+}
+
+function openRecognizer(Speech, local) {
+  const recognizer = new Speech();
+  if (!local) return recognizer;
+  if (!("processLocally" in recognizer)) return null;
+  recognizer.processLocally = true;
+  return recognizer.processLocally === true ? recognizer : null;
+}
+
+// Safari opens the microphone only in the same turn as the tap, so nothing may
+// wait before start() there.
+async function startSpeech() {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const start = draft.selectionStart ?? draft.value.length;
   const speechLanguage = language.english ? "en-US" : "vi-VN";
   const session = { token, draft: draft.value, start, end: draft.selectionEnd ?? start, transcript: "" };
   speechSession = session;
-  speechStatus = "speechChecking";
   if (document.activeElement === draft) draft.blur();
-  renderForm();
-  if (typeof Speech?.available !== "function") {
+  if (typeof Speech !== "function") {
     finishSpeech(session, "speechUnsupported");
     return;
   }
+  // Chrome never opens the microphone for a page without HTTPS. Safari answers
+  // for itself when the recognition starts.
+  if (window.isSecureContext === false && !appleMobile) {
+    finishSpeech(session, "speechInsecure");
+    return;
+  }
+  let recognizer = null;
   try {
-    const ready = await Speech.available({ langs: [speechLanguage], processLocally: true });
-    if (speechSession !== session) return;
-    if (!canDictate() || session.token !== token) { cancelSpeech(); renderForm(); return; }
-    if (ready !== "available") {
-      finishSpeech(session, ready === "downloadable" || ready === "downloading" ? "speechLanguageMissing" : "speechUnsupported");
-      return;
+    if (typeof Speech.available === "function") {
+      speechStatus = "speechChecking";
+      renderForm();
+      const local = await offlineSpeech(Speech, speechLanguage);
+      if (speechSession !== session) return;
+      if (!canDictate() || session.token !== token) { cancelSpeech(); renderForm(); return; }
+      if (local) recognizer = openRecognizer(Speech, true);
     }
-    const recognizer = new Speech();
-    if (!("processLocally" in recognizer)) { finishSpeech(session, "speechUnsupported"); return; }
-    recognizer.processLocally = true;
-    if (recognizer.processLocally !== true) { finishSpeech(session, "speechUnsupported"); return; }
+    if (!recognizer) {
+      if (!speechOnline.checked) { finishSpeech(session, "speechConsent"); return; }
+      recognizer = openRecognizer(Speech, false);
+    }
     recognizer.lang = speechLanguage;
     recognizer.continuous = false;
-    recognizer.interimResults = false;
+    recognizer.interimResults = true;
     recognizer.onstart = () => {
       if (speechSession !== session || speechStatus === "speechFinishing") return;
       speechStatus = "speechListening";
@@ -1042,7 +1139,8 @@ talk.addEventListener("click", async () => {
     };
     recognizer.onresult = event => {
       if (speechSession !== session || !canDictate()) return;
-      session.transcript = Array.from(event.results).filter(r => r.isFinal).map(r => r[0].transcript.trim()).filter(Boolean).join(" ");
+      session.transcript = spokenText(event.results);
+      renderSpeech();
     };
     recognizer.onend = () => finishSpeech(session);
     recognizer.onerror = event => finishSpeech(session, speechError(event.error));
@@ -1051,6 +1149,38 @@ talk.addEventListener("click", async () => {
     recognizer.start();
     renderForm();
   } catch (error) { finishSpeech(session, speechError(error.name)); }
+}
+
+function stopSpeech() {
+  const session = speechSession;
+  speechStatus = "speechFinishing";
+  renderForm();
+  try { session.recognizer.stop(); }
+  catch (error) { finishSpeech(session, speechError(error.name)); return; }
+  // Safari sometimes never says that it has stopped. Keep the words so far.
+  setTimeout(() => {
+    if (speechSession !== session) return;
+    finishSpeech(session);
+    try { session.recognizer.abort(); } catch { /* It had ended. */ }
+  }, 4000);
+}
+
+talk.addEventListener("click", () => {
+  if (talk.disabled || !canDictate()) return;
+  if (speechSession?.recognizer) return stopSpeech();
+  return startSpeech();
+});
+speechAllow.addEventListener("click", () => {
+  if (speechAllow.disabled || !canDictate() || speechSession) return;
+  setSpeechOnline(true);
+  return startSpeech();
+});
+speechShortcut.addEventListener("click", () => {
+  if (shareSetup.hidden) return;
+  navigation.showSettings();
+  shareSetup.open = true;
+  shareSetup.scrollIntoView?.({ block: "start" });
+  return prepareShare();
 });
 composerNode("speech-keyboard").addEventListener("click", () => {
   if (composerNode("speech-keyboard").disabled) return;
@@ -1259,29 +1389,37 @@ let shareRevision = 0;
 function clearShareDetails() {
   shareRevision++;
   shareSettings.hidden = true;
-  shareLink.value = shareURL.value = shareAuth.value = "";
+  shareLink.value = shareURL.value = shareDictation.value = shareAuth.value = "";
   showShareStatus("");
 }
 
-async function prepareShare() {
+// Without a choice, this shows the code that the phone has.
+async function prepareShare(lasting) {
   const pairedToken = token;
   if (!pairedToken || sharePrepare.disabled || shareSetup.hidden) return;
   const revision = shareRevision;
-  sharePrepare.disabled = true;
+  sharePrepare.disabled = shareLasting.disabled = true;
   showShareStatus("");
   try {
-    const { status, data } = await request("/api/share/link", {});
+    const { status, data } = await request("/api/share/link", lasting === undefined ? {} : { lasting });
     if (revision !== shareRevision || token !== pairedToken || shareSetup.hidden) return;
     if (status !== 200 || typeof data.link !== "string" || typeof data.url !== "string" ||
-        typeof data.authorization !== "string") throw new Error("Share setup failed");
+        typeof data.dictation !== "string" || typeof data.authorization !== "string") throw new Error("Share setup failed");
     shareLink.value = data.link;
     shareURL.value = data.url;
+    shareDictation.value = data.dictation;
     shareAuth.value = data.authorization;
+    shareLasting.checked = data.lasting === true;
+    document.querySelector("#share-lasting-setting").hidden = data.canLast !== true;
+    document.querySelector("#share-session-hint").hidden = data.lasting === true;
     shareSettings.hidden = false;
   } catch {
-    if (revision === shareRevision && token === pairedToken) showShareStatus("shareFailed");
+    if (revision === shareRevision && token === pairedToken) {
+      if (lasting !== undefined) shareLasting.checked = !lasting; // The old code still works.
+      showShareStatus("shareFailed");
+    }
   } finally {
-    sharePrepare.disabled = false;
+    sharePrepare.disabled = shareLasting.disabled = false;
   }
 }
 
@@ -1656,7 +1794,8 @@ vocabularyApply.addEventListener("click", applyVocabulary);
 vocabularyUndoButton.addEventListener("click", undoVocabulary);
 vocabularySave.addEventListener("click", saveVocabulary);
 cleanupEnabled.addEventListener("change", changeCleanup);
-sharePrepare.addEventListener("click", prepareShare);
+sharePrepare.addEventListener("click", () => prepareShare());
+shareLasting.addEventListener("change", () => prepareShare(shareLasting.checked));
 shareSetup.addEventListener("toggle", () => { if (!shareSetup.open) clearShareDetails(); });
 document.querySelector("#phone-settings").addEventListener("close", clearShareDetails);
 document.querySelector("#phone-settings").addEventListener("close", renderSpeech);

@@ -228,6 +228,8 @@ Create rules under **Alerts & automation** and choose how long a condition must 
 2. On the phone, open **Text** and type, paste or dictate.
 3. Check the draft and tap **Send**.
 
+**Dictate with one tap.** Tap **Dictate**, speak, and tap **Send**. Browsers open the microphone only on an HTTPS page, so this works at pc.stathop.cc and with [your own certificate](#privacy-and-security), but not on the default HTTP page. The first time, StatHop asks before the browser sends your voice to the service of its maker. On an iPhone, a [shortcut](docs/advanced.md#dictate-with-an-iphone-shortcut) also works at home over HTTP, without opening the page.
+
 On Windows you can also send the text to the clipboard or save it in the inbox. To translate a draft before sending, connect a local [LibreTranslate server](docs/advanced.md#translate-before-typing).
 
 ### Files
@@ -478,13 +480,14 @@ DNS filtering cannot remove ads served from the same domain as the content, incl
 - **Linked computers trust each other only after you typed 6 digits** that one of them shows for 2 minutes. A wrong digit replaces all of them, and a request ends after 3 mistakes. StatHop shows digits, and can be found by unknown computers, only while its window is open. Messages between linked computers are encrypted, and a recorded message does not work again.
 - **Approving AI tools from the phone is off** until you switch on the tool and the phone. Commands do not appear in the activity log.
 - Never share a pairing link. It gives access to your computer until it is used or expires.
+- **A lasting code for shortcuts is off** until you switch it on in the phone's settings. It only types text on one line at the cursor and never presses Enter. Over HTTP, someone who can watch your Wi-Fi network could take it. It ends when you switch it off or remove the phone from the PC. **Disconnect** on the PC only pauses it, until the phone connects again or StatHop restarts.
 - You can change a phone's permissions, disconnect it, or use **Revoke all devices** to remove every phone at once.
 - **Hide personal details on the phone** keeps the PC name, AI plans, email addresses and the titles of events and reminders off the phone.
 - **Lock the window when you are away** asks for Windows Hello, a PIN or your Windows password before StatHop opens again. It hides the window from people at your desk. It does not protect files in your Windows account.
 - Reminders and countdowns that you add on the phone are saved on the PC. Notifications appear on the PC, and on the phone while StatHop is open there.
 - StatHop backs up its settings and reminders every day and keeps 14 copies on the PC. They contain no keys, passwords or paired phones.
 - The activity log stays on the PC. It does not contain text, file names, links or pairing codes.
-- Some features contact outside services: weather (Open-Meteo), market prices (Binance, and DNSE and Alpaca if you add a key, only while someone looks at them; they receive the symbols you follow), update checks and downloads (GitHub), the websites you add as shortcuts (to get their icon), and any AI, calendar or CI source you connect. Your phone's keyboard may use the internet for dictation.
+- Some features contact outside services: weather (Open-Meteo), market prices (Binance, and DNSE and Alpaca if you add a key, only while someone looks at them; they receive the symbols you follow), update checks and downloads (GitHub), the websites you add as shortcuts (to get their icon), and any AI, calendar or CI source you connect. Your phone's keyboard may use the internet for dictation. If you agree to **Online speech recognition**, the **Dictate** button sends your voice from the browser to the service of its maker, such as Google or Apple. StatHop does not receive the sound.
 
 ![Settings page with general, phone appearance, security, backup, file, ad filtering and update options](docs/images/screens/pc-settings.png)
 

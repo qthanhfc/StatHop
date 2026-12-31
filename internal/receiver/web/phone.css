@@ -348,7 +348,7 @@ html[data-trackpad-expanded="true"] #trackpad-area {
 .settings-language { border-radius: 12px 12px 0 0; }
 .screen-awake-setting { border-top: 0; border-radius: 0 0 12px 12px; }
 .speech-setting { margin-top: 12px; border-top: 1px solid var(--line); border-radius: 12px; }
-#speech-tools-hint { margin-inline: 4px; }
+#speech-tools-hint, #speech-online-hint { margin-inline: 4px; }
 .settings-language .language { min-height: 44px; }
 .screen-awake-setting input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 #settings-connection { margin: 0 0 12px; padding: 12px; border-radius: 10px; background: var(--quiet); overflow-wrap: anywhere; }
@@ -971,6 +971,15 @@ html[data-draft-keyboard="true"] #draft { min-height: 105px; height: 105px; }
   background: var(--quiet);
   white-space: nowrap;
 }
+
+.share-lasting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+.share-lasting input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 
 .shortcut-guide {
   margin-top: 16px;

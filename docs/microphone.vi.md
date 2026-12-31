@@ -17,7 +17,17 @@ Không cần HTTPS, chứng chỉ cài trên điện thoại hay cloud. Âm than
 
 - Trong app Android hoặc iPhone, mở mục **Văn bản** và bấm **Nói**. Micro tự bắt đầu sau khi cấp quyền; chữ xuất hiện trong bản nháp, không tự gửi. Chỉ dùng bộ nhận dạng ngoại tuyến của thiết bị; cần thiết bị có gói tiếng Việt ngoại tuyến (Android 12 trở lên).
 - Để gửi, dùng **liên kết chia sẻ văn bản** được tạo trong StatHop, không dùng liên kết mic. Trên Android lưu liên kết ở màn hình chính của app. Trên iPhone dán liên kết vào mục Văn bản. Khi dùng HTTP LAN cho gửi chữ theo luồng chia sẻ cũ, chữ không được mã hóa như luồng mic; chỉ dùng mạng tin cậy.
-- Nút **Nói** trên web dùng nhận dạng ngoại tuyến khi trình duyệt hỗ trợ. Khi thiếu hỗ trợ, **Mở StatHop Mic** đưa bạn đến mục Văn bản nếu app đã cài. Bạn có thể sao chép bản nháp từ app rồi dán lại vào tab Văn bản để dùng các công cụ chỉnh sửa trên web.
+- Nút **Nói** trên web dùng nhận dạng ngoại tuyến khi trình duyệt hỗ trợ. Nếu không có, trang hỏi bạn một lần trước khi trình duyệt gửi giọng nói tới dịch vụ của hãng (như Google hoặc Apple). Đổi lựa chọn này trong **Cài đặt → Nhận dạng giọng nói qua mạng**. StatHop không nhận âm thanh.
+- Trình duyệt chỉ mở micro cho trang HTTPS, như pc.stathop.cc hoặc khi bạn đã cài chứng chỉ riêng. Trên trang HTTP mặc định, iPhone dùng **Phím tắt để nói** (mục 3), còn Android có nút **Mở StatHop Mic** nếu app đã cài. Bạn có thể sao chép bản nháp từ app rồi dán lại vào tab Văn bản để dùng các công cụ chỉnh sửa trên web.
+
+## 3. Nói vào máy tính bằng Phím tắt iPhone
+
+Bấm một lần, nói, chữ vào thẳng con trỏ trên PC. Không cần mở trang StatHop, dùng được cả khi trang chạy HTTP.
+
+1. Trên trang StatHop của iPhone đã ghép đôi, mở **Cài đặt → Thiết lập gửi từ ứng dụng khác → Hiện thông tin kết nối** và bật **Giữ mã dùng lâu dài**.
+2. Làm theo ba bước trong mục **Nói vào máy tính bằng một lần bấm**, rồi gán Phím tắt cho nút Tác vụ, Chạm vào mặt sau hoặc Màn hình chính.
+
+Mã chỉ chèn chữ trên một dòng, không nhấn Enter. Mã còn dùng được sau khi phiên kết thúc hoặc StatHop khởi động lại, và hết hiệu lực khi bạn tắt mục này hoặc gỡ điện thoại trên PC. Nút ngắt kết nối trên PC chỉ tạm ngừng mã, cho tới khi điện thoại kết nối lại hoặc StatHop khởi động lại. Qua HTTP, người theo dõi được mạng Wi-Fi có thể lấy mã, nên chỉ bật trong mạng bạn tin cậy.
 
 ## Bản cài thử
 

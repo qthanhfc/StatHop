@@ -185,6 +185,7 @@ type Server struct {
 	phoneLatency phoneLatencyProbe
 	sessions     map[string]*phoneSession
 	shares       map[string]*phoneSession
+	lasting      map[string]*phoneSession // senders with a lasting code, by the key of the phone
 	proofs       map[string]rememberProof
 	pausedPhones map[string]bool
 	recent       *recentInsertion
@@ -333,6 +334,7 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 		mux:       http.NewServeMux(),
 		sessions:  make(map[string]*phoneSession),
 		shares:    make(map[string]*phoneSession),
+		lasting:   make(map[string]*phoneSession),
 	}
 	server.mux.HandleFunc("GET /{$}", asset("text/html; charset=utf-8", []byte(ui.Released(string(phonePage)))))
 	server.mux.HandleFunc("GET /phone.css", asset("text/css; charset=utf-8", phoneStyle))
@@ -396,6 +398,7 @@ func newServer(address, name string, deliver func(string) Delivery, paired func(
 	server.mux.HandleFunc("POST /api/share/link", server.makeShareLink)
 	server.mux.HandleFunc("GET /api/share", server.shareInfo)
 	server.mux.HandleFunc("POST /api/share", server.shareText)
+	server.mux.HandleFunc("POST /api/share/dictation", server.shareDictation)
 	return server
 }
 
@@ -514,6 +517,7 @@ func (s *Server) Disconnect(id uint64) {
 				}
 				s.pausedPhones[session.rememberedKey] = true
 				s.clearRememberProofs(session.rememberedKey)
+				s.endLastingShareLocked(session.rememberedKey)
 			}
 			s.revokeLocked(token, session)
 			return
@@ -535,6 +539,9 @@ func (s *Server) RevokeAll() error {
 	}
 	clear(s.pausedPhones)
 	clear(s.proofs)
+	for key := range s.lasting {
+		s.endLastingShareLocked(key)
+	}
 	for token, phone := range s.sessions {
 		s.revokeLocked(token, phone)
 	}
@@ -550,6 +557,9 @@ func (s *Server) Close() {
 	s.endScreen(nil, screenStopped)
 	for token, session := range s.sessions {
 		s.revokeLocked(token, session)
+	}
+	for key := range s.lasting {
+		s.endLastingShareLocked(key)
 	}
 	clear(s.sessions)
 	clear(s.shares)

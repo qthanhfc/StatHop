@@ -32,6 +32,10 @@ type RememberedPhone struct {
 	// Screen is set for a phone that may view the PC screen without a question:
 	// "view" or "control".
 	Screen string `json:"screen,omitempty"`
+	// Share is the sealed code with which other apps on the phone, such as
+	// Shortcuts, send text after the session has ended. The phone asked for it.
+	Share      string `json:"share,omitempty"`
+	shareToken string // Share, opened
 }
 
 func (p RememberedPhone) Name(english bool) string {
@@ -102,6 +106,11 @@ func openRememberedPhones(path string) (*RememberedPhones, error) {
 		keys[phone.Key] = true
 		if phone.Layout != nil && (phone.Layout.Revision <= 0 || phone.Layout.Draft.Validate() != nil) {
 			store.state.Phones[i].Layout = nil
+		}
+		// A code from another Windows account cannot be opened. The phone then
+		// has to ask for a new one.
+		if store.state.Phones[i].shareToken = openShare(phone.Share); store.state.Phones[i].shareToken == "" {
+			store.state.Phones[i].Share = ""
 		}
 	}
 	if !store.state.DashboardAccessMigrated {
@@ -235,6 +244,62 @@ func (s *RememberedPhones) saveControlAccess(key string, rights Access) error {
 func (s *RememberedPhones) screenTrust(key string) (trusted, control bool) {
 	phone, _ := s.phone(key)
 	return phone.Screen != "", phone.Screen == "control"
+}
+
+// sharedBy finds the phone that has this lasting code.
+func (s *RememberedPhones) sharedBy(token string) (RememberedPhone, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, phone := range s.state.Phones {
+		if sameSecret(phone.shareToken, token) {
+			return phone, true
+		}
+	}
+	return RememberedPhone{}, false
+}
+
+func openShare(sealed string) string {
+	data, err := base64.StdEncoding.DecodeString(sealed)
+	if err != nil || len(data) == 0 {
+		return ""
+	}
+	token, err := unprotectLANKey(data)
+	if err != nil || !shareCode.Match(token) {
+		return ""
+	}
+	return string(token)
+}
+
+// setShare replaces the lasting code of the phone. An empty one only ends it.
+func (s *RememberedPhones) setShare(key, token string) error {
+	sealed := ""
+	if token != "" {
+		data, err := protectLANKey([]byte(token))
+		if err != nil {
+			return err
+		}
+		sealed = base64.StdEncoding.EncodeToString(data)
+	}
+	return s.set(key, func(phone *RememberedPhone) { phone.Share, phone.shareToken = sealed, token })
+}
+
+func (s *RememberedPhones) set(key string, change func(*RememberedPhone)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.state
+	next.Phones = slices.Clone(next.Phones)
+	for i := range next.Phones {
+		if next.Phones[i].Key == key {
+			change(&next.Phones[i])
+			return s.save(next)
+		}
+	}
+	return ErrDeviceNotFound
+}
+
+// TrustScreen chooses whether the phone may use the PC screen without a question.
+func (s *RememberedPhones) TrustScreen(key string, trusted bool) error {
+	return s.trustScreen(key, trusted, trusted)
 }
 
 func (s *RememberedPhones) trustScreen(key string, trusted, control bool) error {

@@ -2300,6 +2300,7 @@ test("share setup uses the paired session and clears credentials after disconnec
   const details = {
     link: "http://192.168.1.90:32145/#svs_share",
     url: "http://192.168.1.90:32145/api/share",
+    dictation: "http://192.168.1.90:32145/api/share/dictation",
     authorization: "Bearer svs_share",
   };
   const phone = loadPhone((path, options) => {
@@ -2317,7 +2318,9 @@ test("share setup uses the paired session and clears credentials after disconnec
   assert.equal(phone["share-settings"].hidden, false);
   assert.equal(phone["share-link"].value, details.link);
   assert.equal(phone["share-url"].value, details.url);
+  assert.equal(phone["share-dictation"].value, details.dictation);
   assert.equal(phone["share-auth"].value, details.authorization);
+  assert.equal(phone["share-lasting-setting"].hidden, true, "A phone that is not remembered cannot have a lasting code");
 
   active = false;
   phone.checkConnection();
@@ -2341,6 +2344,38 @@ test("closing PC settings clears sharing details even if a pending response arri
   assert.equal(phone["share-prepare"].disabled, false);
 });
 
+test("a remembered phone can switch its lasting code on and off", async () => {
+  const asked = [];
+  let fail = false;
+  const phone = loadPhone((path, options) => {
+    if (path === "/api/session") return session(1);
+    const input = JSON.parse(options.body);
+    asked.push(input);
+    if (fail) return response({ error: "share_unavailable" }, 500);
+    const code = input.lasting ? "svs_lasting" : "svs_session";
+    return response({ link: "l", url: "u", dictation: "d", authorization: "Bearer " + code, canLast: true, lasting: input.lasting === true });
+  }, pairedStorage());
+  await phone.ready;
+  await phone["share-prepare"].dispatch("click");
+  assert.equal(phone["share-lasting-setting"].hidden, false);
+  assert.equal(phone["share-lasting"].checked, false);
+  assert.equal(phone["share-session-hint"].hidden, false);
+  phone["share-lasting"].checked = true;
+  await phone["share-lasting"].dispatch("change");
+  assert.equal(phone["share-auth"].value, "Bearer svs_lasting");
+  assert.equal(phone["share-session-hint"].hidden, true);
+  fail = true;
+  phone["share-lasting"].checked = false;
+  await phone["share-lasting"].dispatch("change");
+  assert.equal(phone["share-lasting"].checked, true, "The code still works when the PC could not end it");
+  assert.match(phone["share-status"].textContent, /Hãy thử lại/);
+  fail = false;
+  phone["share-lasting"].checked = false;
+  await phone["share-lasting"].dispatch("change");
+  assert.equal(phone["share-auth"].value, "Bearer svs_session");
+  assert.deepEqual(asked, [{}, { lasting: true }, { lasting: false }, { lasting: false }]);
+});
+
 for (const { name, browser, android, iphone } of [
   { name: "iPhone Safari", browser: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" }, android: false, iphone: true },
   { name: "iPad Safari", browser: { userAgent: "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)" }, android: false, iphone: true },
@@ -2361,6 +2396,7 @@ test("switching language updates the iPhone guide while keeping credentials and 
   const details = {
     link: "http://192.168.1.90:32145/#svs_share",
     url: "http://192.168.1.90:32145/api/share",
+    dictation: "http://192.168.1.90:32145/api/share/dictation",
     authorization: "Bearer svs_share",
   };
   const phone = loadPhone((path) => path === "/api/session" ? session(1) : response(details),
@@ -4101,18 +4137,128 @@ test("Talk starts only offline Vietnamese recognition and keeps the keyboard clo
   assert.equal(phone["sv-talk"]["aria-pressed"],"false");
 });
 
-test("Talk does not use cloud recognition or pop open the keyboard when offline mode is absent", async () => {
-  class Speech { constructor(){assert.fail("must not create cloud speech");} }
-  const phone=loadPhone(async()=>response({name:"PC",next:1}),pairedStorage(),new Map(),{SpeechRecognition:Speech});
+test("Talk asks once before it uses online recognition, and does not pop open the keyboard", async () => {
+  const engines = [], preferences = new Map();
+  // Safari has no available() and only listens when start() comes in the turn of the tap.
+  class Speech {
+    constructor() { engines.push(this); }
+    start() { this.started = true; this.onstart(); }
+    stop() { this.onend(); }
+    abort() {}
+  }
+  const browser = { SpeechRecognition: Speech, isSecureContext: true, userAgent: "iPhone" };
+  const phone = loadPhone(async () => response({ name: "PC", next: 1 }), pairedStorage(), preferences, browser);
   await phone.ready;
   const initialFocus = phone.draft.focusCount;
   await phone["sv-talk"].dispatch("click");
-  assert.equal(phone.draft.focusCount,initialFocus);
-  assert.notEqual(phone.document.activeElement,phone.draft);
-  assert.match(phone["sv-speech-status"].textContent,/ngoại tuyến/);
-  assert.equal(phone["sv-speech-keyboard"].hidden,false);
-  phone["sv-speech-keyboard"].dispatch("click");
-  assert.equal(phone.document.activeElement,phone.draft);
+  assert.equal(engines.length, 0, "No voice may leave the phone before the person agrees");
+  assert.match(phone["sv-speech-status"].textContent, /Google hoặc Apple/);
+  assert.equal(phone["sv-speech-allow"].hidden, false);
+  assert.equal(phone["sv-speech-keyboard"].hidden, false);
+  assert.equal(phone["sv-speech-shortcut"].hidden, true);
+  assert.equal(phone.draft.focusCount, initialFocus);
+
+  phone["sv-speech-allow"].dispatch("click");
+  assert.equal(engines[0]?.started, true, "Listening must start in the same turn as the tap");
+  assert.equal(engines[0].lang, "vi-VN");
+  assert.equal(engines[0].processLocally, undefined);
+  assert.equal(phone["sv-speech-allow"].hidden, true);
+  assert.equal(phone["speech-online"].checked, true);
+  engines[0].onresult({ results: [Object.assign([{ transcript: "xin chào" }], { isFinal: false })] });
+  assert.equal(phone["sv-speech-words"].textContent, "xin chào");
+  assert.equal(phone.draft.value, "");
+  engines[0].onend();
+  assert.equal(phone.draft.value, "xin chào");
+  assert.equal(phone["sv-speech-words"].hidden, true);
+  assert.equal(phone.draft.focusCount, initialFocus);
+
+  const again = loadPhone(async () => response({ name: "PC", next: 1 }), pairedStorage(), preferences, browser);
+  await again.ready;
+  again["sv-talk"].dispatch("click");
+  assert.equal(engines[1]?.started, true, "The next visit needs only one tap");
+  again["speech-online"].checked = false;
+  again["speech-online"].dispatch("change");
+  engines[1].onend();
+  await again["sv-talk"].dispatch("click");
+  assert.equal(engines.length, 2, "Switching it off asks again");
+  again["sv-speech-keyboard"].dispatch("click");
+  assert.equal(again.document.activeElement, again.draft);
+});
+
+test("Talk asks before it goes online when only the offline language is missing", async () => {
+  const engines = [];
+  class Speech {
+    constructor() { engines.push(this); }
+    processLocally = false;
+    static async available() { return "downloadable"; }
+    start() { this.onstart(); }
+  }
+  const phone = loadPhone(() => session(1), pairedStorage(), new Map(), { SpeechRecognition: Speech });
+  await phone.ready;
+  await phone["sv-talk"].dispatch("click");
+  assert.equal(engines.length, 0);
+  await phone["sv-speech-allow"].dispatch("click");
+  assert.equal(engines.length, 1);
+  assert.equal(engines[0].processLocally, false);
+  assert.match(phone["sv-speech-status"].textContent, /Đang nghe/);
+});
+
+test("Talk on an HTTP page names what works there instead of opening the keyboard", async () => {
+  class Speech {
+    start() { this.onerror({ error: "not-allowed" }); }
+    abort() {}
+  }
+  const agreed = () => new Map([["stathop-speech-online", "on"]]);
+  const android = loadPhone(() => session(1), pairedStorage(), agreed(), {
+    SpeechRecognition: class { constructor() { assert.fail("Chrome cannot listen on this page"); } },
+    isSecureContext: false, userAgent: "Mozilla/5.0 (Linux; Android 15) Chrome/130.0 Mobile" });
+  await android.ready;
+  const initialFocus = android.draft.focusCount;
+  await android["sv-talk"].dispatch("click");
+  assert.match(android["sv-speech-status"].textContent, /Trang HTTP/);
+  assert.equal(android["sv-speech-app"].hidden, false);
+  assert.equal(android["sv-speech-shortcut"].hidden, true);
+  assert.equal(android.draft.focusCount, initialFocus);
+
+  const paths = [];
+  const iphone = loadPhone(path => {
+    paths.push(path);
+    return path === "/api/session" ? session(1) :
+      response({ link: "l", url: "u", dictation: "d", authorization: "Bearer a", canLast: true });
+  }, pairedStorage(), agreed(), { SpeechRecognition: Speech, isSecureContext: false, userAgent: "iPhone" });
+  await iphone.ready;
+  await iphone["sv-talk"].dispatch("click");
+  assert.match(iphone["sv-speech-status"].textContent, /Phím tắt/);
+  assert.equal(iphone["sv-speech-app"].hidden, true);
+  assert.equal(iphone["sv-speech-shortcut"].hidden, false);
+  await iphone["sv-speech-shortcut"].dispatch("click");
+  assert.equal(iphone["phone-settings"].open, true);
+  assert.equal(iphone["share-setup"].open, true);
+  assert.equal(iphone["share-dictation"].value, "d");
+  assert.equal(paths.at(-1), "/api/share/link");
+});
+
+test("Talk joins what the browser repeats and keeps the words when it never says that it stopped", async () => {
+  let engine, late, aborts = 0;
+  class Speech {
+    start() { engine = this; this.onstart(); }
+    stop() {}
+    abort() { aborts++; }
+  }
+  const phone = loadPhone(() => session(1), pairedStorage(), new Map([["stathop-speech-online", "on"]]),
+    { SpeechRecognition: Speech, setTimeout: (callback, wait) => { if (wait === 4000) late = callback; } });
+  await phone.ready;
+  await phone["sv-talk"].dispatch("click");
+  const said = text => Object.assign([{ transcript: text }], { isFinal: true });
+  engine.onresult({ results: [said("mở"), said("Mở tệp"), said("mở tệp này"), said("rồi lưu")] });
+  await phone["sv-talk"].dispatch("click");
+  assert.equal(phone.draft.value, "");
+  late();
+  assert.equal(phone.draft.value, "mở tệp này rồi lưu");
+  assert.equal(aborts, 1);
+  assert.equal(phone["sv-talk"].disabled, false);
+  late();
+  assert.equal(phone.draft.value, "mở tệp này rồi lưu");
 });
 
 test("Talk explains denied microphone access and ignores a transcript after leaving the page", async () => {

@@ -113,8 +113,11 @@
         <div id="sv-tip" role="status" hidden></div>
         <div id="sv-speech-feedback" hidden>
           <p id="sv-speech-status" role="status"></p>
+          <button id="sv-speech-allow" class="sv-key" type="button" hidden>Agree and dictate</button>
+          <button id="sv-speech-shortcut" class="sv-key" type="button" hidden>Set up a dictation shortcut</button>
           <a id="sv-speech-app" class="sv-key" href="svmic://dictate" hidden>Open StatHop Mic (experimental)</a>
           <button id="sv-speech-keyboard" class="sv-key" type="button" hidden>Use keyboard</button>
+          <p id="sv-speech-words" aria-hidden="true" hidden></p>
         </div>
       </section>
       <section class="sv-card sv-delivery" id="sv-delivery" aria-label="Translate and send">
@@ -985,13 +988,18 @@
       <input id="speech-tools" type="checkbox" aria-describedby="speech-tools-hint">
     </label>
     <p id="speech-tools-hint" class="hint" data-text="speechToolsHint">Show speech cleanup and quick edits in Text.</p>
+    <label class="screen-awake-setting speech-setting" for="speech-online">
+      <span data-text="speechOnline">Online speech recognition</span>
+      <input id="speech-online" type="checkbox" aria-describedby="speech-online-hint">
+    </label>
+    <p id="speech-online-hint" class="hint" data-text="speechOnlineHint">Let Dictate use the browser's service (such as Google or Apple) when the phone has no offline recognition. StatHop does not receive the sound.</p>
     <details class="share-setup vocabulary-settings">
       <summary data-text="vocabularyTitle">Vietnamese–English vocabulary</summary>
       <p class="hint" data-text="vocabularyHint">Add the spelling your keyboard produces and the spelling you want to suggest corrections before sending. For example: type script =&gt; TypeScript. Use one pair per line; leave the dictionary empty to turn suggestions off.</p>
       <label for="vocabulary-entries" data-text="vocabularyEntries">Recognized text =&gt; Desired spelling</label>
       <textarea id="vocabulary-entries" rows="6" maxlength="8192" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <button id="vocabulary-save" class="reconnect" type="button" data-text="vocabularySave">Save dictionary</button>
-      <p class="hint" data-text="vocabularyStorage">The dictionary is saved in this browser for the current StatHop address. Speech recognition is still handled by your phone's keyboard.</p>
+      <p class="hint" data-text="vocabularyStorage">The dictionary is saved in this browser for the current StatHop address. It suggests corrections to the draft and does not change speech recognition.</p>
       <p id="vocabulary-status" class="message" role="status"></p>
     </details>
     <details class="share-setup" id="share-setup" hidden>
@@ -999,6 +1007,13 @@
       <p class="hint" data-text="shareHint">Set up once for this pairing session. Keep the connection details private.</p>
       <button class="reconnect" id="share-prepare" type="button" data-text="sharePrepare">Show connection details</button>
       <div class="share-settings" id="share-settings" hidden>
+        <div id="share-lasting-setting" hidden>
+          <label class="share-lasting" for="share-lasting">
+            <span data-text="shareLasting">Keep a lasting code</span>
+            <input id="share-lasting" type="checkbox" aria-describedby="share-lasting-hint">
+          </label>
+          <p class="hint" id="share-lasting-hint" data-text="shareLastingHint">The code still works after the session ends or StatHop restarts. It only types text on one line and never presses Enter. Over HTTP, someone who can watch the Wi-Fi network could take the code, so use it only on a network you trust. Switch this off to end the code; switching it on again makes a new one.</p>
+        </div>
         <div id="share-android">
           <p class="hint" data-text="shareAndroidGuide">Paste this link into the Android StatHop app and select Save connection. Select text in another app, then choose Share → Send to StatHop.</p>
           <label for="share-link" data-text="shareAndroid">Android · Connection link</label>
@@ -1008,19 +1023,33 @@
           </div>
         </div>
         <div id="share-iphone">
-          <p class="hint" data-text="shareAppleGuide">Leave this page open when switching to Shortcuts. Copy the two values below one at a time for step 2.</p>
-          <label for="share-url" data-text="shareURL">iPhone · Shortcuts URL</label>
-          <div class="share-copy">
-            <input id="share-url" type="text" readonly>
-            <button type="button" data-copy="share-url" data-text="shareCopy">Copy</button>
-          </div>
+          <p class="hint" data-text="shareAppleGuide">Leave this page open when switching to Shortcuts. Both shortcuts below use this Authorization value.</p>
           <label for="share-auth">iPhone · Authorization</label>
           <div class="share-copy">
             <input id="share-auth" type="text" autocomplete="off" spellcheck="false" readonly>
             <button type="button" data-copy="share-auth" data-text="shareCopy">Copy</button>
           </div>
+          <div class="shortcut-guide" aria-labelledby="talk-title">
+            <h2 id="talk-title" data-text="talkTitle">Dictate to the computer with one press</h2>
+            <label for="share-dictation" data-text="shareDictation">iPhone · Dictation URL</label>
+            <div class="share-copy">
+              <input id="share-dictation" type="text" readonly>
+              <button type="button" data-copy="share-dictation" data-text="shareCopy">Copy</button>
+            </div>
+            <ol>
+              <li data-text="talkCreate">Open Shortcuts, tap + and name the shortcut “Dictate to StatHop”. Add Dictate Text, choose your language and stop listening after a pause.</li>
+              <li data-text="talkRequest">Add Get Contents of URL and paste the dictation URL above. Under Show More, set the method to POST and add an Authorization header with the full Authorization value above, including Bearer. Set the request body to JSON, add a text field named text, choose Dictated Text and type a space after it.</li>
+              <li data-text="talkMessage">Add Get Dictionary Value to read messageEn, then pass it to Show Notification.</li>
+            </ol>
+            <p class="hint" data-text="talkUse">Place the cursor in the destination field on your computer, run the shortcut and speak. Assign it to the Action button, Back Tap or the Home Screen to need only one press. The first time, let Shortcuts use the microphone and the local network.</p>
+          </div>
           <div class="shortcut-guide" aria-labelledby="shortcut-title">
-            <h2 id="shortcut-title" data-text="shortcutTitle">Create an iPhone shortcut</h2>
+            <h2 id="shortcut-title" data-text="shortcutTitle">Send text from other apps</h2>
+            <label for="share-url" data-text="shareURL">iPhone · Shortcuts URL</label>
+            <div class="share-copy">
+              <input id="share-url" type="text" readonly>
+              <button type="button" data-copy="share-url" data-text="shareCopy">Copy</button>
+            </div>
             <ol>
               <li data-text="shortcutCreate">Open Shortcuts, tap + and name the shortcut “Send to StatHop”. Enable Show in Share Sheet and keep only Text as the input type.</li>
               <li data-text="shortcutValues">Add two Text actions. Paste the Shortcuts URL above into the first and the full Authorization value, including Bearer, into the second. Use their outputs as the URL and Authorization variables in the following steps.</li>
@@ -1029,7 +1058,7 @@
               <li data-text="shortcutConfirm">Read receipt from the same POST result in step 3. Add If receipt has any value. Inside it, add Get Contents of URL with the same URL, POST and Authorization header. Set the body to JSON and add a text field named confirm with receipt as its value to acknowledge the result.</li>
             </ol>
             <p class="hint" data-text="shortcutUse">To use it, place the cursor in the destination field on your computer. On iPhone, select text in an app, then choose Share → Send to StatHop.</p>
-            <p class="hint" data-text="shortcutSession">After disconnecting the phone or restarting StatHop on your computer, scan a new QR code and update the two Text actions in the shortcut. If the send is unconfirmed, retry the same selection within the same pairing session.</p>
+            <p class="hint" id="share-session-hint" data-text="shortcutSession">After disconnecting the phone or restarting StatHop on your computer, scan a new QR code and update the two Text actions in the shortcut. If the send is unconfirmed, retry the same selection within the same pairing session.</p>
           </div>
         </div>
       </div>

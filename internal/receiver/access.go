@@ -162,6 +162,7 @@ func (s *Server) setDeviceAccess(id uint64, rights Access, saveControl bool) err
 				delete(s.shares, phone.share.token)
 				phone.share = nil
 			}
+			s.endLastingShareLocked(phone.rememberedKey)
 			if s.recent != nil && s.recent.state == &phone.sendState {
 				s.recent = nil
 			}

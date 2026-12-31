@@ -230,8 +230,9 @@ html[data-composer="true"] #panel-text {
 #panel-text #sv-input svg { flex:none; }
 #panel-text #sv-tools-label { overflow:hidden; text-overflow:ellipsis; }
 #panel-text #sv-speech-feedback { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-#panel-text #sv-speech-status { flex:1 1 140px; margin:0; color:var(--sv-detail); font:12px/1.45 var(--sv-ui); }
-#panel-text #sv-speech-feedback[hidden], #panel-text #sv-speech-keyboard[hidden], #panel-text #sv-speech-app[hidden] { display:none; }
+#panel-text #sv-speech-status { flex:1 1 100%; margin:0; color:var(--sv-detail); font:12px/1.45 var(--sv-ui); }
+#panel-text #sv-speech-words { flex:1 1 100%; margin:0; color:var(--sv-ink); font:14px/1.5 var(--sv-ui); overflow-wrap:anywhere; }
+#panel-text #sv-speech-feedback[hidden], #panel-text #sv-speech-feedback > [hidden] { display:none; }
 #panel-text #sv-speech-app { text-decoration:none; }
 #draft-tools { --ink:var(--sv-ink); --muted:var(--sv-muted); --line:var(--sv-line); --line-strong:var(--c-line-strong);
   --quiet:var(--c-sunken); --canvas:var(--sv-card); --blue-ink:var(--sv-accent); --blue-light:var(--sv-selected); color-scheme: var(--c-scheme); }
