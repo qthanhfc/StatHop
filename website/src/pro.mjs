@@ -104,7 +104,7 @@ export const pro = {
     terms: {
       h2: "Before you buy",
       items: [
-        ["How to buy", `At <a href="${pay}?lang=en">pay.stathop.cc</a>, enter the email that you want to use for Pro and pay by card. Polar sells StatHop Pro outside Vietnam, takes the payment, and may add the sales tax of your country. In Vietnam you can also scan a QR code and pay by bank transfer. Pro opens by itself when the payment arrives, and the days that are left of your trial are added. If something is wrong, write to <a href="mailto:${mail}">${mail}</a>.`],
+        ["How to buy", `In StatHop, open Settings, StatHop Pro and choose Buy Pro for 1 year. Or go to <a href="${pay}?lang=en">pay.stathop.cc</a> and enter the email that you want to use for Pro. Polar sells StatHop Pro outside Vietnam, takes the payment, and may add the sales tax of your country. In Vietnam you can also scan a QR code and pay by bank transfer. Pro opens by itself when the payment arrives, and the days that are left of your trial are added. If something is wrong, write to <a href="mailto:${mail}">${mail}</a>.`],
         ["No refunds", "We do not give money back after a purchase. That is why you can try everything for 14 days first. Rights that the law of your country gives to buyers stay as they are, and Polar can refund a card payment under its own rules. Pro ends when a payment is refunded."],
         ["When the year ends", "Pro works for 7 more days, then the Pro features stop. The free part, your settings and your linked computers stay. Nothing is charged again."],
         ["Fair use", "From other networks, each computer can move 60 GB a month. In the same Wi-Fi there is no limit."],
@@ -224,7 +224,7 @@ export const pro = {
     terms: {
       h2: "Trước khi mua",
       items: [
-        ["Cách mua", `Vào <a href="${pay}?lang=vi">pay.stathop.cc</a>, nhập email muốn dùng cho Pro rồi quét mã QR bằng ứng dụng ngân hàng. Tiền vào là Pro tự mở, thường trong vòng một phút, và những ngày dùng thử còn lại được cộng thêm. Ở nước ngoài, bạn trả bằng thẻ qua Polar, giá 19,9 USD, có thể cộng thêm thuế của nước bạn. Có trục trặc thì viết tới <a href="mailto:${mail}">${mail}</a>.`],
+        ["Cách mua", `Trong StatHop, mở Cài đặt, StatHop Pro, bấm Mua Pro 1 năm rồi quét mã QR bằng ứng dụng ngân hàng. Bạn cũng mua được tại <a href="${pay}?lang=vi">pay.stathop.cc</a> bằng email muốn dùng cho Pro. Tiền vào là Pro tự mở, thường trong vòng một phút, và những ngày dùng thử còn lại được cộng thêm. Ở nước ngoài, bạn trả bằng thẻ qua Polar, giá 19,9 USD, có thể cộng thêm thuế của nước bạn. Có trục trặc thì viết tới <a href="mailto:${mail}">${mail}</a>.`],
         ["Không hoàn tiền", "Chúng tôi không hoàn tiền sau khi mua. Vì vậy bạn được dùng thử đủ mọi tính năng trong 14 ngày trước khi quyết định. Các quyền mà pháp luật dành cho người mua vẫn giữ nguyên, và Polar có thể hoàn tiền thẻ theo quy định riêng của họ. Khoản nào đã hoàn thì phần Pro của khoản đó dừng."],
         ["Khi hết một năm", "Pro chạy thêm 7 ngày rồi các tính năng Pro tắt. Phần miễn phí, cài đặt và máy đã liên kết vẫn còn. Bạn không bị trừ tiền thêm."],
         ["Mức dùng hợp lý", "Khi khác mạng, mỗi máy tính truyền được 60 GB mỗi tháng. Khi cùng Wi-Fi thì không giới hạn."],

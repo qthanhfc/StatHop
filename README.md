@@ -429,7 +429,7 @@ StatHop is one app. Everything works without an account except four parts, which
 
 **Try all of it for 14 days.** Enter your email under **Settings → StatHop Pro**, then the 6 digits that arrive by email. You need no card, and nothing is charged when the trial ends. Each email and each PC can have one trial.
 
-A year costs 19.90 USD or 499,000 VND and does not renew by itself. [Buy it](https://pay.stathop.cc) with the same email. One email covers 3 PCs. To move to another PC, sign in there and choose the one it replaces.
+A year costs 19.90 USD or 499,000 VND and does not renew by itself. Buy it under **Settings → StatHop Pro**: scan a QR code with a banking app in Vietnam, or pay by card on the page of Polar. Pro switches itself on when the payment arrives. You can also [buy it in a browser](https://pay.stathop.cc) with the same email. One email covers 3 PCs. To move to another PC, sign in there and choose the one it replaces.
 
 StatHop checks Pro about once a week and works for 30 days without internet access. When a year of Pro ends, it stays open for 7 more days; a trial ends on its last day. After that only the four parts close; your links, symbols and settings stay.
 
