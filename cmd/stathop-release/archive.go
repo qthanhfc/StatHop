@@ -75,6 +75,17 @@ func get(ctx context.Context, client *http.Client, address string, limit int64, 
 	return to, err
 }
 
+// programIn is where the package for a system has its program.
+func programIn(asset string) string {
+	switch {
+	case strings.Contains(asset, "-macos-"):
+		return "StatHop.app/Contents/MacOS/stathop"
+	case strings.Contains(asset, "-linux-"):
+		return "stathop"
+	}
+	return "StatHop.exe"
+}
+
 func describe(path, tag, name string) (updates.Statement, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -89,9 +100,10 @@ func describe(path, tag, name string) (updates.Statement, error) {
 	// StatHop refuses a package without its program at the top.
 	archive, err := zip.NewReader(file, size)
 	if err == nil {
-		err = errors.New("không có StatHop.exe trong tệp ZIP")
+		program := programIn(name)
+		err = fmt.Errorf("không có %s trong tệp ZIP", program)
 		for _, entry := range archive.File {
-			if entry.Name == "StatHop.exe" {
+			if entry.Name == program {
 				err = nil
 			}
 		}

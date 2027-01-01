@@ -1,4 +1,4 @@
-// Command stathop-release signs the Windows package of a published release, so
+// Command stathop-release signs the packages of a published release, so
 // that StatHop can install it with one click. Only the maintainer uses it. The
 // private key stays on the maintainer's PC, protected by a password.
 package main
@@ -26,7 +26,7 @@ import (
 const usage = `StatHop – ký bản phát hành
 
   stathop-release key            Tạo khóa ký. Chỉ làm một lần.
-  stathop-release sign v1.0.0    Tải bản Windows đã phát hành từ GitHub rồi ký.
+  stathop-release sign v1.0.0    Tải các bản đã phát hành từ GitHub rồi ký.
 
 Khóa riêng được cất tại:
   %s
@@ -202,23 +202,37 @@ func signRelease(ctx context.Context, keyPath, tag, archive, folder string, pass
 	if err != nil {
 		return err
 	}
-	name := updates.WindowsAsset(tag)
-	if name == "" {
+	names := updates.Assets(tag)
+	if names == nil {
 		return fmt.Errorf("%q không phải tên phiên bản, ví dụ đúng: v1.0.0", tag)
 	}
-	var s updates.Statement
+	var statements []updates.Statement
 	if archive != "" {
-		s, err = describe(archive, tag, name)
+		name := filepath.Base(archive)
+		if !slices.Contains(names, name) {
+			name = names[0]
+		}
+		s, err := describe(archive, tag, name)
+		if err != nil {
+			return err
+		}
+		statements = append(statements, s)
 	} else {
-		fmt.Fprintf(out, "Đang tải %s từ GitHub…\n", name)
-		ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 		defer cancel()
-		s, err = fetch(ctx, releaseClient(), tag, name)
+		for _, name := range names {
+			fmt.Fprintf(out, "Đang tải %s từ GitHub…\n", name)
+			s, err := fetch(ctx, releaseClient(), tag, name)
+			if err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			statements = append(statements, s)
+		}
 	}
-	if err != nil {
-		return err
+	for _, s := range statements {
+		fmt.Fprintf(out, "\nPhiên bản:  %s\nTệp:        %s\nDung lượng: %d byte\nSHA-256:    %s\n", s.Tag, s.Asset, s.Size, s.SHA256)
 	}
-	fmt.Fprintf(out, "\nPhiên bản:  %s\nTệp:        %s\nDung lượng: %d byte\nSHA-256:    %s\n\n", s.Tag, s.Asset, s.Size, s.SHA256)
+	fmt.Fprintln(out)
 	text, err := password("Mật khẩu của khóa: ")
 	if err != nil {
 		return err
@@ -228,24 +242,27 @@ func signRelease(ctx context.Context, keyPath, tag, archive, folder string, pass
 		return err
 	}
 	public := key.Public().(ed25519.PublicKey)
-	signature := updates.Sign(key, s)
-	if _, err := updates.Verify([]ed25519.PublicKey{public}, []byte(signature)); err != nil {
-		return err
-	}
 	if !trusted(public) {
 		fmt.Fprintln(out, "\nChú ý: khóa này chưa có trong internal/updates/release-keys.txt, nên StatHop sẽ không nhận chữ ký.")
 	}
-	file := filepath.Join(folder, name+updates.SignatureSuffix)
-	if err := os.WriteFile(file, []byte(signature), 0o644); err != nil {
-		return err
+	fmt.Fprintln(out)
+	for _, s := range statements {
+		signature := updates.Sign(key, s)
+		if _, err := updates.Verify([]ed25519.PublicKey{public}, []byte(signature)); err != nil {
+			return err
+		}
+		file := filepath.Join(folder, s.Asset+updates.SignatureSuffix)
+		if err := os.WriteFile(file, []byte(signature), 0o644); err != nil {
+			return err
+		}
+		if full, err := filepath.Abs(file); err == nil {
+			file = full
+		}
+		fmt.Fprintf(out, "Đã ký: %s\n", file)
 	}
-	if full, err := filepath.Abs(file); err == nil {
-		file = full
-	}
-	fmt.Fprintf(out, "\nĐã ký: %s\n", file)
 	if archive == "" {
-		fmt.Fprintf(out, "\nĐưa tệp này lên bản phát hành: mở %s, kéo tệp vào khung tệp đính kèm rồi bấm Update release.\n",
-			updates.EditURL(tag))
+		fmt.Fprintf(out, "\nĐưa cả %d tệp .sig lên bản phát hành: mở %s, kéo các tệp vào khung tệp đính kèm rồi bấm Update release.\n",
+			len(statements), updates.EditURL(tag))
 	}
 	return nil
 }

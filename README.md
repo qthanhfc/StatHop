@@ -29,26 +29,31 @@
 - **Type from your phone.** Write, paste or dictate on the phone. The text lands at the cursor on your computer.
 - **Send files both ways.** Photos and documents go from phone to PC or from PC to phone.
 - **Scan paper into PDF.** StatHop finds the edges, straightens the page and recognizes the text.
-- **Control Windows.** Use the phone as a trackpad, media remote and app launcher. View the PC screen and tap on it (experimental).
+- **Control the computer.** Use the phone as a trackpad, media remote and app launcher. View the PC screen and tap on it (experimental).
 - **Control OBS Studio (experimental).** Switch scenes, set volumes, show or hide sources, record and go live from the phone. A strip on every page warns you when the stream is in trouble.
 - **Shut down without surprises.** Before sleep or shutdown, the phone lists the scripts and apps that are still open and the ones that may have unsaved files. The PC can also wait for the scripts and shut down by itself afterwards.
 - **Control the PC from another network (Pro).** On 4G or in another Wi-Fi, the phone still opens your PC: its screen, trackpad, text, files and AI questions.
 - **Approve AI tools (Pro, experimental).** When Claude Code, Codex and other tools ask before a command, read it on the phone and allow or deny it.
 - **Use several computers (Pro, experimental).** Link them once, then move the same phone between them and see all of them on one page.
-- **Get alerts.** Windows notifications for a full disk, a hot CPU, a low AI quota or a stopped service.
+- **Get alerts.** Notifications on the computer for a full disk, a hot CPU, a low AI quota or a stopped service.
 
 The interface is in English by default. Vietnamese is also available in Settings, on the PC and on the phone.
 
 ### Platform support
 
-| Feature | Windows 10/11 (x64) | macOS 13+ | Linux |
-| --- | :---: | :---: | :---: |
-| Type text from the phone | ✓ | ✓ | ✓ |
-| Receive photos and documents | ✓ | ✓ | ✓ |
-| Dashboard, alerts and data sources | ✓ | – | – |
-| Send files to the phone | ✓ | – | – |
-| Trackpad, media and app launch | ✓ | – | – |
-| Ad blocking | ✓ | – | – |
+StatHop has the same pages and features on Windows, macOS and Linux. **The versions for macOS and Linux are experimental.** These parts differ:
+
+| Feature | Windows 10/11 (x64) | macOS 13+ (experimental) | Linux with X11, or Wayland with GNOME (experimental) |
+| --- | --- | --- | --- |
+| StatHop itself | A window and an icon in the tray | A page in your browser, icons in the Dock and the menu bar | A page in your browser, an icon in the panel |
+| Type, trackpad, view the screen | ✓ | After you allow it in System Settings | ✓ On Wayland the desktop asks once |
+| What plays now | Every player | Music and Spotify | Every player with MPRIS |
+| Temperatures | ✓ | – | When the kernel reports them |
+| Change text that you just sent | ✓ | ✓ | In programs with accessibility |
+| Phone microphone | With VB-CABLE | With BlackHole | ✓ |
+| Attach a file in an open file picker | ✓ | – | – |
+
+On macOS and Linux, the automatic tests pass, but other networks, several computers and AI approval have not been tried there yet. On a Mac this also applies to music and the phone microphone. On Linux with Wayland, KDE has not been tried and Sway cannot share its screen this way. Please [report](https://github.com/qthanhfc/StatHop/issues) what does not work.
 
 The phone needs Safari with iOS 15.4 or later (iPhone 6s and newer), or a current browser on Android. You do not need to install an app on it.
 
@@ -112,10 +117,10 @@ Versions up to 1.0 kept their settings in `%APPDATA%\SyncVoice`. StatHop copies 
 
 ### Update StatHop
 
-StatHop looks for a new version when it opens and once a day after that. On Windows, a card then appears at the bottom of the sidebar. Choose **Update now** there or in **Settings**. StatHop downloads the new version, checks that it comes from the StatHop maintainer, closes and opens again. If the new version does not start, the old one comes back by itself. Nothing is installed until you choose the button.
+StatHop looks for a new version when it opens and once a day after that. A card then appears at the bottom of the sidebar. Choose **Update now** there or in **Settings**. StatHop downloads the new version, checks that it comes from the StatHop maintainer, closes and opens again. If the new version does not start, the old one comes back by itself. Nothing is installed until you choose the button.
 
-- If StatHop cannot write to its own folder, choose **Download update** and replace **StatHop.exe** yourself.
-- On macOS and Linux, download the new version yourself.
+- If StatHop cannot write to its own folder, choose **Download update** and replace the program yourself.
+- StatHop 1.0 for macOS and Linux could not update itself yet. Download the new version once.
 - Choose **Settings → Release channel → Beta** to get test versions too.
 
 ## Dashboard
@@ -297,11 +302,11 @@ A blue border and a bar with **Stop** stay on the PC screen while a phone is vie
 
 ![Remote control page with phone permissions, screen viewing, app shortcuts, system actions, trackpad and safety settings](docs/images/screens/pc-remote-control.png)
 
-**Phone microphone (experimental).** The companion app can stream the phone's microphone to Windows. It needs [VB-CABLE](https://vb-audio.com/Cable/) on the PC and a companion app that you build from [`mobile`](https://github.com/qthanhfc/StatHop/tree/main/mobile).
+**Phone microphone (experimental).** The companion app can stream the phone's microphone to the computer. It needs [VB-CABLE](https://vb-audio.com/Cable/) on Windows or [BlackHole 2ch](https://existential.audio/blackhole/) on a Mac, and a companion app that you build from [`mobile`](https://github.com/qthanhfc/StatHop/tree/main/mobile).
 
 ### Control OBS Studio (experimental)
 
-You need OBS Studio 28 or later, on the same Windows PC or on [another PC in the same network](#obs-on-another-pc).
+You need OBS Studio 28 or later, on the same computer or on [another PC in the same network](#obs-on-another-pc).
 
 1. On the PC, open **Remote control → Control OBS** and select **Connect OBS**. If the server of OBS is still off, the card shows the three steps to switch it on.
 2. Under **Phones that may control OBS**, switch on your phone. Other phones cannot see or change anything in OBS.
@@ -336,7 +341,7 @@ OBS does not encrypt this connection. StatHop therefore accepts only addresses i
 
 ### Approve AI tools (experimental)
 
-AI coding tools stop and ask before some commands. On Windows, your phone can answer them.
+AI coding tools stop and ask before some commands. Your phone can answer them.
 
 <table>
   <tr>
@@ -401,14 +406,13 @@ You can also start from a PC, under **Devices → Computer → Search this netwo
 
 ![Computer tab of the Devices page with two linked computers, their permissions and the search for another one](docs/images/screens/pc-computers.png)
 
-**All computers**, in the same list, shows every computer with its CPU, memory and battery, updated every 5 seconds. There you can lock or mute one without moving to it. **Lock** appears for a Windows PC that allows it under **Remote control**.
+**All computers**, in the same list, shows every computer with its CPU, memory and battery, updated every 5 seconds. There you can lock or mute one without moving to it. **Lock** appears for a computer that allows it under **Remote control**.
 
 To answer AI tools of every computer from the page you are on, switch on **Approve AI tools** for the link on each computer that runs them. The card names the computer that asks, and your answer goes only there. Tap the name to move to that computer first. The question then waits behind **AI 1**.
 
 - Each computer decides what phones from another one may do. Open **Devices → Computer** on it to change that. Viewing the screen asks first, and approving AI tools is off until you switch it on there.
 - The home screen icon always opens the computer that you paired by QR code, so that one must be on. The others only have to be on when you move to them.
 - A question on a computer that goes off disappears from the phone within about 10 seconds. If your answer could not be delivered, the phone says so.
-- On macOS and Linux a phone can type and send photos and documents. Add such a computer from the phone or from a Windows PC, and keep its control page open for the digits.
 - Forgetting a phone on one computer also removes it from the linked ones. A computer that is off does this when it comes back.
 - Removing a link takes away every phone that came through it.
 
@@ -457,11 +461,11 @@ The bookmark then works at home and away, as long as Tailscale is on in both dev
 
 StatHop does not open itself to the internet. Do not forward its port on your router.
 
-## Block ads on Windows
+## Block ads
 
 StatHop includes a DNS filter for known advertising domains. **It is off until you turn it on**, because it changes the DNS settings of the PC. If you used StatHop before v1.0.3, your setting stays as it was.
 
-Go to **Settings → Ad filtering → DNS ad blocking** to turn it on. Windows asks for permission to change DNS, and from then on the filter starts together with StatHop. In the same place you can pause it for 15 minutes, allow specific domains or turn it off, which restores your previous DNS settings.
+Go to **Settings → Ad filtering → DNS ad blocking** to turn it on. The system asks for permission to change DNS. From then on the filter starts together with StatHop, and on macOS and Linux it asks for the password each time. In the same place you can pause it for 15 minutes, allow specific domains or turn it off, which restores your previous DNS settings.
 
 From the same section you can also:
 
@@ -491,12 +495,21 @@ DNS filtering cannot remove ads served from the same domain as the content, incl
 
 ![Settings page with general, phone appearance, security, backup, file, ad filtering and update options](docs/images/screens/pc-settings.png)
 
-## macOS and Linux
+## macOS and Linux (experimental)
 
-Download the archive for your computer from the [latest release](https://github.com/qthanhfc/StatHop/releases/latest). The control panel opens in your desktop browser and shows the pairing QR code.
+Download the archive for your computer from the [latest release](https://github.com/qthanhfc/StatHop/releases/latest). StatHop opens in your browser and shows the pairing QR code. When you close the page, StatHop keeps running. Open it again from its icon, or choose **Quit StatHop** at the bottom left to end it.
 
-- **macOS:** choose Apple Silicon or Intel and open the app. If macOS blocks it because it is not notarized, choose **System Settings → Privacy & Security → Open Anyway**. Grant Accessibility access when you choose **Allow typing**. [How to allow Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
-- **Linux:** install `xdotool` on X11 or `wtype` on Wayland. [Linux desktop setup](docs/advanced.md#linux-desktop-setup)
+**macOS**
+
+1. Choose Apple Silicon or Intel and move the app to **Applications**. If macOS blocks it because it is not notarized, choose **System Settings → Privacy & Security → Open Anyway**.
+2. The first time a phone types or moves the mouse, macOS asks for **Accessibility**. The first time it views the screen, macOS asks for **Screen Recording**. Allow both under **System Settings → Privacy & Security**, then open StatHop again.
+3. Until StatHop is notarized, macOS asks for these two again after each update.
+
+**Linux**
+
+1. Extract the archive and start `./stathop` from your desktop, not over SSH. **Settings → Add to the app menu** makes an entry for next time.
+2. On Wayland, the desktop asks once to share the screen and the keyboard. Choose the screen, switch on **Allow Remote Interaction** and select **Share**.
+3. Some parts use programs that your distribution may not have installed. [Linux desktop setup](docs/advanced.md#linux-desktop-setup)
 
 ## Troubleshooting
 
@@ -527,7 +540,7 @@ pwsh -File scripts/build.ps1 -Version v1.0.0-dev
 
 The script writes `dist/v1.0.0-dev/StatHop.exe` and a ZIP with its checksum.
 
-On macOS or Linux:
+On macOS or Linux, this builds a small version that types text from the phone and receives files. The download from the releases page has every feature:
 
 ```sh
 CGO_ENABLED=0 go build -trimpath -o stathop ./cmd/stathop
@@ -583,4 +596,4 @@ The other pages appear above: [Screen layout](docs/images/screens/pc-layout.png)
 
 ## License
 
-The code in the [public repository](https://github.com/qthanhfc/StatHop) is available under the [MIT License](LICENSE). The downloads also contain the parts of StatHop Pro and the control of OBS Studio, which are not open source.
+The code in the [public repository](https://github.com/qthanhfc/StatHop) is available under the [MIT License](LICENSE). The downloads also contain the parts of StatHop Pro, the control of OBS Studio and the full version for macOS and Linux. These are not in that repository and are not open source.

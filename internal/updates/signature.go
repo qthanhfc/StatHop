@@ -44,13 +44,16 @@ func Sign(key ed25519.PrivateKey, s Statement) string {
 	return text + base64.StdEncoding.EncodeToString(ed25519.Sign(key, []byte(text))) + "\n"
 }
 
-// WindowsAsset is the name of the Windows package of a release, or "" when the
-// tag is not a version.
-func WindowsAsset(tag string) string {
+// Assets are the names of all packages of a release, or none when the tag is not
+// a version.
+func Assets(tag string) (names []string) {
 	if _, ok := parseVersion(tag); !ok {
-		return ""
+		return nil
 	}
-	return assetName(tag, "windows", "amd64")
+	for _, system := range [][2]string{{"windows", "amd64"}, {"darwin", "arm64"}, {"darwin", "amd64"}, {"linux", "amd64"}, {"linux", "arm64"}} {
+		names = append(names, assetName(tag, system[0], system[1]))
+	}
+	return names
 }
 
 // AssetURL is where a published file of a release is.

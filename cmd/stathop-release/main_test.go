@@ -141,3 +141,25 @@ func TestSignOnlyThePublishedPackage(t *testing.T) {
 		t.Error("a missing release was accepted")
 	}
 }
+
+func TestSignAllPackagesOfARelease(t *testing.T) {
+	programs := map[string]string{
+		"StatHop-v1.2.3-windows-x64.zip": "StatHop.exe",
+		"StatHop-v1.2.3-macos-arm64.zip": "StatHop.app/Contents/MacOS/stathop",
+		"StatHop-v1.2.3-macos-x64.zip":   "StatHop.app/Contents/MacOS/stathop",
+		"StatHop-v1.2.3-linux-x64.zip":   "stathop",
+		"StatHop-v1.2.3-linux-arm64.zip": "stathop",
+	}
+	names := updates.Assets("v1.2.3")
+	if len(names) != len(programs) {
+		t.Fatal(names)
+	}
+	for _, name := range names {
+		if _, err := describe(writeArchive(t, programs[name]), "v1.2.3", name); err != nil {
+			t.Error(name, err)
+		}
+		if _, err := describe(writeArchive(t, "other/"+programs[name]), "v1.2.3", name); err == nil {
+			t.Error(name, "without its program was accepted")
+		}
+	}
+}

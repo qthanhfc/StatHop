@@ -4,16 +4,28 @@
 
 ## Linux desktop setup
 
-Choose the Linux **x64** or **ARM64** archive for your processor and extract it. Open Terminal in that folder from the desktop session where you want to type.
-
-On **X11**, install `xdotool` from your distribution's package manager. On **Wayland**, install `wtype` and use a compositor with the virtual keyboard protocol. If your Wayland session lacks that protocol, use an X11 session if your distribution provides one. Install `xdg-utils` if you want StatHop to open your browser automatically. [xdotool](https://github.com/jordansissel/xdotool) · [wtype](https://github.com/atx/wtype)
+Choose the Linux **x64** or **ARM64** archive for your processor and extract it. Open Terminal in that folder from your desktop session.
 
 ```sh
-chmod +x ./stathop
 ./stathop
 ```
 
-StatHop opens a control panel in your desktop browser. If the browser did not open, paste the full `127.0.0.1` address from Terminal into your browser, including the part after `#`. The control panel shows whether the keyboard helper is ready. Choose **Create QR code** to pair a phone or **Quit** to end the current sessions.
+StatHop opens a page in your browser. If the browser did not open, paste the full `127.0.0.1` address from Terminal into it, including the part after `#`.
+
+These packages add parts of StatHop. The names are those of Debian and Ubuntu.
+
+| Package | What it is for |
+| --- | --- |
+| `gstreamer1.0-pipewire`, `gstreamer1.0-tools` | See the screen on Wayland |
+| `wl-clipboard` | Type letters such as ư and copy files on Wayland |
+| `pulseaudio-utils` | Volume and microphone, also with PipeWire |
+| `libnotify-bin` | Alerts |
+| `librsvg2-bin` | Icons of some apps |
+| `openssh-client` | Data of a VPS |
+
+On Wayland, StatHop needs the RemoteDesktop portal of the desktop, which GNOME and KDE Plasma have. Sway and other wlroots desktops do not have it yet, so there a phone cannot type or move the mouse. On X11 nothing else is needed.
+
+GNOME shows the icon in the panel only with the AppIndicator extension, which Ubuntu includes. Starting StatHop again also opens its page.
 
 ## Optional workflows
 
@@ -65,8 +77,6 @@ Assign the shortcut to the Action button, to Back Tap or to the Home Screen. iOS
 - Photos sent from the phone support JPEG and PNG up to 20 MiB each. Supported documents are PDF, DOCX, XLSX, PPTX, CSV, TXT, and Markdown up to 50 MiB each. PC-to-phone sending allows 20 files per batch and up to 50 MiB per file.
 - To open StatHop from Windows Search, right-click its tray icon and choose **Add to Start menu**. If you move the executable, run it from the new location and refresh that shortcut.
 
-On macOS and Linux, the browser control panel can pair phones and receive photos and documents into a folder. Windows also provides the transfer history, PC-to-phone sending, attachment controls, and phone-based mouse and media controls described in the user guide.
-
 ## Build from source
 
 Install Git and Go 1.26 or later. On Windows, use an x64 Go toolchain and PowerShell 7.4 or later. The first build downloads the Go dependencies. [Git](https://git-scm.com/install/) · [Go](https://go.dev/doc/install) · [PowerShell](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows)
@@ -93,7 +103,7 @@ CGO_ENABLED=0 go build -trimpath -o stathop ./cmd/stathop
 ./stathop
 ```
 
-On macOS, grant Accessibility access to the app the system lists. On Linux, use the [desktop setup](#linux-desktop-setup) for your display server. To verify typing, put the caret in a local text editor, pair your phone, and send a test sentence.
+The public source builds a small version for these systems: it types text from the phone and receives photos and documents. On macOS, grant Accessibility access to the app the system lists. On Linux, that version types with `xdotool` on X11 or `wtype` on Wayland. To verify typing, put the caret in a local text editor, pair your phone, and send a test sentence.
 
 ### Build the Android companion
 
@@ -118,10 +128,10 @@ The Windows build script also accepts `-Target macos-x64`, `-Target macos-arm64`
 
 ### Sign a release for Update now
 
-StatHop installs a new version by itself only when the Windows ZIP has a signature from a key in `internal/updates/release-keys.txt`. The private key stays on the maintainer's PC and never goes to GitHub, so access to the GitHub account alone is not enough to send an update to people. This is separate from a Windows digital signature.
+StatHop installs a new version by itself only when the ZIP for its system has a signature from a key in `internal/updates/release-keys.txt`. The private key stays on the maintainer's PC and never goes to GitHub, so access to the GitHub account alone is not enough to send an update to people. This is separate from a Windows digital signature.
 
 1. Once, run `go run ./cmd/stathop-release key` and choose a password. It adds the public key to `release-keys.txt`, which belongs in the repository. Copy the private key it creates to a safe place outside this PC. **Without that file and its password you cannot sign, and everyone has to download the next version by hand.**
-2. After GitHub Actions has published a tag, run `go run ./cmd/stathop-release sign v1.1.0`. It downloads the published ZIP, compares its SHA-256 and writes `StatHop-v1.1.0-windows-x64.zip.sig`.
-3. Add that file to the release on GitHub. Until then, StatHop offers a normal download.
+2. After GitHub Actions has published a tag, run `go run ./cmd/stathop-release sign v1.1.0`. It downloads the five published ZIPs, compares their SHA-256 and writes a `.sig` file for each.
+3. Add these files to the release on GitHub. Until then, StatHop offers a normal download.
 
 To change the key, add the new public key on another line and publish a version signed with the old key. Sign later versions with the new key. GitHub Actions refuses to publish a tag when `release-keys.txt` has no key.
