@@ -191,7 +191,7 @@ Choose the background, accent color, number font, corner radius and density unde
 | Claude, Codex, Antigravity | The app or command-line tool, signed in on this PC |
 | More AI services | An OpenRouter API key, a JSON API or a local JSON file |
 | GPU, temperature and fan | A supported AMD driver or [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) |
-| VPS | SSH access with an existing key, and Prometheus with Node Exporter on the server |
+| VPS | SSH access with an existing key, and Prometheus with Node Exporter on the server. [Step-by-step guide](docs/vps.md) · [Tiếng Việt](docs/vps.vi.md) |
 | Calendar | A private iCalendar link or an `.ics` file from Google Calendar, Outlook or iCloud. StatHop only reads it. |
 | GitHub CI | The repository name, such as `owner/repo`. Runs appear on the PC. |
 | Market | Nothing for coins. A DNSE key for Vietnamese stocks and an Alpaca key for US stocks. |

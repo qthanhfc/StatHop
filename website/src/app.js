@@ -96,10 +96,12 @@
   }, true);
 
   // The download buttons start the download at once. Point them at the newest Windows ZIP.
-  const find = () => fetch("https://api.github.com/repos/qthanhfc/StatHop/releases?per_page=5")
+  // Test versions are only for people who choose them on GitHub or in the app.
+  const find = () => fetch("https://api.github.com/repos/qthanhfc/StatHop/releases?per_page=20")
     .then((r) => (r.ok ? r.json() : []))
     .then((list) => {
       for (const release of list) {
+        if (release.prerelease) continue;
         const zip = release.assets.find((a) => /^StatHop-.*windows-x64\.zip$/.test(a.name));
         if (!zip) continue;
         for (const link of d.querySelectorAll("[data-get]")) link.href = zip.browser_download_url;

@@ -132,6 +132,12 @@ try {
         $documentation = @(
             'advanced.md'
             'images/logo.png'
+            'vps.md'
+            'vps.vi.md'
+            'images/vps/form-en.png'
+            'images/vps/form-vi.png'
+            'images/vps/connected-en.png'
+            'images/vps/connected-vi.png'
         )
         $documentation += @(Get-ChildItem -LiteralPath 'docs/images/screens' -File -Filter '*.png' |
             ForEach-Object { "images/screens/$($_.Name)" })

@@ -4,7 +4,7 @@
 export const site = {
   url: "https://stathop.cc",
   repo: "https://github.com/qthanhfc/StatHop",
-  updated: "2026-12-27",
+  updated: "2027-01-01",
   // The page asks GitHub for the newest numbers. These are used until it answers, or if it does not.
   stars: 25,
   release: { tag: "v1.1.0", mb: 17 },
@@ -85,7 +85,7 @@ export const en = {
       ["The AI quota you have left", "Remaining 5-hour and weekly limits for Claude, Codex and Antigravity, with the reset time. You can add up to 12 more sources, such as OpenRouter."],
       ["The health of your PC and servers", "CPU, RAM, GPU, temperature, disk and network of your computer. Load, latency and service status of each VPS, read over SSH."],
     ],
-    note: "GPU and temperature need a supported AMD driver or LibreHardwareMonitor. A VPS needs Prometheus with Node Exporter.",
+    note: "GPU and temperature need a supported AMD driver or LibreHardwareMonitor. A VPS needs Prometheus with Node Exporter. <a href='https://github.com/qthanhfc/StatHop/blob/main/docs/vps.md'>How to add a VPS</a>",
   },
   what: {
     h2: "What is StatHop?",
@@ -146,7 +146,7 @@ export const en = {
     h2: "Install StatHop in three steps",
     steps: [
       ["Download and open it", "Get the Windows ZIP, extract it and open StatHop.exe. The app has no digital signature yet, so Windows may show <b>Windows protected your PC</b>. If the file came from StatHop's GitHub page, choose <b>More info</b>, then <b>Run anyway</b>."],
-      ["Scan the QR code", "Put the phone and the computer on the same Wi-Fi. If Windows asks about network access, allow <b>Private networks</b>. StatHop opens with a fresh QR code. Point the phone's camera at it and tap the link."],
+      ["Scan the QR code", "Put the phone and the computer on the same Wi-Fi. If Windows asks about network access, allow <b>Private networks</b>. StatHop opens with a fresh QR code. Point the phone's camera at it and tap the link. If you cannot scan, type the address below the code into the phone's browser and enter the 6-digit code."],
       ["Stand the phone by your keyboard", "Turn it sideways for the three-column board. Bookmark the page. StatHop remembers the phone, so next time you only open the bookmark."],
     ],
     mac: "Downloads for macOS and Linux",
@@ -292,7 +292,7 @@ export const vi = {
       ["Hạn mức AI còn lại", "Phần trăm còn lại trong 5 giờ và trong tuần của Claude, Codex và Antigravity, kèm giờ đặt lại. Bạn thêm được tối đa 12 nguồn khác, chẳng hạn OpenRouter."],
       ["Tình trạng máy tính và VPS", "CPU, RAM, GPU, nhiệt độ, ổ đĩa và mạng của máy tính. Tải, độ trễ và trạng thái dịch vụ của từng VPS, đọc qua SSH."],
     ],
-    note: "GPU và nhiệt độ cần driver AMD tương thích hoặc LibreHardwareMonitor. VPS cần có Prometheus và Node Exporter.",
+    note: "GPU và nhiệt độ cần driver AMD tương thích hoặc LibreHardwareMonitor. VPS cần có Prometheus và Node Exporter. <a href='https://github.com/qthanhfc/StatHop/blob/main/docs/vps.vi.md'>Cách thêm VPS</a>",
   },
   what: {
     h2: "StatHop là gì?",
@@ -353,7 +353,7 @@ export const vi = {
     h2: "Cài StatHop trong ba bước",
     steps: [
       ["Tải về và mở", "Tải tệp ZIP cho Windows, giải nén rồi mở StatHop.exe. Ứng dụng chưa có chữ ký số nên Windows có thể hiện <b>Windows đã bảo vệ PC của bạn</b>. Nếu tệp lấy từ trang GitHub của StatHop, chọn <b>Thông tin thêm</b>, rồi <b>Vẫn chạy</b>."],
-      ["Quét mã QR", "Nối điện thoại và máy tính vào cùng Wi-Fi. Nếu Windows hỏi quyền truy cập mạng, cho phép <b>Mạng riêng tư</b>. StatHop mở ra là có sẵn mã QR mới. Hướng camera điện thoại vào mã rồi chạm vào liên kết."],
+      ["Quét mã QR", "Nối điện thoại và máy tính vào cùng Wi-Fi. Nếu Windows hỏi quyền truy cập mạng, cho phép <b>Mạng riêng tư</b>. StatHop mở ra là có sẵn mã QR mới. Hướng camera điện thoại vào mã rồi chạm vào liên kết. Nếu không quét được, gõ địa chỉ dưới mã vào trình duyệt trên điện thoại rồi nhập mã 6 số."],
       ["Đặt điện thoại cạnh bàn phím", "Xoay ngang để xem bảng ba cột. Lưu trang vào dấu trang. StatHop nhớ điện thoại này, nên lần sau bạn chỉ cần mở lại dấu trang."],
     ],
     mac: "Bản cho macOS và Linux",
