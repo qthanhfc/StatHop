@@ -255,6 +255,7 @@ ${scene("market")}
 <table><thead><tr><th scope="col">${t.platforms.feature}</th>${t.platforms.cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${t.platforms.rows
     .map(([name, ...v]) => `<tr><th scope="row">${name}</th>${v.map((x) => (x ? `<td class="yes">${t.platforms.yes}</td>` : `<td class="no">${t.platforms.no}</td>`)).join("")}</tr>`)
     .join("")}</tbody></table>
+<p class="note">${t.platforms.note}</p>
 </section>
 <section class="field privacy" id="privacy">
 <div class="wrap split">
@@ -300,7 +301,7 @@ function proPage(t) {
     "@graph": [
       { "@type": "WebPage", "@id": `${canonical}#page`, url: canonical, name: p.title, description: p.description, inLanguage: t.lang, dateModified: site.updated, isPartOf: { "@id": `${site.url}/#website` } },
       {
-        "@type": "SoftwareApplication", "@id": `${canonical}#app`, name: "StatHop Pro", url: canonical, description: p.description, applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11", inLanguage: ["en", "vi"],
+        "@type": "SoftwareApplication", "@id": `${canonical}#app`, name: "StatHop Pro", url: canonical, description: p.description, applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11, macOS 13 or later, Linux", inLanguage: ["en", "vi"],
         offers: [{ "@type": "Offer", price: "19.90", priceCurrency: "USD", url: "https://pay.stathop.cc/" }, { "@type": "Offer", price: "499000", priceCurrency: "VND", url: "https://pay.stathop.cc/" }],
         featureList: [...p.only.items.map((i) => i.h3), ...p.all.groups.map((g) => g[0])],
       },
@@ -407,6 +408,8 @@ ${[...en.glance.items, [en.calendar.h2, en.calendar.p.join(" ")], [en.market.h2,
 | ${[en.platforms.feature, ...en.platforms.cols].join(" | ")} |
 | --- | --- | --- | --- |
 ${en.platforms.rows.map(([n, ...v]) => `| ${n} | ${v.map((x) => (x ? en.platforms.yes : en.platforms.no)).join(" | ")} |`).join("\n")}
+
+${en.platforms.note}
 
 ## Install on Windows
 

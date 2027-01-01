@@ -41,7 +41,7 @@ export const pro = {
         {
           h3: "One phone for all your computers", tag: 1,
           p: "Link the desktop, the laptop and the PC at the shop once. The phone then moves between them in two taps.",
-          list: ["Up to 3 computers with Pro", "CPU, memory and battery of each one on one page", "Lock or mute a computer without going to it", "AI questions of every computer come to the page you are on", "Each computer decides what your phones may do", "On macOS and Linux, a phone types text and sends files"],
+          list: ["Up to 3 computers with Pro", "CPU, memory and battery of each one on one page", "Lock or mute a computer without going to it", "AI questions of every computer come to the page you are on", "Each computer decides what your phones may do", "Windows, macOS and Linux computers together"],
           shots: ["computers", "switch"],
           alt: ["Two computers with CPU, memory and battery, and Claude Code waiting on the laptop", "List of computers to choose from"],
         },
@@ -96,7 +96,7 @@ export const pro = {
     start: {
       h2: "Try it for 14 days",
       steps: [
-        ["Install StatHop", "Download StatHop for Windows 10 or 11 and open it. The free part works at once."],
+        ["Install StatHop", "Download StatHop and open it. The free part works at once. The versions for macOS and Linux are experimental."],
         ["Enter your email", "Go to <b>Settings</b>, <b>StatHop Pro</b>, enter your email and type the 6-digit code from the mail. No card is needed."],
         ["Open it from outside", "Under <b>Remote control</b>, switch on <b>Use from other networks</b> and choose a PIN. Then open pc.stathop.cc on the phone."],
       ],
@@ -119,7 +119,7 @@ export const pro = {
         ["Can I use it on a new computer?", "Yes. Sign in there with the same email. If all 3 places are taken, choose the computer that it replaces."],
         ["Does the computer have to be on?", "Yes. It must be on, connected to the Internet, and StatHop must be running. Pro cannot wake a sleeping computer yet."],
         ["Which parts are experimental?", "AI approvals, several computers, the PC screen, OBS and the Market page. They work, but we still change them, and some programs behave in their own way. The 14 days show you whether they fit your setup."],
-        ["Which systems does Pro need?", "Windows 10 or 11 on the computer. On the phone, Safari with iOS 15.4 or later, or a current browser on Android."],
+        ["Which systems does Pro need?", "Windows 10 or 11 on the computer. Pro also opens on macOS 13 or later and on Linux, where StatHop is still experimental, so use the trial there first. On the phone, Safari with iOS 15.4 or later, or a current browser on Android."],
       ],
     },
     end: { h2: "Try everything for 14 days", p: "Enter your email in StatHop to start. You need no card, and nothing is charged when the days are over." },
@@ -161,7 +161,7 @@ export const pro = {
         {
           h3: "Một điện thoại cho mọi máy tính", tag: 1,
           p: "Liên kết máy bàn, laptop và máy ở cửa hàng một lần. Sau đó điện thoại đổi máy bằng hai lần chạm.",
-          list: ["Tối đa 3 máy tính với Pro", "CPU, RAM và pin của từng máy trên một trang", "Khóa hoặc tắt tiếng một máy mà không cần chuyển sang", "Câu hỏi AI của mọi máy hiện ngay trên trang bạn đang dùng", "Mỗi máy tự quyết định điện thoại được làm gì", "Trên macOS và Linux, điện thoại gõ chữ và gửi tệp"],
+          list: ["Tối đa 3 máy tính với Pro", "CPU, RAM và pin của từng máy trên một trang", "Khóa hoặc tắt tiếng một máy mà không cần chuyển sang", "Câu hỏi AI của mọi máy hiện ngay trên trang bạn đang dùng", "Mỗi máy tự quyết định điện thoại được làm gì", "Dùng chung được máy Windows, macOS và Linux"],
           shots: ["computers", "switch"],
           alt: ["Hai máy tính với CPU, RAM và pin, Claude Code đang chờ trên laptop", "Danh sách máy tính để chọn"],
         },
@@ -216,7 +216,7 @@ export const pro = {
     start: {
       h2: "Dùng thử 14 ngày",
       steps: [
-        ["Cài StatHop", "Tải StatHop cho Windows 10 hoặc 11 rồi mở lên. Phần miễn phí dùng được ngay."],
+        ["Cài StatHop", "Tải StatHop rồi mở lên. Phần miễn phí dùng được ngay. Bản cho macOS và Linux đang thử nghiệm."],
         ["Nhập email", "Vào <b>Cài đặt</b>, <b>StatHop Pro</b>, nhập email rồi gõ mã 6 số trong thư. Bạn không cần thẻ."],
         ["Mở từ bên ngoài", "Ở <b>Điều khiển từ xa</b>, bật <b>Dùng khi khác mạng</b> và đặt mã PIN. Sau đó mở pc.stathop.cc trên điện thoại."],
       ],
@@ -239,7 +239,7 @@ export const pro = {
         ["Tôi đổi máy tính mới thì sao?", "Bạn đăng nhập trên máy mới bằng cùng email. Nếu đã đủ 3 máy, bạn chọn máy cũ để thay."],
         ["Máy tính có phải bật không?", "Có. Máy phải đang bật, có Internet và StatHop đang chạy. Pro chưa đánh thức được máy đang ngủ."],
         ["Phần nào đang thử nghiệm?", "Duyệt AI, nhiều máy tính, xem màn hình, OBS và trang Thị trường. Các phần này dùng được, nhưng chúng tôi vẫn đang chỉnh và vài phần mềm hoạt động theo cách riêng. 14 ngày dùng thử giúp bạn biết chúng có hợp với máy của mình không."],
-        ["Pro cần hệ điều hành nào?", "Máy tính dùng Windows 10 hoặc 11. Điện thoại dùng Safari với iOS 15.4 trở lên, hoặc trình duyệt mới trên Android."],
+        ["Pro cần hệ điều hành nào?", "Máy tính dùng Windows 10 hoặc 11. Pro cũng mở được trên macOS 13 trở lên và Linux, nhưng bản StatHop ở đó đang thử nghiệm, nên bạn hãy dùng thử trước khi mua. Điện thoại dùng Safari với iOS 15.4 trở lên, hoặc trình duyệt mới trên Android."],
       ],
     },
     end: { h2: "Thử đủ mọi tính năng trong 14 ngày", p: "Nhập email trong StatHop là bắt đầu. Bạn không cần thẻ, và hết ngày dùng thử cũng không bị trừ tiền." },
