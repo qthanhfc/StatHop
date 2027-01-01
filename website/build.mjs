@@ -184,6 +184,7 @@ ${sprite(Object.values(film).map((s) => s.html || (s.items || []).join("")).join
 <a class="brand" href="./">${mark}StatHop</a>
 <nav aria-label="${t.navLabel}"><ul>${t.nav.map(([href, name]) => `<li><a href="${href}">${name}</a></li>`).join("")}</ul></nav>
 <a class="lang" href="${other}" hreflang="${t.other.code}" lang="${t.other.code}" aria-label="${t.lang.toUpperCase()}: ${t.other.aria}" title="${t.other.aria}">${flags[t.lang]}${t.lang.toUpperCase()}</a>
+<a class="price-top" href="pro/#price">${t.hero.price}</a>
 <a class="get-top" data-get href="${zip}">${t.hero.downloadShort}</a>
 <a class="gh" href="${site.repo}"><b>GitHub</b><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.500 2.900 6.200 6.800.800-5 4.600 1.300 6.700L12 17.500l-6 3.300 1.300-6.700-5-4.600 6.800-.800z"/></svg><span data-stars>${site.stars}</span><span class="sr"> ${t.hero.stars}</span></i></a>
 </header>
@@ -276,11 +277,16 @@ ${scene("market")}
 <nav aria-label="${t.footer.label}"><ul>${t.footer.links.map(([href, name]) => `<li><a href="${href}">${name}</a></li>`).join("")}</ul></nav>
 <p>${t.footer.marks}</p>
 </div></footer>
+${up(t)}
 <script>${script}</script>
 </body>
 </html>
 `;
 }
+
+// The way back to the top. It waits below the first screen and then follows along,
+// which needs no script.
+const up = (t) => `<div class="up"><a href="#top" aria-label="${t.hero.up}" title="${t.hero.up}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></svg></a></div>`;
 
 // stathop.cc/pro. It has the header, the colors and the footer of the home page, and no script.
 function proPage(t) {
@@ -355,6 +361,7 @@ ${proBody(p, t, { get, block, picture, buy })}
 <nav aria-label="${t.footer.label}"><ul><li><a href="${home}">${p.home}</a></li>${t.footer.links.filter(([href]) => /^https/.test(href)).map(([href, name]) => `<li><a href="${href}">${name}</a></li>`).join("")}</ul></nav>
 <p>${t.footer.marks}</p>
 </div></footer>
+${up(t)}
 </body>
 </html>
 `;

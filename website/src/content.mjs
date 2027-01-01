@@ -24,7 +24,6 @@ export const en = {
   nav: [
     ["#features", "Features"],
     ["#install", "Install"],
-    ["pro/", "Pro"],
     ["#privacy", "Privacy"],
     ["#faq", "Questions"],
   ],
@@ -34,6 +33,8 @@ export const en = {
     lead: "StatHop puts AI limits, PC sensors, servers and your calendar on the phone beside your keyboard. The same phone works as a trackpad, a paper scanner and a file drop.",
     download: "Download for Windows",
     downloadShort: "Download",
+    price: "Pro pricing",
+    up: "Back to the top",
     stars: "stars",
     share: "Send this link to my computer",
     source: "View the source on GitHub",
@@ -232,7 +233,6 @@ export const vi = {
   nav: [
     ["#features", "Tính năng"],
     ["#install", "Cài đặt"],
-    ["pro/", "Pro"],
     ["#privacy", "Riêng tư"],
     ["#faq", "Hỏi đáp"],
   ],
@@ -242,6 +242,8 @@ export const vi = {
     lead: "StatHop đưa hạn mức AI, thông số máy, VPS và lịch lên chiếc điện thoại đặt cạnh bàn phím. Điện thoại còn làm trackpad, máy quét giấy tờ và nơi gửi tệp qua lại với máy tính.",
     download: "Tải cho Windows",
     downloadShort: "Tải về",
+    price: "Giá Pro",
+    up: "Lên đầu trang",
     stars: "sao",
     share: "Gửi link này sang máy tính",
     source: "Xem mã nguồn trên GitHub",
